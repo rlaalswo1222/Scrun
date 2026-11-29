@@ -481,29 +481,36 @@ namespace Scrun.Experiments.EditorTools
             return false;
         }
 
-        // 회색 Kit 소품에 구간 재질: 구름 쪽 기지 = 흰 금속 + 브랜드 파랑 빛(발광 그림을 파랑으로), 화성 가까운 떠 있는 바위 = 붉은 바위.
-        // 원래 재질을 복사해 MapBoundary/Materials/Kit_원래이름_모드.mat로 저장(장면이 참조할 수 있게)
+        // Kit 소품 재질. Kit FBX는 재질을 안 들고 와(가져오기 설정 materialImportMode 0) 그대로 놓으면 질감 없는 기본 Lit 재질로 나옴
+        // (11/30에 찾음: 그 전 경계 꾸미기가 전부 단색이었음). 맵처럼 Kit/<이름>/<이름>.mat을 붙이고, 구간 색이 필요할 때만 그 복사본(모드)을 씀:
+        //  - White: 구름 쪽 기지 = 바탕 그림 빼고 흰 금속 + 브랜드 파랑 빛 / Frost: 얼음 쪽 나무에 옅은 하늘색
+        //  복사본은 MapBoundary/Materials/Kit_<이름>_<모드>.mat
         static readonly string[] CloudKit = { "SKY02_platform", "B5_antenna_tower", "B7_solar_panel", "SKY06_crane_arm", "V3_rocket", "SKY05_airship" };
         static void Recolor(GameObject go, Spec sp, string asset)
         {
             string mode = null;
             if ((sp.name == "0600" || sp.name == "0000") && System.Array.IndexOf(CloudKit, asset) >= 0) mode = "White";
-            else if (sp.name == "0600" && (asset == "M2_floating_rock" || asset.StartsWith("MARS0"))) mode = "MarsRed";
             else if (sp.name == "1800" && asset == "FOR01_giant_tree") mode = "Frost";   // 얼음 쪽으로 갈수록 서리 앉은 나무
-            else if (sp.name == "1200" && (asset == "FOR01_giant_tree" || asset.StartsWith("FOR05"))) mode = "Lush";   // 화성 노을빛 아래 숲 소품이 잿빛으로 보였음
-            else if (sp.name == "2400" && asset.StartsWith("L1_")) mode = "MoonGrey";   // 눈 위에서 검은 덩이로 보였음
-            if (mode == null) return;
+            else if ((sp.name == "2400" || sp.name == "0000") && asset.StartsWith("L1_")) mode = "MoonGrey";   // 달 바위 그림이 거의 검어 눈·달 땅 위에서 검은 덩이로 보였음
+            KitMaterial(go, asset, mode);
+        }
+
+        public static void KitMaterial(GameObject go, string asset, string mode)
+        {
+            var baseMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Scrun/SpaceLoop/Kit/" + asset + "/" + asset + ".mat");
+            if (!baseMat) { Debug.LogWarning("[경계] Kit 재질 없음 " + asset); return; }
+            var mat = mode == null ? baseMat : Variant(baseMat, mode, asset);
             foreach (var r in go.GetComponentsInChildren<Renderer>())
             {
                 var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++) if (mats[i]) mats[i] = Variant(mats[i], mode);
+                for (int i = 0; i < mats.Length; i++) mats[i] = mat;
                 r.sharedMaterials = mats;
             }
         }
 
-        static Material Variant(Material src, string mode)
+        public static Material Variant(Material src, string mode, string key)
         {
-            string path = MatDir + "Materials/Kit_" + src.name.Replace(" ", "_") + "_" + mode + ".mat";
+            string path = MatDir + "Materials/Kit_" + key + "_" + mode + ".mat";
             var m = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (m) return m;
             m = new Material(src);
@@ -525,6 +532,17 @@ namespace Scrun.Experiments.EditorTools
             {
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(1.7f, 1.7f, 1.75f));   // 밝은 회색 달 바위
             }
+            else if (mode == "Glow")
+            {
+                // 밤 숲에서 실루엣만 보였음: 발광을 켜고 세게(발광 그림이 있으면 그 무늬만, 없으면 전체가 옅게)
+                if (m.HasProperty("_EmissionColor"))
+                {
+                    var e = m.GetColor("_EmissionColor"); bool map = m.HasProperty("_EmissionMap") && m.GetTexture("_EmissionMap") != null;
+                    if (e.maxColorComponent < 0.05f || !m.IsKeywordEnabled("_EMISSION")) e = map ? Color.white : new Color(0.25f, 0.75f, 0.85f);
+                    m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    m.SetColor("_EmissionColor", e * (map ? 3f : 0.9f));
+                }
+            }
             else if (mode == "Frost")
             {
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.82f, 0.92f, 1.0f));   // 잎·줄기 그림 × 옅은 하늘색 = 서리
@@ -539,7 +557,7 @@ namespace Scrun.Experiments.EditorTools
             return m;
         }
 
-        static Bounds Bounds(GameObject go)
+        public static Bounds Bounds(GameObject go)
         {
             var rs = go.GetComponentsInChildren<Renderer>();
             if (rs.Length == 0) return new Bounds(go.transform.position, Vector3.zero);
