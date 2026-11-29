@@ -21,6 +21,11 @@ namespace Scrun.Experiments.EditorTools
             EditorSceneManager.OpenScene("Assets/Scrun/Scenes/SpaceLoop.unity");
             if (mode == "save600") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyAndSave(new[] { "0600" })); return; }
             if (mode == "savehybrid") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyHybridAndSave(Env("BT_NAMES", "0000,0600,1200,1800,2400").Split(','))); return; }
+            if (mode == "dress") { Debug.Log("[경계 배치] " + DressShots()); return; }
+            if (mode == "savedress") { Debug.Log("[경계 배치] " + ZoneDressTools.ApplyAndSave()); return; }
+            if (mode == "profile") { Debug.Log("[경계 배치] " + Profile()); return; }
+            if (mode == "res") { KeepQuality(() => Debug.Log("[경계 배치] " + ResCompare())); return; }
+            if (mode == "lap") { KeepQuality(() => Debug.Log("[경계 배치] " + Lap())); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
             if (mode == "saveall") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyAndSave(new[] { "0000", "0600", "1200", "1800", "2400" })); return; }
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
@@ -220,6 +225,126 @@ namespace Scrun.Experiments.EditorTools
             log += DrawCalls(name);
             BoundaryTunnelTools.Remove(name);
             return name + "m 합친 안 " + (video ? n + "장 × 2" : rel.Length + "곳 × 2") + " → " + dir + " : " + log;
+        }
+
+        // 구간 꾸미기 비교(11/30): 지금 / 꾸민 것, 구간마다 100m 간격 6곳 → art/review_1130/dress/{now,dress}_s.png
+        static string DressShots()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/dress")); Directory.CreateDirectory(dir);
+            var r = Setup(12f);
+            var spots = new System.Collections.Generic.List<float>();
+            var list = Env("BT_SPOTS", "");
+            if (list.Length > 0) foreach (var t in list.Split(',')) spots.Add(float.Parse(t));
+            else for (float s = 650f; s < 3000f; s += 100f) if (Mathf.Repeat(s, 600f) > 20f) spots.Add(s);
+            string log = "";
+            for (int pass = 0; pass < 2; pass++)
+            {
+                log += (pass == 0 ? ZoneDressTools.RemoveAll() : ZoneDressTools.PreviewAll()) + " / ";
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "now_" : "dress_") + ((int)s).ToString("0000") + ".png")); }
+            }
+            ZoneDressTools.RemoveAll();
+            return "꾸미기 비교 " + spots.Count + "곳 → " + dir + " : " + log;
+        }
+
+        // 구간 땅 높이 단면(11/30 배경 꾸미기 자리 찾기): s마다 옆 거리 d(−150…+250, 10m)에서 땅 높이 − 길 높이. '.' = 땅 없음, '~' = 물 아래
+        static string Profile()
+        {
+            var track = Object.FindAnyObjectByType<SplineTrack>(); float lap = track.LapLength;
+            var water = new System.Collections.Generic.List<Bounds>();
+            foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
+                if (mr.sharedMaterial && mr.sharedMaterial.name.Contains("Water")) water.Add(mr.bounds);
+            var sb = new System.Text.StringBuilder("\n물 " + water.Count + "개: ");
+            foreach (var b in water) sb.Append("y" + b.max.y.ToString("F1") + " 크기" + b.size.ToString("F0") + " ");
+            sb.Append("\nd: "); for (int d = -150; d <= 250; d += 10) sb.Append(d.ToString().PadLeft(5));
+            for (float s = 0; s < lap; s += 50f)
+            {
+                int zone = Mathf.Clamp((int)(s / (lap / 5f)), 0, 4);
+                var c = track.GetPoint(s); var right = track.GetRight(s);
+                sb.Append("\n" + ((int)s).ToString().PadLeft(4) + " Z" + zone + " ");
+                for (int d = -150; d <= 250; d += 10)
+                {
+                    var p = c + right * d;
+                    bool wet = false; foreach (var b in water) if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z) { wet = true; break; }
+                    if (!BoundaryTunnelTools.GroundY(zone, p, out float gy)) { sb.Append("    ."); continue; }
+                    float dh = gy - c.y;
+                    string v = (wet && dh < 0 ? "~" : "") + Mathf.RoundToInt(dh);
+                    sb.Append(v.PadLeft(5));
+                }
+            }
+            return sb.ToString();
+        }
+
+        // 품질 단계를 바꾸면 끝날 때 ProjectSettings/QualitySettings.asset에 저장됨(11/30: m_CurrentQuality 1→0, URP가 Mobile 단계 antiAliasing 0→4로 씀).
+        // 바꾸기 전 값으로 되돌림
+        static void KeepQuality(System.Action body)
+        {
+            int prev = QualitySettings.GetQualityLevel();
+            var qs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/QualitySettings.asset")[0];
+            var so = new SerializedObject(qs); var arr = so.FindProperty("m_QualitySettings");
+            var aa = new int[arr.arraySize]; for (int i = 0; i < aa.Length; i++) aa[i] = arr.GetArrayElementAtIndex(i).FindPropertyRelative("antiAliasing").intValue;
+            try { body(); }
+            finally
+            {
+                QualitySettings.SetQualityLevel(prev, false);
+                so.Update(); arr = so.FindProperty("m_QualitySettings");
+                for (int i = 0; i < aa.Length && i < arr.arraySize; i++) arr.GetArrayElementAtIndex(i).FindPropertyRelative("antiAliasing").intValue = aa[i];
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+        }
+
+        // 맵 한 바퀴 찍기(11/30 상준 "에셋·배경 꾸미기·해상도 개선" 진단): 저장된 장면 그대로, 품질 단계(BT_Q 0=Mobile 1=PC), 크기(BT_W×BT_H), 간격(BT_STEP m) 또는 지점(BT_SPOTS)
+        //  → art/<BT_OUT>/lap_<s>.png
+        static string Lap()
+        {
+            int q = int.Parse(Env("BT_Q", "0")); QualitySettings.SetQualityLevel(q, true);
+            int w = int.Parse(Env("BT_W", "1278")), h = int.Parse(Env("BT_H", "589"));
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art", Env("BT_OUT", "review_1130/lap"))); Directory.CreateDirectory(dir);
+            var r = Setup(12f);
+            var spots = new System.Collections.Generic.List<float>();
+            var list = Env("BT_SPOTS", "");
+            if (list.Length > 0) foreach (var t in list.Split(',')) spots.Add(float.Parse(t));
+            else { float step = float.Parse(Env("BT_STEP", "100")); for (float s = 0; s < r.track.LapLength; s += step) spots.Add(s); }
+            Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+            foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, w, h, Path.Combine(dir, "lap_" + ((int)s).ToString("0000") + ".png")); }
+            return "한 바퀴 " + spots.Count + "장 품질 " + QualitySettings.names[q] + " " + w + "×" + h + " → " + dir;
+        }
+
+        // 화질 비교(11/30): 아이폰 15 가로 2556×1179 기준. 지금 = Mobile 단계(렌더 배율 0.8 → 작게 그려 파이썬에서 늘림, 비등방 필터 텍스처별(길은 꺼짐), 그림자 1024 한 단·딱딱)
+        //  고친 것 = 배율 1.0, 비등방 필터 강제, 그림자 2048 두 단·부드럽게. URP 에셋은 메모리 복제본만 바꾸고 끝나면 되돌림(파일 안 바뀜)
+        static string ResCompare()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            int w = 2556, h = 1179;
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/res")); Directory.CreateDirectory(dir);
+            var r = Setup(12f);
+            var spots = new System.Collections.Generic.List<float>();
+            foreach (var t in Env("BT_SPOTS", "150,700,1450,2000,2650").Split(',')) spots.Add(float.Parse(t));
+            var orig = QualitySettings.renderPipeline; var origAniso = QualitySettings.anisotropicFiltering;
+            string log = "";
+            try
+            {
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    if (pass == 1)
+                    {
+                        var clone = Object.Instantiate(orig);
+                        var so = new SerializedObject(clone);
+                        so.FindProperty("m_MainLightShadowmapResolution").intValue = 2048;
+                        so.FindProperty("m_ShadowCascadeCount").intValue = 2;
+                        so.FindProperty("m_SoftShadowsSupported").boolValue = true;
+                        so.ApplyModifiedPropertiesWithoutUndo();
+                        QualitySettings.renderPipeline = clone;
+                        QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+                    }
+                    float k = pass == 0 ? 0.8f : 1f;
+                    Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                    foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, Mathf.RoundToInt(w * k), Mathf.RoundToInt(h * k), Path.Combine(dir, (pass == 0 ? "now_" : "fix_") + ((int)s).ToString("0000") + ".png")); }
+                }
+                log = "화질 비교 " + spots.Count + "곳 → " + dir;
+            }
+            finally { QualitySettings.renderPipeline = orig; QualitySettings.anisotropicFiltering = origAniso; }
+            return log;
         }
 
         // 저장된 장면을 그대로 열어(미리보기·빼기 없이) 경계마다 몇 곳 찍기: 저장 뒤 링·꾸미기가 실제로 나오는지
