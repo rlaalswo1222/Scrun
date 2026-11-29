@@ -73,3 +73,9 @@
   - 다시 열어 확인: 경계 5곳 링·꾸미기와 구간 꾸미기가 나옴(`art/review_1130/saved_check.png`)
   - 저장 전후 차이: 경계 꾸미기 재질 교체와 `Dress_Z1`–`Z4` 추가뿐
   - 옛 `Kit_Lit_*.mat` 5개는 장면 참조 0
+- 11/30 1단계 화질 설정(상준 "화질 설정도 해줘"): develop 위 작업 폴더 `Scrun_quality`(브랜치 `feat/space-loop-quality`, PR #168)
+  - 공유 폴더 `ScrunQuality`는 develop보다 옛것이라(develop은 `SpaceLoopAppSetup`이 앱에서 열 때 붙이고 달리는 중 단계 낮추기가 있음) develop에서 고쳤다
+  - `ScrunQuality` Medium 렌더 배율 0.85 → 1.0, 해 그림자 Medium 2048 두 단·부드럽게 / Low 1024 한 단·딱딱하게
+  - `Mobile_RPAsset` 그림자 2048·두 단·부드러운 그림자 켬, `SL_RoadPanels` 비등방 8
+  - 근거: 아이폰 15 실측(11/21) 60fps 상한에서도 15곳 60fps, 렌더 배율·그림자 GPU 차이 거의 없음. 1.0 실측은 아직
+  - Unity 컴파일러로 develop 코드 컴파일 오류 0. Unity 재생·아이폰 확인은 아직
