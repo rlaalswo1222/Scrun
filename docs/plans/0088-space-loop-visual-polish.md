@@ -79,3 +79,30 @@
   - `Mobile_RPAsset` 그림자 2048·두 단·부드러운 그림자 켬, `SL_RoadPanels` 비등방 8
   - 근거: 아이폰 15 실측(11/21) 60fps 상한에서도 15곳 60fps, 렌더 배율·그림자 GPU 차이 거의 없음. 1.0 실측은 아직
   - Unity 컴파일러로 develop 코드 컴파일 오류 0. Unity 재생·아이폰 확인은 아직
+- 11/30 3차(상준 "얼음벽 재질이랑 달 크레이터" + "에셋 빈 부분·배경 행성 퀄리티"), 미리보기만(장면·원본 재질 저장 안 함):
+  - 얼음 벽:
+    - 원인: 얼음 구간 땅(`SL_Ground_Z3_Ice`)의 가파른 비탈인데, 정점 색이 한 가지에 바위 결도 옅었음
+    - 고친 것: 셰이더에 있던 지층 띠를 켬. 층 그림 `Experiments/MapDress/Textures/SL_IceStrata.png`(파이썬), 1.0·높이 83m에 한 장
+    - 바위 결은 가파른 면에만 약하고 크게 넣고(0.22, 22m), 눈밭은 큰 무늬 0.15
+    - 바위 결을 0.55로 진하게 하면 층이 덮여 자갈벽처럼 보였음(`art/review_1130/ice_wall_layers_debug.png`)
+  - 달 크레이터: `Experiments/MapDress/SpaceLoopCraters.cs`
+    - 실행할 때 달 땅 메쉬를 복사해 판다. 장면엔 원래 메쉬와 자리 목록만 저장
+    - 14개, 길에서 18–70m, 건물·소품 피함, 둔덕 돌 58
+    - 위에서는 잘 보이지만 러너 카메라(2.2m)에서는 옅음(`moon_craters_top.png`)
+    - 달 땅 바둑판 반복은 77m 크기 큰 명암(`_DetailMap2`)으로 깸
+  - 배경 행성:
+    - `Shaders/ScrunPlanet.shader`에 등장방형 표면 지도(`_MainTex`, `_UseTex`, `_TexSpin`, 이음매 미분 처리)를 넣음. `_UseTex` 0이면 예전과 같음
+    - 표면 지도 6장(`Experiments/MapDress/Textures/Planets/`, 파이썬, 지어낸 무늬): 크림·얼음·청록 가스 행성, 크레이터 위성 2, 바다·대륙·구름 행성
+    - 숲 위성(흰 공 → 크레이터)과 달 하늘 행성(얼룩 → 바다·대륙)이 가장 크게 달라짐(`planets_close_compare.png`)
+  - 빈 곳 2차:
+    - 얼음 2100m 오른쪽 작은 연구 기지·탐사차·절벽 무리
+    - 달 2860–2950m 왼쪽 착륙장, 오른쪽 태양판 두 줄, 지평선 큰 바위 4개
+    - 달 착륙장은 길에서 70m 넘어 러너 화면에선 잘 안 보임(`empty_fill_compare.png`)
+  - 한 바퀴 아침/지금: `lap_morning_vs_now_*.png`
+- 11/30 3차 저장(상준 "저장해 줘"): 공유 폴더 배치 `BT_MODE=savedress`
+  - 원본 재질에 값을 씀: `SL_Ground_Z3_Ice`(지층·바위 결), `SL_Ground_Z4_Moon`(큰 명암), `SLP_*` 6개(표면 지도)
+  - 장면 저장: 구간 꾸미기 다시 + 얼음·달 추가, `Craters_Z4`(자리 14 + 둔덕 돌 58)
+  - 저장된 장면 그대로 다시 열어 확인(`art/review_1130/saved_check_2.png`, 크레이터는 실행처럼 파서 찍음)
+  - 백업: scratchpad `bak_1130_look/`
+  - 미리보기 복사본 재질 8개는 참조 0이라 지움
+  - `SL_SpaceSky.mat`은 `SpaceLoopAtmosphere`가 매 프레임 덮어쓰는 하늘 재질이라, 배치가 마지막 구간 값을 저장해 버림 → develop 판으로 되돌림

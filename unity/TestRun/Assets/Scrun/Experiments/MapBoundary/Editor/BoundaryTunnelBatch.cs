@@ -2,6 +2,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Experimental.Rendering;
 
 namespace Scrun.Experiments.EditorTools
 {
@@ -21,11 +22,17 @@ namespace Scrun.Experiments.EditorTools
             EditorSceneManager.OpenScene("Assets/Scrun/Scenes/SpaceLoop.unity");
             if (mode == "save600") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyAndSave(new[] { "0600" })); return; }
             if (mode == "savehybrid") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyHybridAndSave(Env("BT_NAMES", "0000,0600,1200,1800,2400").Split(','))); return; }
+            if (mode == "planets") { Debug.Log("[경계 배치] " + PlanetShots()); return; }
+            if (mode == "icedbg") { Debug.Log("[경계 배치] " + IceDebug()); return; }
+            if (mode == "craterdbg") { Debug.Log("[경계 배치] " + CraterDebug()); return; }
+            if (mode == "look") { Debug.Log("[경계 배치] " + LookShots()); return; }
             if (mode == "dress") { Debug.Log("[경계 배치] " + DressShots()); return; }
             if (mode == "savedress") { Debug.Log("[경계 배치] " + ZoneDressTools.ApplyAndSave()); return; }
             if (mode == "profile") { Debug.Log("[경계 배치] " + Profile()); return; }
             if (mode == "res") { KeepQuality(() => Debug.Log("[경계 배치] " + ResCompare())); return; }
             if (mode == "lap") { KeepQuality(() => Debug.Log("[경계 배치] " + Lap())); return; }
+            if (mode == "lapsaved") { KeepQuality(() => { var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve(); Debug.Log("[경계 배치] 저장 장면 크레이터 " + (cr ? cr.craters.Count + "개 파인 꼭짓점 " + cr.Touched : "없음")); Debug.Log("[경계 배치] " + Lap()); if (cr) cr.Restore(); }); return; }
+            if (mode == "lapfx") { KeepQuality(() => { Debug.Log("[경계 배치] " + ZoneDressTools.PreviewAll(true)); Debug.Log("[경계 배치] " + Lap()); var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Restore(); ZoneDressTools.IceWallPreview(false); ZoneDressTools.MoonGroundPreview(false); ZoneDressTools.PlanetsPreview(false); }); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
             if (mode == "saveall") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyAndSave(new[] { "0000", "0600", "1200", "1800", "2400" })); return; }
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
@@ -245,6 +252,94 @@ namespace Scrun.Experiments.EditorTools
             }
             ZoneDressTools.RemoveAll();
             return "꾸미기 비교 " + spots.Count + "곳 → " + dir + " : " + log;
+        }
+
+        // 배경 행성 비교(11/30): 행성마다 그 구간 가운데에서 러너 카메라 자리로 가까이(행성이 화면 60%쯤) + 러너 화면 한 장, 지금/표면 지도
+        static string PlanetShots()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/planets")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); string log = "";
+            var ps = ZoneDressTools.Planets();
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += ZoneDressTools.PlanetsPreview(true) + " / ";
+                Pose(r, 300f, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var pr in ps)
+                {
+                    string nm = pr.sharedMaterial.name.Replace("_Tex", "");
+                    int z = nm.Contains("_Z") ? nm[nm.IndexOf("_Z") + 2] - '0' : 0;
+                    float s = z * 600f + 330f;
+                    r.cam.fieldOfView = 60f; Pose(r, s, 0.11f);
+                    Render(r.cam, 960, 443, Path.Combine(dir, (pass == 0 ? "now_" : "tex_") + nm + "_run.png"));
+                    var b = pr.bounds; var cp = r.cam.transform.position; float dist = Vector3.Distance(cp, b.center);
+                    r.cam.fieldOfView = Mathf.Clamp(2f * Mathf.Atan(b.extents.magnitude * 0.8f / dist) * Mathf.Rad2Deg, 2f, 60f);
+                    r.cam.transform.rotation = Quaternion.LookRotation(b.center - cp, Vector3.up);
+                    Render(r.cam, 600, 600, Path.Combine(dir, (pass == 0 ? "now_" : "tex_") + nm + ".png"));
+                    if (pass == 0) log += nm + " " + b.size.magnitude.ToString("F0") + "m @" + dist.ToString("F0") + "m / ";
+                }
+            }
+            r.cam.fieldOfView = 60f;
+            ZoneDressTools.PlanetsPreview(false);
+            return "행성 비교 " + ps.Count + " → " + dir + " : " + log;
+        }
+
+        // 얼음 벽 층 띠가 안 보여 확인(11/30): 2150m에서 (a) 지금 재질 복사본 그대로 (b) 바위 결 끔 + 층만 (c) 층 그림 텍스처 정보
+        static string IceDebug()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/look/dbg")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); Pose(r, 2150f, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+            ZoneDressTools.IceWallPreview(true);
+            var mat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Scrun/Experiments/MapDress/Materials/SL_Ground_Z3_Ice_Wall.mat");
+            var tex = mat.GetTexture("_DetailMap") as Texture2D;
+            string info = "DetailMap " + (tex ? tex.name + " " + tex.format + " " + tex.width + "x" + tex.height + " srgb?" + GraphicsFormatUtility.IsSRGBFormat(tex.graphicsFormat) : "없음") + ", 지층 " + mat.GetFloat("_StrataStrength") + "/" + mat.GetFloat("_StrataScale") + ", 키워드 " + string.Join(",", mat.shaderKeywords);
+            Pose(r, 2150f, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, "ice_a.png"));
+            mat.SetFloat("_RockStrength", 0f); mat.SetFloat("_RockNormalStrength", 0f); mat.SetFloat("_DetailStrength2", 0f);
+            Render(r.cam, 1278, 589, Path.Combine(dir, "ice_b.png"));
+            mat.SetFloat("_StrataStrength", 0f);
+            Render(r.cam, 1278, 589, Path.Combine(dir, "ice_c.png"));
+            ZoneDressTools.IceWallPreview(false);
+            return info;
+        }
+
+        // 크레이터가 안 보여 확인(11/30): 2550m 길 위 높은 곳에서 오른쪽·왼쪽 비스듬히 내려다보기, 파기 전/후
+        static string CraterDebug()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/look/dbg")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); Pose(r, 2550f, 0f);
+            var t = r.track; float s0 = 2560f; var c = t.GetPoint(s0); var right = t.GetRight(s0); var fwd = t.GetForward(s0);
+            var views = new (string n, Vector3 pos, Vector3 at)[] {
+                ("right", c + Vector3.up * 30f - fwd * 20f, c + right * 35f + fwd * 10f),
+                ("left", c + Vector3.up * 30f - fwd * 20f, c - right * 30f + fwd * 0f),
+            };
+            r.cam.fieldOfView = 60f; string log = "";
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += ZoneDressTools.MoonGroundPreview(true) + " / " + ZoneDressTools.BuildCraters(true);
+                Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var v in views) { r.cam.transform.SetPositionAndRotation(v.pos, Quaternion.LookRotation(v.at - v.pos, Vector3.up)); Render(r.cam, 960, 540, Path.Combine(dir, (pass == 0 ? "a_" : "b_") + v.n + ".png")); }
+            }
+            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Restore();
+            return log;
+        }
+
+        // 얼음 벽·달 크레이터 비교(11/30): 저장된 장면 그대로 / + 얼음 벽 재질(복사본) + 크레이터(파서) → art/review_1130/look/{now,look}_s.png
+        static string LookShots()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/look")); Directory.CreateDirectory(dir);
+            var r = Setup(12f);
+            var spots = new System.Collections.Generic.List<float>();
+            var list = Env("BT_SPOTS", "1850,1950,2050,2150,2250,2350,2450,2550,2650,2750,2850,2950");
+            foreach (var t in list.Split(',')) spots.Add(float.Parse(t));
+            string log = "";
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += ZoneDressTools.IceWallPreview(true) + " / " + ZoneDressTools.MoonGroundPreview(true) + " / " + ZoneDressTools.BuildCraters(true) + " / ";
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "now_" : "look_") + ((int)s).ToString("0000") + ".png")); }
+            }
+            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Restore();
+            ZoneDressTools.IceWallPreview(false); ZoneDressTools.MoonGroundPreview(false);
+            return "얼음 벽·크레이터 비교 " + spots.Count + "곳 → " + dir + " : " + log;
         }
 
         // 구간 땅 높이 단면(11/30 배경 꾸미기 자리 찾기): s마다 옆 거리 d(−150…+250, 10m)에서 땅 높이 − 길 높이. '.' = 땅 없음, '~' = 물 아래
