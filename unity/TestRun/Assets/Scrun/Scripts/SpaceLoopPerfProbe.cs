@@ -61,7 +61,7 @@ namespace Scrun
             Screen.autorotateToLandscapeLeft = true;
             Screen.autorotateToLandscapeRight = true;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
-            // 앱의 섬 씬처럼 품질 단계를 자동으로(폰이면 Medium: 30fps, 렌더 배율 0.85, 그림자 40m, MSAA 4x)
+            // 앱의 섬 씬처럼 품질 단계를 자동으로(폰이면 Medium: 30fps, 렌더 배율 1.0(11/30 전엔 0.85), 그림자 40m·해 그림자 2048 두 단, MSAA 4x)
             if (!FindFirstObjectByType<ScrunQuality>()) gameObject.AddComponent<ScrunQuality>();
             drawCalls = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Draw Calls Count");
             setPass = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count");
