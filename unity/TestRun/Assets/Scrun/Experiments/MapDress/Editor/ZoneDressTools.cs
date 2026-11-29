@@ -160,27 +160,29 @@ namespace Scrun.Experiments.EditorTools
             m.SetTexture("_DetailMap2", m.GetTexture("_RockMap")); m.SetFloat("_DetailScale2", 0.05f); m.SetFloat("_DetailStrength2", 0.15f);
         }
 
-        static Renderer IceGround()
+        // 땅은 이름이 같은 조각 여러 개(SL_Ground)라 전부
+        static List<Renderer> Grounds(int z)
         {
-            var zr = ZoneRoot(3); var g = zr ? zr.Find("SL_Ground") : null;
-            return g ? g.GetComponent<Renderer>() : null;
+            var l = new List<Renderer>(); var zr = ZoneRoot(z); if (!zr) return l;
+            foreach (Transform ch in zr) if (ch.name.StartsWith("SL_Ground")) { var r = ch.GetComponent<Renderer>(); if (r) l.Add(r); }
+            return l;
         }
 
         // 미리보기: 원래 재질은 그대로 두고 복사본을 만들어 땅 렌더러에만 끼움(배치가 끝날 때 바뀐 재질 파일이 저장되는 걸 피하려고)
         public static string IceWallPreview(bool on)
         {
-            var r = IceGround(); var orig = AssetDatabase.LoadAssetAtPath<Material>(IceMat);
-            if (!r || !orig) return "얼음 땅 없음";
-            if (!on) { if (r.sharedMaterial && r.sharedMaterial.name.EndsWith("_Wall")) r.sharedMaterial = orig; return "얼음 벽 원래대로"; }
+            var rs = Grounds(3); var orig = AssetDatabase.LoadAssetAtPath<Material>(IceMat);
+            if (rs.Count == 0 || !orig) return "얼음 땅 없음";
+            if (!on) { foreach (var r in rs) if (r.sharedMaterial && r.sharedMaterial.name.EndsWith("_Wall")) r.sharedMaterial = orig; return "얼음 벽 원래대로"; }
             var copy = AssetDatabase.LoadAssetAtPath<Material>(IceWallCopy);
             if (!copy)
             {
-                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(IceWallCopy));
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(IceWallCopy)); AssetDatabase.Refresh();
                 copy = new Material(orig); AssetDatabase.CreateAsset(copy, IceWallCopy);
             }
             copy.CopyPropertiesFromMaterial(orig); SetIceWall(copy); EditorUtility.SetDirty(copy);
-            r.sharedMaterial = copy;
-            return "얼음 벽 미리보기(복사본 재질)";
+            foreach (var r in rs) if (r.sharedMaterial == orig) r.sharedMaterial = copy;
+            return "얼음 벽 미리보기(복사본 재질, 땅 조각 " + rs.Count + ")";
         }
 
         // 저장: 원래 얼음 땅 재질 값을 바꾸고 렌더러는 원래 재질로
@@ -188,7 +190,7 @@ namespace Scrun.Experiments.EditorTools
         {
             var orig = AssetDatabase.LoadAssetAtPath<Material>(IceMat); if (!orig) return "얼음 재질 없음";
             SetIceWall(orig); EditorUtility.SetDirty(orig); AssetDatabase.SaveAssets();
-            var r = IceGround(); if (r) r.sharedMaterial = orig;
+            foreach (var r in Grounds(3)) if (r.sharedMaterial && r.sharedMaterial.name.EndsWith("_Wall")) r.sharedMaterial = orig;
             return "얼음 벽 재질 저장(" + IceMat + ")";
         }
 
@@ -237,7 +239,7 @@ namespace Scrun.Experiments.EditorTools
                 if (!on) { r.sharedMaterial = orig; n++; continue; }
                 string cp = PlanetCopyDir + pm.mat + "_Tex.mat";
                 var copy = AssetDatabase.LoadAssetAtPath<Material>(cp);
-                if (!copy) { System.IO.Directory.CreateDirectory(PlanetCopyDir); copy = new Material(orig); AssetDatabase.CreateAsset(copy, cp); }
+                if (!copy) { System.IO.Directory.CreateDirectory(PlanetCopyDir); AssetDatabase.Refresh(); copy = new Material(orig); AssetDatabase.CreateAsset(copy, cp); }
                 copy.CopyPropertiesFromMaterial(orig); SetPlanet(copy, pm.tex, pm.detail, pm.spin); EditorUtility.SetDirty(copy);
                 r.sharedMaterial = copy; n++;
             }
@@ -262,22 +264,22 @@ namespace Scrun.Experiments.EditorTools
         const string MoonMat = "Assets/Scrun/SpaceLoop/Materials/SL_Ground_Z4_Moon.mat";
         const string MoonCopy = "Assets/Scrun/Experiments/MapDress/Materials/SL_Ground_Z4_Moon_Var.mat";
         static void SetMoon(Material m) { m.SetTexture("_DetailMap2", m.GetTexture("_RockMap")); m.SetFloat("_DetailScale2", 0.013f); m.SetFloat("_DetailStrength2", 0.35f); }
-        static Renderer MoonGround() { var zr = ZoneRoot(4); var g = zr ? zr.Find("SL_Ground") : null; return g ? g.GetComponent<Renderer>() : null; }
         public static string MoonGroundPreview(bool on)
         {
-            var r = MoonGround(); var orig = AssetDatabase.LoadAssetAtPath<Material>(MoonMat);
-            if (!r || !orig) return "달 땅 없음";
-            if (!on) { if (r.sharedMaterial && r.sharedMaterial.name.EndsWith("_Var")) r.sharedMaterial = orig; return "달 땅 원래대로"; }
+            var rs = Grounds(4); var orig = AssetDatabase.LoadAssetAtPath<Material>(MoonMat);
+            if (rs.Count == 0 || !orig) return "달 땅 없음";
+            if (!on) { foreach (var r in rs) if (r.sharedMaterial && r.sharedMaterial.name.EndsWith("_Var")) r.sharedMaterial = orig; return "달 땅 원래대로"; }
             var copy = AssetDatabase.LoadAssetAtPath<Material>(MoonCopy);
-            if (!copy) { copy = new Material(orig); AssetDatabase.CreateAsset(copy, MoonCopy); }
+            if (!copy) { System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(MoonCopy)); AssetDatabase.Refresh(); copy = new Material(orig); AssetDatabase.CreateAsset(copy, MoonCopy); }
             copy.CopyPropertiesFromMaterial(orig); SetMoon(copy); EditorUtility.SetDirty(copy);
-            r.sharedMaterial = copy; return "달 땅 미리보기(복사본 재질)";
+            foreach (var r in rs) if (r.sharedMaterial == orig) r.sharedMaterial = copy;
+            return "달 땅 미리보기(복사본 재질, 땅 조각 " + rs.Count + ")";
         }
         public static string MoonGroundApply()
         {
             var orig = AssetDatabase.LoadAssetAtPath<Material>(MoonMat); if (!orig) return "달 재질 없음";
             SetMoon(orig); EditorUtility.SetDirty(orig); AssetDatabase.SaveAssets();
-            var r = MoonGround(); if (r) r.sharedMaterial = orig;
+            foreach (var r in Grounds(4)) if (r.sharedMaterial && r.sharedMaterial.name.EndsWith("_Var")) r.sharedMaterial = orig;
             return "달 땅 재질 저장(" + MoonMat + ")";
         }
 
@@ -287,8 +289,10 @@ namespace Scrun.Experiments.EditorTools
         public static string BuildCraters(bool carve)
         {
             var zr = ZoneRoot(4); var track = Object.FindAnyObjectByType<SplineTrack>();
-            var gT = zr ? zr.Find("SL_Ground") : null; var mf = gT ? gT.GetComponent<MeshFilter>() : null;
-            if (!zr || !track || !mf) return "달 땅 없음";
+            var gT = zr ? zr.Find("SL_Ground") : null;
+            var mfs = new List<MeshFilter>();
+            if (zr) foreach (Transform ch in zr) if (ch.name.StartsWith("SL_Ground")) { var f = ch.GetComponent<MeshFilter>(); if (f) mfs.Add(f); }
+            if (!zr || !track || mfs.Count == 0) return "달 땅 없음";
             var old = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (old) { old.Restore(); Object.DestroyImmediate(old.gameObject); }
             var obstacles = new List<Bounds>();
             void AddObs(Transform root)
@@ -296,7 +300,7 @@ namespace Scrun.Experiments.EditorTools
                 if (!root) return;
                 foreach (var r in root.GetComponentsInChildren<Renderer>(true))
                 {
-                    if (r.transform == gT) continue;
+                    if (r.name.StartsWith("SL_Ground")) continue;
                     var b = r.bounds; if (b.size.x > 150f || b.size.z > 150f) continue;   // 하늘·먼 능선·구간 전체 메쉬
                     obstacles.Add(b);
                 }
@@ -305,13 +309,21 @@ namespace Scrun.Experiments.EditorTools
             foreach (var n in new[] { "Boundary_2400", "Boundary_0000" }) { var go = GameObject.Find(n); if (go) AddObs(go.transform); }
             var list = new List<SpaceLoopCraters.Crater>(); var rnd = new System.Random(4401); float lap = track.LapLength;
             int tries = 0;
-            while (list.Count < 14 && tries++ < 600)
+            // 11/30 2차(상준 "달리는 화면에서 더 잘 보이게"): 달리는 카메라는 높이 2.2m라 40m 앞 크레이터는 지평선의 혹으로 눌림 →
+            // 길 바로 옆 무리 24개(길에서 10–22m, 반지름 3–5m, 깊이·둔덕 크게, 둔덕 바깥이 길 가운데서 6m 밖 = 연석 밖)로 지나가며 내려다보게
+            // + 먼 무리 6개(32–70m, 8–14m)는 지평선의 둔덕 혹
+            int near = 0;
+            // 달 구간 해(SpaceLoopAtmosphere: 진행 방향 기준 방위각·높이) → 크레이터 자리마다 해 쪽 수평 방향
+            var atmo = Object.FindAnyObjectByType<SpaceLoopAtmosphere>(FindObjectsInactive.Include);
+            float sunAz = atmo && atmo.zones != null && atmo.zones.Length > 4 ? atmo.zones[4].sunAzimuth : 55f;
+            while (list.Count < 30 && tries++ < 2000)
             {
+                bool wantNear = near < 24;
                 float s = Mathf.Lerp(2440f, 2960f, (float)rnd.NextDouble());
                 float side = rnd.NextDouble() < 0.5 ? -1f : 1f;
-                float ad = Mathf.Lerp(18f, 70f, (float)rnd.NextDouble());
-                float R = ad < 40f ? Mathf.Lerp(4.5f, 9f, (float)rnd.NextDouble()) : Mathf.Lerp(8f, 15f, (float)rnd.NextDouble());
-                if (ad - 1.35f * R < 11f) continue;
+                float ad = wantNear ? Mathf.Lerp(10f, 22f, (float)rnd.NextDouble()) : Mathf.Lerp(32f, 70f, (float)rnd.NextDouble());
+                float R = wantNear ? Mathf.Lerp(3f, 5f, (float)rnd.NextDouble()) : Mathf.Lerp(8f, 14f, (float)rnd.NextDouble());
+                if (wantNear ? ad - 1.45f * R < 6f : ad - 1.35f * R < 11f) continue;
                 var p = track.GetPoint(s) + track.GetRight(s) * (ad * side);
                 if (!BoundaryTunnelTools.GroundY(4, p, out _)) continue;
                 var c = new Vector2(p.x, p.z); bool bad = false;
@@ -322,17 +334,25 @@ namespace Scrun.Experiments.EditorTools
                 }
                 foreach (var o in list) if (Vector2.Distance(o.xz, c) < 1.45f * (o.radius + R)) { bad = true; break; }
                 if (bad) continue;
-                list.Add(new SpaceLoopCraters.Crater { xz = c, radius = R, depth = Mathf.Lerp(0.26f, 0.34f, (float)rnd.NextDouble()), rim = Mathf.Lerp(0.12f, 0.17f, (float)rnd.NextDouble()) });
+                var sd = Quaternion.AngleAxis(-sunAz, Vector3.up) * track.GetForward(s); var sun = new Vector2(sd.x, sd.z).normalized;
+                var cr = wantNear
+                    ? new SpaceLoopCraters.Crater { xz = c, radius = R, depth = Mathf.Lerp(0.42f, 0.52f, (float)rnd.NextDouble()), rim = Mathf.Lerp(0.28f, 0.34f, (float)rnd.NextDouble()) }
+                    : new SpaceLoopCraters.Crater { xz = c, radius = R, depth = Mathf.Lerp(0.32f, 0.40f, (float)rnd.NextDouble()), rim = Mathf.Lerp(0.20f, 0.26f, (float)rnd.NextDouble()) };
+                cr.sun = sun; cr.seed = list.Count + 1;
+                if (R > 8f) cr.peak = Mathf.Lerp(0.12f, 0.2f, (float)rnd.NextDouble());
+                if (rnd.NextDouble() < 0.35) cr.rays = 9 + rnd.Next(5);
+                list.Add(cr);
+                if (wantNear) near++;
             }
             var goC = new GameObject("Craters_Z4"); goC.transform.SetParent(zr, false);
-            var comp = goC.AddComponent<SpaceLoopCraters>(); comp.ground = mf; comp.craters = list;
+            var comp = goC.AddComponent<SpaceLoopCraters>(); comp.grounds = mfs; comp.craters = list;
             // 둔덕 바깥에 튀어나온 돌(크레이터마다 3–5개, 밝은 달 바위). 둔덕 높이만큼 올려 놓음
             var rock = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/L1_lunar_rock_c/L1_lunar_rock_c.fbx");
             int nRock = 0;
             if (rock)
                 foreach (var c in list)
                 {
-                    int k = 3 + rnd.Next(3);
+                    int k = c.radius < 6f ? 2 + rnd.Next(2) : 3 + rnd.Next(3);
                     for (int i = 0; i < k; i++)
                     {
                         float a = (float)rnd.NextDouble() * Mathf.PI * 2f, rr = c.radius * Mathf.Lerp(1.25f, 1.7f, (float)rnd.NextDouble());
@@ -340,7 +360,7 @@ namespace Scrun.Experiments.EditorTools
                         if (!BoundaryTunnelTools.GroundY(4, p, out float gy)) continue;
                         var go = (GameObject)PrefabUtility.InstantiatePrefab(rock, goC.transform);
                         go.transform.SetPositionAndRotation(new Vector3(p.x, gy, p.z), Quaternion.Euler(0f, (float)rnd.NextDouble() * 360f, 0f));
-                        go.transform.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.4f, (float)rnd.NextDouble());
+                        go.transform.localScale = Vector3.one * Mathf.Lerp(0.4f, 0.9f, (float)rnd.NextDouble()) * Mathf.Clamp(c.radius / 6f, 0.6f, 1.4f);   // 작은 크레이터엔 작은 돌(1.0배 넘으면 검은 통나무처럼 보였음)
                         BoundaryTunnelTools.KitMaterial(go, "L1_lunar_rock_c", "MoonGrey");
                         var b = BoundaryTunnelTools.Bounds(go); go.transform.position += Vector3.up * (gy - b.min.y - 0.15f);
                         nRock++;
@@ -350,7 +370,7 @@ namespace Scrun.Experiments.EditorTools
             EditorSceneManager.MarkSceneDirty(goC.scene);
             string where = "";
             foreach (var c in list) { float bs = 0, bd = 1e9f; for (float s = 2400; s < 3000; s += 2f) { var q = track.GetPoint(s); float dd = Vector2.Distance(new Vector2(q.x, q.z), c.xz); if (dd < bd) { bd = dd; bs = s; } } where += (int)bs + "m·" + (int)bd + "m·R" + c.radius.ToString("F0") + " "; }
-            return "달 크레이터 " + list.Count + "개, 둔덕 돌 " + nRock + "(피한 물체 " + obstacles.Count + ")" + (carve ? " 파서 보임, 파인 꼭짓점 " + comp.Touched : " 실행 때 파냄") + " [" + where + "]";
+            return "달 크레이터 " + list.Count + "개(땅 조각 " + mfs.Count + "), 둔덕 돌 " + nRock + "(피한 물체 " + obstacles.Count + ")" + (carve ? " 파서 보임, 파인 꼭짓점 " + comp.Touched : " 실행 때 파냄") + " [" + where + "]";
         }
 
         public static string Preview(int z)

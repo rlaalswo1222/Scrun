@@ -27,10 +27,18 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "craterdbg") { Debug.Log("[경계 배치] " + CraterDebug()); return; }
             if (mode == "look") { Debug.Log("[경계 배치] " + LookShots()); return; }
             if (mode == "dress") { Debug.Log("[경계 배치] " + DressShots()); return; }
+            if (mode == "savecraters")
+            {
+                // 크레이터만 다시 정해 저장(11/30 3차). 꾸미기·재질은 건드리지 않음
+                string l = ZoneDressTools.BuildCraters(false);
+                var sc = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(sc);
+                Debug.Log("[경계 배치] " + (EditorSceneManager.SaveScene(sc) ? "저장함 " : "저장 실패 ") + sc.path + " : " + l); return;
+            }
             if (mode == "savedress") { Debug.Log("[경계 배치] " + ZoneDressTools.ApplyAndSave()); return; }
             if (mode == "profile") { Debug.Log("[경계 배치] " + Profile()); return; }
             if (mode == "res") { KeepQuality(() => Debug.Log("[경계 배치] " + ResCompare())); return; }
             if (mode == "lap") { KeepQuality(() => Debug.Log("[경계 배치] " + Lap())); return; }
+            if (mode == "craters2") { KeepQuality(() => Debug.Log("[경계 배치] " + Craters2())); return; }
             if (mode == "lapsaved") { KeepQuality(() => { var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve(); Debug.Log("[경계 배치] 저장 장면 크레이터 " + (cr ? cr.craters.Count + "개 파인 꼭짓점 " + cr.Touched : "없음")); Debug.Log("[경계 배치] " + Lap()); if (cr) cr.Restore(); }); return; }
             if (mode == "lapfx") { KeepQuality(() => { Debug.Log("[경계 배치] " + ZoneDressTools.PreviewAll(true)); Debug.Log("[경계 배치] " + Lap()); var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Restore(); ZoneDressTools.IceWallPreview(false); ZoneDressTools.MoonGroundPreview(false); ZoneDressTools.PlanetsPreview(false); }); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
@@ -181,7 +189,7 @@ namespace Scrun.Experiments.EditorTools
         static string Probe(float s)
         {
             var r = Setup(12f);
-            BoundaryTunnelTools.PreviewA();
+            if (Env("BT_PREVIEWA", "1") == "1") BoundaryTunnelTools.PreviewA();
             Pose(r, s, 0f);
             r.cam.aspect = 960f / 443f;
             var added = new System.Collections.Generic.List<Collider>();
@@ -194,8 +202,9 @@ namespace Scrun.Experiments.EditorTools
             Physics.SyncTransforms();
             var seen = new System.Collections.Generic.Dictionary<string, int>();
             string log = "s=" + s + " ";
-            for (float y = 0.95f; y > 0.3f; y -= 0.1f)
-                for (float x = 0.03f; x < 0.45f; x += 0.06f)
+            float y0 = float.Parse(Env("BT_PY0", "0.95")), y1 = float.Parse(Env("BT_PY1", "0.3")), x1 = float.Parse(Env("BT_PX1", "0.45"));
+            for (float y = y0; y > y1; y -= 0.1f)
+                for (float x = 0.03f; x < x1; x += 0.08f)
                 {
                     var ray = r.cam.ViewportPointToRay(new Vector3(x, y, 0f));
                     if (!Physics.Raycast(ray, out var hit, 5000f)) { log += "\n(" + x.ToString("F2") + "," + y.ToString("F2") + ") 하늘"; continue; }
@@ -205,7 +214,7 @@ namespace Scrun.Experiments.EditorTools
                     log += "\n(" + x.ToString("F2") + "," + y.ToString("F2") + ") " + hit.distance.ToString("F0") + "m " + key;
                 }
             foreach (var c in added) Object.DestroyImmediate(c);
-            BoundaryTunnelTools.RemoveA();
+            if (Env("BT_PREVIEWA", "1") == "1") BoundaryTunnelTools.RemoveA();
             return log;
         }
 
@@ -301,6 +310,27 @@ namespace Scrun.Experiments.EditorTools
             return info;
         }
 
+        // 크레이터 2차 비교(11/30 "달리는 화면에서 더 잘 보이게"): 저장된 크레이터(파서) / 새로 정한 크레이터(파서), 2460–2940m 60m마다, 폰 품질
+        static string Craters2()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/craters2")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); string log = "";
+            var g = GameObject.Find("Zone_Z4_Moon"); var gr = g ? g.transform.Find("SL_Ground")?.GetComponent<Renderer>() : null;
+            if (gr) log += "달 땅 그림자 드리움 " + gr.shadowCastingMode + " 받음 " + gr.receiveShadows + " / ";
+            var spots = new System.Collections.Generic.List<float>(); var sl = Env("BT_SPOTS", ""); if (sl.Length > 0) foreach (var t in sl.Split(',')) spots.Add(float.Parse(t)); else for (float s = 2460f; s < 2960f; s += 60f) spots.Add(s);
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include);
+                if (pass == 0) { if (cr) cr.Carve(); log += "저장된 크레이터 " + (cr ? cr.craters.Count : 0) + " / "; }
+                else { if (cr) cr.Restore(); log += ZoneDressTools.BuildCraters(true) + " / "; }
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "old_" : "new_") + ((int)s).ToString("0000") + ".png")); }
+            }
+            var c2 = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (c2) c2.Restore();
+            return log;
+        }
+
         // 크레이터가 안 보여 확인(11/30): 2550m 길 위 높은 곳에서 오른쪽·왼쪽 비스듬히 내려다보기, 파기 전/후
         static string CraterDebug()
         {
@@ -314,7 +344,7 @@ namespace Scrun.Experiments.EditorTools
             r.cam.fieldOfView = 60f; string log = "";
             for (int pass = 0; pass < 2; pass++)
             {
-                if (pass == 1) log += ZoneDressTools.MoonGroundPreview(true) + " / " + ZoneDressTools.BuildCraters(true);
+                if (pass == 1) log += ZoneDressTools.BuildCraters(true);   // 달 땅 재질은 11/30 저장됨
                 Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
                 foreach (var v in views) { r.cam.transform.SetPositionAndRotation(v.pos, Quaternion.LookRotation(v.at - v.pos, Vector3.up)); Render(r.cam, 960, 540, Path.Combine(dir, (pass == 0 ? "a_" : "b_") + v.n + ".png")); }
             }
