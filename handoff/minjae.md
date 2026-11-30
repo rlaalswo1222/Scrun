@@ -3,7 +3,7 @@
 민재(git `minjae`)의 개인 작업 메모. 새 채팅은 `CLAUDE.md`(규칙·문서 지도)와 이 파일을 먼저 읽는다. 팀원은 읽기만 하고 고치지 않는다. 끝난 결론은 영역 문서(`docs/speed/README.md`, `docs/unity/unity_map.md`, `docs/api/`, `docs/perf/README.md`, `docs/adr/`, `docs/plans/`)에, Claude 작업 요령(Figma·에디터·노션·HTML·Windows 줄바꿈)은 `docs/claude_howto.md`에 있다. 옛 전체본: `docs/log/HANDOFF_minjae_20261126.md`(11/26 오후 정리 전: 11/20–11/26 세션별 자세한 기록·끝난 머지·측정 경위), `_20261119.md`(11/19 밤 정리 전, 그날 PR·지난 팀원 전달 전부), `_20261118.md`
 
 ## 지금 (11/30)
-- **develop = `2400abf`**(#173까지, 11/30 밤). **운영(오라클) = `8dffeb8`**(#170·#171·#153, 11/30 밤 배포: 마이그레이션 `d5b9e2a8c3f4`·Caddy device 경로·컨테이너 9개 정상). **#173은 아직 운영에 안 올림** — 올리면 옛 `photo`·`confirm`이 404라 팀 아이폰은 새 빌드를 다시 깔아야 계기판 인증이 됨(서버 먼저 → 새 빌드)
+- **develop = 운영(오라클) = `46d2d62`**(#174까지, 11/30 밤 배포: #173 포함 → 옛 `photo`·`confirm` 404 확인, `device`만 남음, Grafana 다시 시작, 컨테이너 9개 정상). **팀 아이폰은 새 빌드를 다시 깔아야 계기판 인증이 됨**(옛 빌드는 건너뛰기만)
 - **계기판 OCR 하이브리드 끝(ADR-0016·계획 0089, 11/30 민재가 다 함, 지환에게 나눔 안 함)**: 읽기·다시 찍기·값 확인은 폰, 서버 OCR은 뒤에서 검증만, 둘 다 읽었고 다를 때만 미인증(`SERVER_MISMATCH`) + 경험치 되돌림
   - 머지: **#170** 서버 `POST …/verification/device`·뒤 검증 `core/device_check.py` · **#172** C# 패키지 `unity/packages/com.scrun.consoleocr/`(합성 252장 서버와 같음, 운영 cv2 5.0.0으로도 같음, `speedlab/ocr/unity_parity/`) · **#173** 앱 흐름(E-04 → 폰 읽는 중 → E-05b → 맞아요 → device, 다시 찍기 3번 폰이 셈) + 모델 셋 `Assets/Scrun/App/ConsoleOcr/Models/`(저장소에, `NOTICE.md`) + 옛 `photo`·`confirm` 지움·검증 일꾼 2
   - **맥에서 할 것**: 새 빌드 → 아이폰 15에서 값 대조(IL2CPP·ARM, iOS `LoadImage` 픽셀), 읽기·예열 시간·`main_max_ms`(개발 빌드 `meta.json`), 앱 크기(+약 22 MB), 끝에서 끝(폰 읽기 → device → 서버 검증 MATCH), 실사진 대조(`speedlab/ocr/data/`)
