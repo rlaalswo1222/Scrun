@@ -8,6 +8,7 @@
 - 이름은 scrun_ 앞붙이. Grafana 대시보드·알람(deploy/observability/grafana)이 이 이름을 씀 → 바꾸면 그쪽도(tests/test_metrics.py가 대조)
 """
 import os
+from typing import Optional
 
 from prometheus_client import (
     CONTENT_TYPE_LATEST,
@@ -39,6 +40,11 @@ DB_SECONDS = Histogram("scrun_db_seconds_per_request", "요청 하나가 DB 쿼�
 POOL_WAIT = Histogram("scrun_db_pool_wait_seconds", "요청 하나가 DB 연결을 기다린 시간 합", buckets=WAIT_BUCKETS)
 QUEUE_WAIT = Histogram("scrun_admission_wait_seconds", "요청 하나가 입구 번호표를 기다린 시간(계획 0071)", buckets=WAIT_BUCKETS)
 OCR_BATCHES = Counter("scrun_ocr_batches_total", "계기판 사진 묶음 읽기 결과", ["result"])
+DEVICE_CHECKS = Counter("scrun_device_checks_total", "폰이 읽은 인증을 서버가 다시 읽어 맞춘 결과(ADR-0016)", ["result"])
+DEVICE_CHECK_WAIT = Histogram("scrun_device_check_wait_seconds", "서버 검증이 줄에서 기다린 시간(사용자는 안 기다림)",
+                              buckets=OCR_BUCKETS)
+DEVICE_CHECK_READ = Histogram("scrun_device_check_read_seconds", "서버 검증이 사진 묶음을 읽은 시간(사진 API OCR 지표와 따로)",
+                              buckets=OCR_BUCKETS)
 OCR_SECONDS = Histogram("scrun_ocr_batch_seconds", "계기판 사진 묶음 하나를 읽는 데 걸린 시간", buckets=OCR_BUCKETS)
 REALTIME_CONNECTIONS = Gauge("scrun_realtime_connections", "지금 붙어 있는 실시간 WebSocket 수",
                              multiprocess_mode="livesum")
@@ -65,6 +71,18 @@ def observe_ocr(result: str, seconds: float) -> None:
         return
     OCR_BATCHES.labels(result.lower()).inc()
     OCR_SECONDS.observe(seconds)
+
+
+def observe_device_check(result: str, n: int = 1, wait_s: Optional[float] = None, read_s: Optional[float] = None) -> None:
+    """서버 검증 결과(ADR-0016): match·diff(→ 미인증)·unreadable·unchecked(엔진 없음·못 씀)·skipped(줄 꽉 참)·
+    lost(서버가 다시 떠 줄에서 사라짐). 읽었을 때만 줄 기다림·읽기 시간"""
+    if not _enabled:
+        return
+    DEVICE_CHECKS.labels(result).inc(n)
+    if wait_s is not None:
+        DEVICE_CHECK_WAIT.observe(wait_s)
+    if read_s is not None:
+        DEVICE_CHECK_READ.observe(read_s)
 
 
 def realtime_joined() -> None:

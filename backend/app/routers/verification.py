@@ -20,9 +20,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from fastapi import APIRouter, Depends, Request
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.formparsers import MultiPartException, MultiPartParser
@@ -36,12 +37,13 @@ from ..core.run_access import (ACTIVE, DISCARDED, PENDING, TIMEOUT, UNVERIFIED, 
                                verification_deadline)
 from ..core.security import current_user
 from ..core.growth import rewards_for, settle
-from ..core.verification import Outcome, confirmed, decide
+from ..core import device_check
+from ..core.verification import Outcome, compare, confirmed, decide, plausible
 from ..db.ids import new_id
 from ..db.models import Run, User, Verification
-from ..db.session import get_db
-from ..schemas.verification import (ConfirmRequest, SkipRequest, UnverifiedReason, VerificationResult,
-                                    VerificationStatus)
+from ..db.session import get_db, get_sessionmaker
+from ..schemas.verification import (AttemptAnswer, ConfirmRequest, DeviceAttempt, DeviceRead, SkipRequest, UnverifiedReason,
+                                    VerificationResult, VerificationStatus)
 
 router = APIRouter(prefix="/v1", tags=["Verification"])
 log = logging.getLogger("scrun.verification")
@@ -54,13 +56,14 @@ ERR_CODES = (E.UNAUTHORIZED, E.TOKEN_EXPIRED, E.SIGNUP_REQUIRED, E.RUN_NOT_FOUND
 ERRS = error_responses(*ERR_CODES)
 OUTCOME = ("\n\n값 확인(CONFIRM_REQUIRED)·못 읽음(RETAKE_REQUIRED)·미인증(UNVERIFIED)은 오류가 아니라 200 + status. "
            "이미 정해진 기록에 다시 보내면 처음 결과를 그대로 돌려준다(응답을 못 받은 앱의 재시도).")
-PHOTO, SKIP = "PHOTO", "SKIP"  # verifications.method(마감으로 닫힌 것은 시도가 아니라 줄 없음)
+PHOTO, DEVICE, SKIP = "PHOTO", "DEVICE", "SKIP"  # verifications.method(마감으로 닫힌 것은 시도가 아니라 줄 없음)
 JPEG_MAGIC = b"\xff\xd8\xff"
 MB = 1024 * 1024
 
 
 # ---------- 사진 받기 ----------
-BODY_LIMIT = POLICY.max_photos * POLICY.max_photo_bytes + 64 * 1024  # 사진 + multipart 머리
+READ_FIELD_MAX = 16 * 1024   # 폰이 읽은 값 JSON(시도 내역 포함) 상한
+BODY_LIMIT = POLICY.max_photos * POLICY.max_photo_bytes + 64 * 1024 + READ_FIELD_MAX  # 사진 + multipart 머리 + read 칸
 
 
 class _InMemoryParser(MultiPartParser):
@@ -83,6 +86,12 @@ def photo_target(runId: str, request: Request, user: User = Depends(current_user
 
 async def read_photos(request: Request, _: None = Depends(photo_target)) -> list[Photo]:
     """multipart `photos`(JPEG 1–3장) → 바이트. 크기는 본문을 읽기 전에 Content-Length로 거른다."""
+    photos, _read = await _parse_photos(request, with_read=False)
+    return photos
+
+
+async def _parse_photos(request: Request, with_read: bool) -> tuple[list[Photo], Optional[str]]:
+    """multipart `photos`(+ with_read면 글자 칸 `read` 하나) → (사진 바이트, read 글자)."""
     length = request.headers.get("content-length", "")
     if not length.isascii() or not length.isdigit():
         raise invalid("photos", "Content-Length가 있어야 합니다")
@@ -90,28 +99,64 @@ async def read_photos(request: Request, _: None = Depends(photo_target)) -> list
         raise invalid("photos", f"사진이 너무 큽니다(한 장 {POLICY.max_photo_bytes // MB} MB, {POLICY.max_photos}장까지)")
     if not request.headers.get("content-type", "").startswith("multipart/form-data"):
         raise invalid("photos", "multipart/form-data로 보내야 합니다")
-    parser = _InMemoryParser(request.headers, request.stream(), max_files=POLICY.max_photos, max_fields=0)
+    allowed = {"photos", "read"} if with_read else {"photos"}
+    parser = _InMemoryParser(request.headers, request.stream(), max_files=POLICY.max_photos, max_fields=int(with_read),
+                             max_part_size=READ_FIELD_MAX)
     try:
         form = await parser.parse()
     except MultiPartException as e:
-        raise invalid("photos", f"사진은 {POLICY.max_photos}장까지, 다른 칸 없이 보냅니다({e.message})") from None
+        what = "사진과 read 칸 하나만" if with_read else "사진만, 다른 칸 없이"
+        raise invalid("photos", f"{what} 보냅니다(사진 {POLICY.max_photos}장까지, {e.message})") from None
     try:
-        if set(form.keys()) - {"photos"}:
-            raise invalid("photos", "photos 말고 다른 칸이 있습니다")
+        if set(form.keys()) - allowed:
+            raise invalid("photos", f"{'·'.join(sorted(allowed))} 말고 다른 칸이 있습니다")
+        read = form.get("read") if with_read else None
+        if read is not None and not isinstance(read, str):
+            raise invalid("read", "read는 글자(JSON) 칸입니다")
         files = form.getlist("photos")
         if not files:
             raise invalid("photos", "사진이 없습니다")
         photos = []
         for f in files:
+            if isinstance(f, str):
+                raise invalid("photos", "photos는 파일 칸입니다")
             data = await f.read()
             if len(data) > POLICY.max_photo_bytes:
                 raise invalid("photos", f"한 장이 {POLICY.max_photo_bytes // MB} MB를 넘습니다(가이드 영역만 잘라 줄여 보내기)")
             if not data.startswith(JPEG_MAGIC):
                 raise invalid("photos", "JPEG 사진이 아닙니다")
             photos.append(Photo(data, f.filename or ""))
-        return photos
+        return photos, read
     finally:
         await form.close()
+
+
+def device_target(runId: str, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+    """폰이 읽은 인증(ADR-0016)의 본문을 읽기 전에: 도착 시각, 내 기록·끝난 러닝. 엔진이 없어도 받음(서버는 검증만)."""
+    request.state.arrived = now_utc()
+    _finished(my_run(db, runId, user))
+    db.rollback()   # 사진 본문을 읽는 동안 DB 연결을 잡지 않게(photo_target과 같은 이유)
+
+
+class DeviceBody(NamedTuple):
+    photos: list[Photo]
+    read: DeviceRead
+
+
+async def read_device(request: Request, _: None = Depends(device_target)) -> DeviceBody:
+    photos, text = await _parse_photos(request, with_read=True)
+    if not text:
+        raise invalid("read", "폰이 읽은 값(read)이 없습니다")
+    try:
+        return DeviceBody(photos, DeviceRead.model_validate_json(text))
+    except ValidationError as e:
+        first = e.errors()[0]
+        where = ".".join(str(x) for x in first.get("loc", ())) or "read"
+        raise invalid("read", f"read 칸이 올바르지 않습니다({where}: {first.get('msg', '')})") from None
+
+
+def _attempts_json(attempts: list[DeviceAttempt]) -> list[dict]:
+    return [a.model_dump(by_alias=True, mode="json") for a in attempts]
 
 
 # ---------- OCR ----------
@@ -256,21 +301,33 @@ def _decide_run(db: Session, run: Run, outcome: Outcome) -> None:
     settle(db, run)
 
 
-def _save(db: Session, run: Run, outcome: Outcome, method: str, hashes: tuple[str, ...] = ()) -> dict:
-    """한 번의 시도를 기록. 값 확인이면 읽은 값과 시도 번호를 돌려준다(센서 대조는 판정 뒤에)."""
+def _save(db: Session, run: Run, outcome: Outcome, method: str, hashes: tuple[str, ...] = (), *,
+          attempts: Optional[list[DeviceAttempt]] = None, device: Optional[DeviceRead] = None,
+          server_check: Optional[str] = None) -> Verification:
+    """한 번의 시도를 기록(정하는 시도면 기록도 정함)하고 커밋. 폰 시도 내역·앱·모델 버전은 폰이 읽는 흐름(ADR-0016)만."""
     read, rows = outcome.read, [r.model_dump(by_alias=True) for r in outcome.rows]
     reason = outcome.reason.value if outcome.reason else None
     if outcome.status.value not in OPEN:
         _decide_run(db, run, outcome)
     attempt = Verification(id=new_id(), run_id=run.id, method=method, status=outcome.status.value, reason=reason,
                            read_distance_m=read.distance_m if read else None,
-                           read_duration_s=read.duration_s if read else None, comparison=rows, photo_hashes=list(hashes))
+                           read_duration_s=read.duration_s if read else None, comparison=rows, photo_hashes=list(hashes),
+                           device_attempts=_attempts_json(device.attempts if device else (attempts or [])),
+                           app_version=device.app_version if device else None,
+                           model_version=device.model_version if device else None, server_check=server_check)
     db.add(attempt)
     db.commit()
+    return attempt
+
+
+def _saved(db: Session, run: Run, outcome: Outcome, method: str, hashes: tuple[str, ...] = (), **kw) -> dict:
+    """_save 뒤 응답. 값 확인이면 읽은 값과 시도 번호를 돌려준다(센서 대조는 판정 뒤에)."""
+    attempt = _save(db, run, outcome, method, hashes, **kw)
+    read, rows = outcome.read, attempt.comparison
     if outcome.status == S.CONFIRM_REQUIRED:
         return _result(run, S.CONFIRM_REQUIRED.value, console_read=(read.distance_m, read.duration_s), attempt_id=attempt.id,
                        deadline=_confirm_deadline(run, attempt))
-    return _result(run, outcome.status.value, reason, rows, rewards=rewards_for(db, run))
+    return _result(run, outcome.status.value, attempt.reason, rows, rewards=rewards_for(db, run))
 
 
 def _finished(run: Run) -> Run:
@@ -289,6 +346,16 @@ def _closed_by_deadline(db: Session, run: Run) -> bool:
                      .where(Verification.run_id == run.id, Verification.method == SKIP)) == 0
 
 
+def _reopen_if_in_time(db: Session, run: Run, arrived: datetime) -> None:
+    """잠근 줄에서: 마감으로 닫혔는데 이 요청은 마감 전에 들어왔으면 다시 열어 이 요청으로 정함(사진을 읽거나 받는 동안
+    늦게 온 다른 요청·목록 조회가 닫은 경우, #55 리뷰). 마감 뒤에 들어왔으면 VERIFICATION_CLOSED."""
+    if not _closed_by_deadline(db, run):
+        return
+    if arrived > verification_deadline(run):
+        raise ApiError(E.VERIFICATION_CLOSED)
+    run.status, run.unverified_reason = PENDING, None
+
+
 def _close_if_expired(db: Session, run: Run, at: datetime) -> bool:
     """잠근 줄에서: at(요청이 도착한 때)에 마감이 지났으면 UNVERIFIED(TIMEOUT)로 닫음."""
     if not is_expired(run, at):
@@ -301,7 +368,7 @@ def _close_if_expired(db: Session, run: Run, at: datetime) -> bool:
 
 def _retakes_used(db: Session, run_id: str, before: Optional[datetime] = None) -> int:
     """이 기록에서 못 읽어 다시 찍게 한 횟수(before가 있으면 그 시도 전까지). 틀렸어요(값 확인 줄)는 안 셈(계획 0045)."""
-    q = select(func.count()).select_from(Verification).where(Verification.run_id == run_id,
+    q = select(func.count()).select_from(Verification).where(Verification.run_id == run_id, Verification.method == PHOTO,
                                                               Verification.status == S.RETAKE_REQUIRED)
     if before is not None:
         q = q.where(Verification.created_at < before)
@@ -338,8 +405,12 @@ def _again(db: Session, run: Run, attempt: Verification) -> dict:
     return _result(run, S.RETAKE_REQUIRED.value, attempt.reason, attempt.comparison, left)
 
 
-def _given_up(db: Session, run: Run) -> Outcome:
-    """다시 찍기를 그만두고 미인증으로 저장(E-07·09). 마지막 시도가 읽을 수 없는 계기판이면 그 이유로."""
+def _given_up(db: Session, run: Run, attempts: Optional[list[DeviceAttempt]] = None) -> Outcome:
+    """다시 찍기를 그만두고 미인증으로 저장(E-07·09). 마지막 시도가 읽을 수 없는 계기판이면 그 이유로.
+    폰이 읽는 앱(ADR-0016)은 시도 내역을 같이 보냄 → 그 마지막 시도, 없으면 서버가 읽은 마지막 사진 시도."""
+    if attempts:
+        last_answer = attempts[-1].answer
+        return Outcome(S.UNVERIFIED, R.UNSUPPORTED_CONSOLE if last_answer == AttemptAnswer.UNSUPPORTED else R.RETAKE_GIVEN_UP)
     last = _latest_photo(db, run.id)
     if last is not None and last.status == S.RETAKE_REQUIRED and last.reason == R.UNSUPPORTED_CONSOLE.value:
         return Outcome(S.UNVERIFIED, R.UNSUPPORTED_CONSOLE)
@@ -392,11 +463,7 @@ def verify_photo(runId: str, request: Request, user: User = Depends(current_user
         read = _ocr.read(engine, photos, POLICY.ocr_timeout_s)
 
     run = _finished(my_run(db, runId, user, lock=True))  # OCR 동안 다른 요청이 정했을 수 있음
-    if _closed_by_deadline(db, run):
-        if arrived > verification_deadline(run):
-            raise ApiError(E.VERIFICATION_CLOSED)
-        # 이 사진은 마감 전에 왔는데 OCR 동안 늦게 온 다른 요청·목록 조회가 마감으로 닫음 → 이 사진으로 정함(#55 리뷰)
-        run.status, run.unverified_reason = PENDING, None
+    _reopen_if_in_time(db, run, arrived)
     if run.status != PENDING:
         return ok(request, _stored(db, run))
     same, reused = _seen(db, run, hashes)  # 같은 사진이 동시에 온 경우
@@ -405,7 +472,7 @@ def verify_photo(runId: str, request: Request, user: User = Depends(current_user
 
     used = _retakes_used(db, run.id)
     outcome = decide(POLICY, UNREADABLE if reused else read, used)
-    out = _save(db, run, outcome, PHOTO, hashes)
+    out = _saved(db, run, outcome, PHOTO, hashes)
     if outcome.status.value in OPEN:
         out["retakesLeft"] = POLICY.max_retakes - used
     return ok(request, out)
@@ -476,6 +543,67 @@ def verify_confirm(runId: str, body: ConfirmRequest, request: Request, user: Use
 
 
 @router.post(
+    "/runs/{runId}/verification/device",
+    summary="폰이 읽은 계기판 값으로 인증",
+    description=(
+        "ADR-0016 · 계획 0089, 화면 E-04에서 E-09. **폰이 계기판을 읽고** 사용자가 맞아요를 누른 뒤, 그 사진(브래킷 1–"
+        f"{POLICY.max_photos}장, JPEG, 한 장 {POLICY.max_photo_bytes // MB} MB 이하)을 multipart `photos`로, 폰이 읽은 값을 "
+        "글자 칸 `read`(JSON: distanceM·durationS·attempts·appVersion·modelVersion)로 한 요청에 보낸다. "
+        "서버는 OCR을 기다리지 않고 그 값으로 바로 센서 대조(VERIFIED 또는 UNVERIFIED·MISMATCH) + 성장 반영을 해 응답한다. "
+        "못 읽음·틀렸어요·다시 찍기 횟수는 폰이 다루고(서버가 대신 읽지 않음), 포기는 POST …/verification/skip에 attempts와 같이. "
+        "**서버 검증**: 응답 뒤 서버가 같은 사진을 다시 읽어, 거리·시간을 둘 다 읽었고 폰 값과 다르면 기록을 UNVERIFIED("
+        "SERVER_MISMATCH)로 바꾸고 그 기록이 더한 경험치·인증 횟수를 뺀다(레벨·러닝복이 내려갈 수 있음). 같거나 서버가 못 읽으면 "
+        "그대로. 앱은 기록 목록·상세로만 알게 된다. 검증이 밀려도 이 요청은 503이 아니다. "
+        "읽은 값이 말이 안 되면(평균 30 km/h 초과·0) VALIDATION_ERROR. 다른 기록에 쓴 사진이 섞이면 RETAKE_REQUIRED(다시 찍기). "
+        f"마감(종료를 받은 뒤 {POLICY.deadline_s // 60}분, 요청이 도착한 때 기준)이 지나면 VERIFICATION_CLOSED. "
+        "사진은 메모리에서만 읽고 버림(해시만 남김)." + OUTCOME),
+    response_model=Envelope[VerificationResult],
+    responses=ERRS,
+    openapi_extra={"requestBody": {"required": True, "content": {"multipart/form-data": {"schema": {
+        "type": "object", "required": ["photos", "read"],
+        "properties": {"photos": {"type": "array", "items": {"type": "string", "format": "binary"},
+                                  "description": f"폰이 읽은 그 사진(JPEG) 1–{POLICY.max_photos}장"},
+                       "read": {"type": "string",
+                                "description": 'JSON. 예: {"distanceM":3120,"durationS":1080,"attempts":[{"answer":"UNREADABLE"}],'
+                                               '"appVersion":"0.9.0","modelVersion":"yolox7seg-1"}'}}}}}}},
+)
+def verify_device(runId: str, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
+                  body: DeviceBody = Depends(read_device), engine: Optional[OcrEngine] = Depends(get_ocr),
+                  make_session=Depends(get_sessionmaker)):
+    photos, read = body
+    arrived = request.state.arrived   # 사진을 다 받기 전, 들어온 때로 마감을 봄(느린 LTE 업로드가 마감을 넘겨도 거절 안 함)
+    run = _finished(my_run(db, runId, user, lock=True))
+    if run.status == PENDING:
+        _close_if_expired(db, run, arrived)
+    _reopen_if_in_time(db, run, arrived)
+    if run.status != PENDING:
+        return ok(request, _stored(db, run))   # 정해진 뒤 응답을 못 받은 재시도
+    if not plausible(read.distance_m, read.duration_s):
+        raise invalid("read", "읽은 값이 계기판에 뜰 수 없는 값입니다(다시 찍기)")
+
+    hashes = tuple(sorted({hashlib.sha256(p.data).hexdigest() for p in photos}))
+    phone = ConsoleRead.read(read.distance_m, read.duration_s)
+    _same, reused = _seen(db, run, hashes)
+    if reused:   # 다른 기록에 쓴 사진: 폰이 새로 찍었다면 생길 수 없음 → 다시 찍기(기록은 정하지 않음, 맞아요 표시도 안 함)
+        return ok(request, _saved(db, run, Outcome(S.RETAKE_REQUIRED, read=phone), DEVICE, hashes, device=read))
+
+    paused_s = (run.ended_at - run.started_at).total_seconds() - run.sensor_duration_s
+    outcome = compare(POLICY, phone, run.sensor_distance_m, run.sensor_duration_s, paused_s)
+    check = device_check.ServerCheck
+    attempt = _save(db, run, outcome, DEVICE, hashes, device=read,
+                    server_check=(check.PENDING if engine else check.UNCHECKED).value)
+    attempt.confirmed = True   # 폰에서 맞아요를 누른 값(계획 0045 오독률 집계와 같은 뜻)
+    db.commit()
+    if engine is None:
+        metrics.observe_device_check("unchecked")
+    elif not device_check.checker.submit(device_check.Job(attempt.id, photos, engine, make_session)):
+        log.warning("서버 검증 줄이 꽉 차 검증을 건너뜀: run=%s", run.id)
+        attempt.server_check = check.UNCHECKED.value
+        db.commit()
+    return ok(request, _result(run, run.status, run.unverified_reason, attempt.comparison, rewards=rewards_for(db, run)))
+
+
+@router.post(
     "/runs/{runId}/verification/skip",
     summary="인증 없이 마무리",
     description="화면 D-22, E-09, E-10 · BL-16 ⑤, BL-19. 촬영 없이 마무리(SKIPPED)·촬영 시간 초과(TIMEOUT)·다시 찍기 포기"
@@ -489,6 +617,7 @@ def verify_skip(runId: str, body: SkipRequest, request: Request, user: User = De
     arrived = now_utc()  # 잠금을 기다린 시간 말고 도착한 때로 마감을 봄(사진 API와 같게, #55 리뷰)
     run = _finished(my_run(db, runId, user, lock=True))
     if run.status == PENDING and not _close_if_expired(db, run, arrived):
-        outcome = _given_up(db, run) if body.reason.value == R.RETAKE_GIVEN_UP.value else Outcome(S.UNVERIFIED, R(body.reason.value))
-        return ok(request, _save(db, run, outcome, SKIP))
+        given_up = body.reason.value == R.RETAKE_GIVEN_UP.value
+        outcome = _given_up(db, run, body.attempts) if given_up else Outcome(S.UNVERIFIED, R(body.reason.value))
+        return ok(request, _saved(db, run, outcome, SKIP, attempts=body.attempts))
     return ok(request, _stored(db, run))

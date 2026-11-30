@@ -2,7 +2,7 @@
 import re
 from typing import Optional
 
-# (동작, 주소, 본문, 기대 상태). 새 API를 만들면 여기 한 줄 추가(빠지면 test_all_operations_listed 실패). 본문 "PHOTO"는 사진 파일 업로드
+# (동작, 주소, 본문, 기대 상태). 새 API를 만들면 여기 한 줄 추가(빠지면 test_all_operations_listed 실패). 본문 "PHOTO"는 사진 파일 업로드, "DEVICE"는 사진 + read 칸(폰이 읽은 값)
 CALLS = [
     ("POST", "/v1/auth/kakao", {"kakaoAccessToken": "k_1", "deviceId": "6F1A2B3C-0000-4000-8000-000000000001"}, 200),
     ("GET", "/v1/agreements", None, 200),
@@ -38,6 +38,7 @@ CALLS = [
     ("POST", "/v1/runs/run_01J00/verification/photo", "PHOTO", 200),
     ("POST", "/v1/runs/run_01J00/verification/skip", {"reason": "SKIPPED"}, 200),
     ("POST", "/v1/runs/run_01J00/verification/confirm", {"attemptId": "ver_01J00", "correct": True}, 200),
+    ("POST", "/v1/runs/run_01J00/verification/device", "DEVICE", 200),
     ("GET", "/v1/runs/run_01HZX/rewards", None, 200),
     ("GET", "/v1/users/me/progress", None, 200),
     ("PUT", "/v1/users/me/impact", {"impactId": None}, 200),
@@ -80,6 +81,7 @@ REAL = {
     ("POST", "/v1/runs/{runId}/verification/photo"),
     ("POST", "/v1/runs/{runId}/verification/skip"),
     ("POST", "/v1/runs/{runId}/verification/confirm"),
+    ("POST", "/v1/runs/{runId}/verification/device"),
     ("POST", "/v1/friends"),
     ("GET", "/v1/friends"),
     ("GET", "/v1/friends/running"),
