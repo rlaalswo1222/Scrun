@@ -73,6 +73,7 @@ namespace Scrun.App
             mapProgress = Q<Label>("hud-map-progress");
             tagsView = new RunnerTagsView(root, together);
             dev.SetVisible(Debug.isDebugBuild);
+            if (Debug.isDebugBuild) dev.Add(MarkButton(() => MarkTapped?.Invoke()));
             toast.SetVisible(false);
             net.SetVisible(false);
 
@@ -133,6 +134,27 @@ namespace Scrun.App
 
         // 위 가운데 3초 알림(한 번에 하나). 에어팟 끊김 등(계획 0039)
         public void Notice(string text) => toasts.Enqueue(text);
+
+        // 개발 빌드: "표시" 버튼(계획 0090 속도 기록, 옆 사람이 러닝머신 속도를 바꾼 순간)
+        public event Action MarkTapped;
+
+        // 개발 상자 오른쪽 아래 작은 버튼. 개발 빌드에만 붙여서 UXML·USS(출시 화면)엔 안 넣음. 상자 자체는 터치를 안 막음
+        static Button MarkButton(Action tapped)
+        {
+            var b = new Button(tapped) { text = "표시", name = "hud-dev-mark" };
+            var s = b.style;
+            s.position = Position.Absolute;
+            s.right = 6;
+            s.bottom = 6;
+            s.width = 56;
+            s.height = 36;
+            s.fontSize = 15;
+            s.color = Color.white;
+            s.backgroundColor = new Color(0.85f, 0.25f, 0.2f, 0.9f);
+            s.borderTopLeftRadius = s.borderTopRightRadius = s.borderBottomLeftRadius = s.borderBottomRightRadius = 8;
+            s.marginLeft = s.marginRight = s.marginTop = s.marginBottom = 0;
+            return b;
+        }
 
         // I-03 측정값 이상 띠(계획 0039)
         public void SetUnsteady(bool on) => unsteady.SetVisible(on);

@@ -73,6 +73,10 @@ namespace Scrun.App
         RunEndView endView;
         RunRecordUploader uploader;
         RunMeasureWatch measure;     // 측정 끊김·이상·발열(계획 0039)
+        SpeedTraceLog speedTrace;    // 개발 빌드 속도 연속 기록(계획 0090, 출시 빌드는 늘 null)
+        double speedTraceAt;         // 기록을 시작한 때(RealtimeClock): 일시정지까지 포함한 실제 시간 기준
+        IVisualElementScheduledItem speedTraceTick;   // 0.1초 틱(RunTick 0.2초로는 줄 간격이 0.4·0.6초로 번갈아 나옴)
+        bool speedTraceWarned;
         bool lastUnsteady;           // I-03 띠가 바뀐 순간만 기록
         double deviceReadAt = double.NegativeInfinity; // 발열·배터리는 자주 안 바뀌어 몇 초마다만(아이폰에선 네이티브 호출, 리뷰)
         ThermalLevel thermal = ThermalLevel.Nominal;
@@ -375,6 +379,7 @@ namespace Scrun.App
             // POST /runs는 받기를 기다렸다가 보냄(SendRunStart) → 늦게 실패해도 서버에 고스트가 남지 않음
             session = new RunSession(Setup.Goal) { GhostRunId = ghostFailed ? null : Setup.GhostRunId };
             hud = new RunHudView(Root, session, together);
+            hud.MarkTapped += MarkSpeedTrace;
             PlaceNearFriend();
             StartRunning();
             ghostStartM = RunLink.PlayerDistanceM; // 친구 뒤로 옮긴 뒤 내 출발 자리 = 고스트 출발 자리
@@ -644,6 +649,49 @@ namespace Scrun.App
             }
         }
 
+        // 속도 기록(계획 0090): 달리는 동안(일시정지 포함, 끝낸 뒤는 아님) 0.1초 틱, 줄은 SpeedTraceLog가 0.5초마다
+        const long SpeedTraceTickMs = 100;
+
+        void TickSpeedTrace()
+        {
+            if (!RunInProgress || speedTrace == null) return;
+            speedTrace.Tick(SpeedTraceNow());
+        }
+
+        SpeedTraceSample SpeedTraceNow()
+        {
+            ISpeedSensor sensor = null;
+            try { sensor = Native.Speed; }
+            catch (Exception e) { WarnSpeedTrace(e); }
+            return SpeedTraceSample.From(sensor, RealtimeClock.Now() - speedTraceAt, session?.ElapsedSec ?? 0,
+                                         session == null || session.Phase != RunPhase.Running, RunLink.PlayerSpeedKmh, WarnSpeedTrace);
+        }
+
+        void WarnSpeedTrace(Exception e)
+        {
+            if (speedTraceWarned) return;   // 0.1초마다 쏟아지지 않게 한 번만
+            speedTraceWarned = true;
+            Debug.LogWarning("[속도 기록] 센서 값을 못 읽음: " + e.Message);
+        }
+
+        void MarkSpeedTrace()
+        {
+            if (!RunInProgress) return;
+            if (speedTrace == null)
+            {
+                hud?.Notice("속도 기록 안 됨(파일을 못 만듦)");   // 실험자가 기록이 빠지는 줄 모르는 일이 없게
+                return;
+            }
+            hud?.Notice($"표시 {speedTrace.Mark(SpeedTraceNow())}");
+        }
+
+        void StopSpeedTrace()
+        {
+            speedTraceTick?.Pause();
+            speedTrace?.Dispose();
+            speedTrace = null;
+        }
+
         void ReadDevice()
         {
             double now = RealtimeClock.Now();
@@ -692,6 +740,7 @@ namespace Scrun.App
             SaveJournal(); // 종료 본문까지 남김: 보내는 중에 꺼지면 다음에 같은 값으로 다시 보냄(서버는 처음 결과)
             RunLink.Moving = false;
             runTick?.Pause();
+            StopSpeedTrace(); // 끝낸 뒤 줄·표시는 안 씀
             CancelRunStart(); // 아직 runId가 없으면 올리는 쪽이 같은 clientRunId로 다시 시작함
             runUpload?.Cancel();
             ShowEnd(v => v.ShowDone(session.DistanceM(RunLink.PlayerDistanceM)));
@@ -804,6 +853,15 @@ namespace Scrun.App
             deviceReadAt = double.NegativeInfinity;
             deviceWarned = false;
             RunEventLog.Begin(session.ClientRunId);
+            StopSpeedTrace();
+            speedTrace = SpeedTraceLog.Begin(session.ClientRunId, DateTime.UtcNow);
+            speedTraceAt = RealtimeClock.Now();
+            speedTraceWarned = false;
+            if (speedTrace != null)
+            {
+                speedTraceTick ??= Root.schedule.Execute(TickSpeedTrace).Every(SpeedTraceTickMs);
+                speedTraceTick.Resume();
+            }
             SetTopButtonPause(true);
             runTick ??= Root.schedule.Execute(RunTick).Every(RunTickMs);
             runTick.Resume();
@@ -868,6 +926,7 @@ namespace Scrun.App
             if (topButton != null) SetTopButtonPause(false);
             hud?.Dispose();
             hud = null;
+            StopSpeedTrace();
             together?.Dispose();
             together = null;
             session = null;

@@ -221,6 +221,34 @@ namespace Scrun.App.Tests
         }
 
         [Test]
+        public void 기록용_칸이_있으면_폰만_쓴_속도와_재료를_읽는다()
+        {
+            api.Slots = FakeApi.Make(1, 12.5, 8.4, 2, 168, 120, 1, 2, 2, 100, 49, 8.6, 8.3, 8.2, 91.5, 1,
+                                     8.9, 0.42, 0.031, 120, 8.1, -0.2);
+            api.Count = IosSpeedSensor.SlotCountTrace;
+            s.Start();
+            var m = s.Methods;
+            Assert.IsTrue(m.Has && m.HasTrace);
+            Assert.AreEqual(8.9f, m.PhoneKmh, 1e-5f);
+            Assert.AreEqual(0.42f, m.Impact, 1e-5f);
+            Assert.AreEqual(0.031f, m.AirPodsAmp, 1e-5f);
+            Assert.AreEqual(120f, m.LowgMs, 1e-5f);
+            Assert.AreEqual(8.1f, m.StrideKmh, 1e-5f);
+            Assert.AreEqual(-0.2f, m.Bias, 1e-5f);
+        }
+
+        [Test]
+        public void 옛_16칸이면_기록용_값은_없음()
+        {
+            api.Slots = FakeApi.Make(1, 12.5, 8.4, 2, 168, 120, 1, 2, 2, 100, 49, 8.6, 8.3, 8.2, 91.5, 1);
+            api.Count = IosSpeedSensor.SlotCountMethods;
+            s.Start();
+            Assert.IsTrue(s.Methods.Has);
+            Assert.IsFalse(s.Methods.HasTrace);
+            Assert.IsNaN(s.Methods.PhoneKmh);
+        }
+
+        [Test]
         public void 칸_약속이_깨지면_방식_값도_지운다()
         {
             api.Slots = FakeApi.Make(1, 12.5, 8.4, 2, 168, 120, 1, 2, 2, 100, 49, 8.6, 8.3, 8.2, 91.5, 1);
