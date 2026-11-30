@@ -4,7 +4,9 @@
     "references": [
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner",
-        "Scrun.App"
+        "Scrun.App",
+        "Scrun.ConsoleOcr",
+        "Unity.InferenceEngine"
     ],
     "includePlatforms": [
         "Editor"

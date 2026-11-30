@@ -2,7 +2,9 @@
     "name": "Scrun.App.Editor",
     "rootNamespace": "Scrun.App.Editor",
     "references": [
-        "Scrun.App"
+        "Scrun.App",
+        "Scrun.ConsoleOcr",
+        "Unity.InferenceEngine"
     ],
     "includePlatforms": [
         "Editor"
