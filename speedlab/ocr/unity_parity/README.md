@@ -73,3 +73,8 @@
 - 서버 디코드 `cv2.imdecode`는 JPEG EXIF 방향을 돌리고 Unity `Texture2D.LoadImage`는 안 돌림. 이번 사진엔 방향 태그가 없어 같았음 → 앱 촬영(Swift)이 방향 태그 없이(픽셀을 바로 세워) 저장하는지 확인 필요
 - 아이폰(IL2CPP·ARM)에서 float 계산이 이 노트북(Mono·x64)과 같은지 기기에서 같은 대조를 돌려 봐야 함(대조 실행기를 앱 개발 메뉴로 옮기는 방법)
 - 서버에서 예외가 나는 극단 비율 사진(긴 변 2000으로 줄이면 한 변이 0)은 C#도 `InvalidOperationException`을 던짐(서버는 503)
+
+### 운영 OpenCV 판으로 다시 확인 (11/30 리뷰)
+- 위 기준값은 노트북 `.venv`(cv2 5.1.0)로 떴는데 운영 OCR 컨테이너는 **cv2 5.0.0 · onnxruntime 1.32.0 · numpy 2.4.6 · aarch64**(11/30 `docker exec scrun-ocr-1`로 확인)
+- `requirements.txt` 판만 깐 깨끗한 venv(cv2 5.0.0.93, x86)로 같은 BGR 픽셀(`raw/*.bgr`)을 다시 읽음: `recheck_cv2.py <ref> <ref2>` → **최종 상태·거리·시간 252/252, 영역(상자·인식 글자·7세그먼트·숫자·라벨) 252/252 같음** → C#도 운영 판과 같음
+- 남은 것: ARM에서 같은지(운영 aarch64·아이폰). 아이폰은 앱 개발 빌드에서 같은 사진으로 대조(계획 0089 남은 3단계 ⑤)
