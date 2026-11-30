@@ -53,7 +53,9 @@
 - 11/30 진짜 엔진(onnx, 자식 프로세스)으로 `device` → 뒤 검증까지 pytest(`test_real_engine_checks_a_phone_read_behind`: 같은 값 MATCH, 다른 값 DIFF → 미인증). 저장소 `.venv`에 onnxruntime·rapidocr 설치함
 - 남은 1단계: **k6 S4 새 API로 집 PC**, 노션 API 명세 올리기(`scripts/notion_pages.py`)
 - **11/30 2단계 결정: A**(민재 "ㄱㄱ"). **모델 셋 동일성 시험 통과** — 서버가 넣은 입력 그대로 Unity Inference Engine 2.6.1(CPU·GPUCompute)에 넣어 글자 찾기 문턱 뒤 다른 픽셀 0, 한국어 인식 40줄 글자열 모두 같음, YOLOX 상자 바뀐 것 0(합성 사진 4장). 방법·결과·다시 하기: [`speedlab/ocr/unity_parity/`](../../speedlab/ocr/unity_parity/README.md). A′는 필요 없음
-- 다음(3단계): 앞뒤 처리·규칙을 C#으로(사진 줄이기·글자 찾기 후처리(윤곽·unclip)·인식 묶음·`field.py`·`seg.py`) → 같은 사진으로 서버 `result.json`과 최종 거리·시간 비교 → 앱 `VerifyScreen` 흐름 → 맥에서 아이폰 15 시간·앱 크기
+- **11/30 모델을 앱에 넣는 방법 = 저장소에 그대로**(민재): ONNX 셋 약 22 MB(YOLOX 3.7·PP-OCRv5 검출 4.8·한국어 인식 13.5)를 Unity `Assets/` 아래에 커밋. PP-OCR은 Apache-2.0이라 라이선스 고지만 같이(앱 오픈소스 고지에도). 받기 스크립트는 안 씀
+- **11/30 3단계 ① 폰 읽기 C# 완료**: 로컬 패키지 `unity/packages/com.scrun.consoleocr/`(RapidOCR 3.10.0 앞뒤 처리 + `field.py`·`seg.py` + 묶음 합치기, OpenCV 없이 최소 넓이 사각형·볼록 껍질·윤곽·3차 원근 펴기를 OpenCV 5.x 원본에서 줄 단위로 옮김). **합성 252장 모두 서버와 최종 상태·거리·시간 같음**(글자 영역·인식·7세그먼트·짝짓기 다른 것 0, 묶음 32/32, 글자 찾기 후처리 무작위 1,400개 상자 1,861개 같음, Unity JPEG 디코드도 같음). 노트북 CPU 한 장 약 0.6초(서버 1스레드 1.4초), 브래킷 묶음 1.5–1.7초(참고값). 대조 방법·결과 `speedlab/ocr/unity_parity/README.md` 3단계 절
+- 남은 3단계: ② TestRun에 패키지·모델(저장소) 넣기 ③ `VerifyScreen` 흐름(폰 읽기 → 맞아요 → `device`, 못 읽음·틀렸어요 → 다시 찍기) + 옛 `photo`·`confirm` 지우기·검증 일꾼 2 ④ 실사진 대조(맥 `speedlab/ocr/data/`) ⑤ 아이폰 15 값 대조(IL2CPP·ARM)·시간·앱 크기 ⑥ 사진 방향(EXIF: 서버는 돌리고 Unity는 안 돌림 → 앱 촬영이 픽셀을 세워 저장하는지) ⑦ 읽는 동안 화면이 멈추지 않게
 - **2단계 비교 자료**: [0089-phone-ocr-options.html](0089-phone-ocr-options.html)(11/30). 추천 A(Unity 추론 패키지 Sentis + C# 규칙: 세 모델 연산 32종이 지원 목록에 있음, Windows에서 개발·서버 대조), 서버와 갈리면 A′(같은 C#에 추론만 ONNX Runtime Unity 플러그인). 서버 RapidOCR의 숨은 단계(긴 변 2000으로 줄이기, 위아래 채우기, 인식 묶음 정렬)도 폰이 따라 해야 함. 다음: 민재가 고름 → 노트북에서 세 모델을 Unity로 불러 서버와 같은 입력으로 출력 비교(통과 기준은 가설: 글자열 모두 같고 문턱 뒤 다른 픽셀 0.1% 미만). 실사진 `speedlab/ocr/data/`는 이 노트북에 없음(맥)
 
 ## 문서
