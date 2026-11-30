@@ -212,16 +212,17 @@ class Verification(_Created, Base):
     __tablename__ = "verifications"
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     run_id: Mapped[str] = mapped_column(Text, ForeignKey("runs.id", ondelete=CASCADE), index=True)
-    # PHOTO(서버가 읽음), DEVICE(폰이 읽음, 서버는 뒤에서 검증, ADR-0016), SKIP
+    # DEVICE(폰이 읽음, 서버는 뒤에서 검증, ADR-0016), SKIP. PHOTO(서버가 읽음)는 옛 사진 API(계획 0089에서 지움) 과거 기록만
     method: Mapped[str] = mapped_column(Text)
     read_distance_m: Mapped[Optional[int]] = mapped_column(Integer)   # PHOTO = 서버가 읽은 값, DEVICE = 폰이 읽은 값
     read_duration_s: Mapped[Optional[int]] = mapped_column(Integer)
-    status: Mapped[str] = mapped_column(Text)  # VERIFIED, UNVERIFIED, RETAKE_REQUIRED, CONFIRM_REQUIRED(값 확인 기다림·틀렸어요)
+    status: Mapped[str] = mapped_column(Text)  # VERIFIED, UNVERIFIED, RETAKE_REQUIRED(다른 기록 사진), CONFIRM_REQUIRED(옛 사진 API 값 확인, 과거 기록만)
     reason: Mapped[Optional[str]] = mapped_column(Text)
     comparison: Mapped[Any] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
     # 올린 사진의 SHA-256(사진 자체는 저장 안 함, BL-17 ③). 다른 기록에 같은 사진을 다시 쓰는 것 막기
     photo_hashes: Mapped[list[str]] = mapped_column(PG_ARRAY(Text), server_default=text("'{}'"))
-    # 읽은 값 확인(계획 0045): null = 아직 안 답함(또는 확인 없는 시도), true = 맞아요, false = 틀렸어요(실제 오독률 보는 데 씀)
+    # 읽은 값 확인(계획 0045): DEVICE는 늘 true(폰에서 맞아요). 옛 PHOTO 줄은 null = 안 답함, false = 틀렸어요(과거 기록).
+    # 폰의 틀렸어요는 device_attempts의 WRONG으로 남음
     confirmed: Mapped[Optional[bool]] = mapped_column(Boolean)
     # 서버 검증(DEVICE만, ADR-0016): 같은 사진을 서버가 다시 읽은 값과 결과
     server_distance_m: Mapped[Optional[int]] = mapped_column(Integer)

@@ -829,7 +829,7 @@
   },
   {
    "type": "timeseries",
-   "title": "OCR 묶음 시간",
+   "title": "서버 검증 읽기 시간",
    "description": "사진 3장 묶음, 11/27 실사진 3.9–4.6초",
    "datasource": {
     "type": "prometheus",
@@ -844,12 +844,12 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "histogram_quantile(0.5, sum by (le) (rate(scrun_ocr_batch_seconds_bucket[30m])))",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(scrun_device_check_read_seconds_bucket[30m])))",
      "legendFormat": "p50"
     },
     {
      "refId": "B",
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(scrun_ocr_batch_seconds_bucket[30m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(scrun_device_check_read_seconds_bucket[30m])))",
      "legendFormat": "p95"
     }
    ],
@@ -876,7 +876,7 @@
   },
   {
    "type": "timeseries",
-   "title": "OCR 결과 (1시간)",
+   "title": "서버 검증 결과 (1시간)",
    "description": "read 읽음, unreadable 못 읽음 등 읽기 결과 / 503: busy 읽기 자리 다 참, timeout 엔진 바깥 시간 초과, ocr_timeout 엔진이 끊음, stuck 멈춤, error 엔진 고장",
    "datasource": {
     "type": "prometheus",
@@ -891,7 +891,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (result) (increase(scrun_ocr_batches_total[1h]))",
+     "expr": "sum by (result) (increase(scrun_device_checks_total[1h]))",
      "legendFormat": "{{result}}"
     }
    ],
@@ -960,7 +960,7 @@
   },
   {
    "type": "timeseries",
-   "title": "OCR 읽힘 비율 (6시간)",
+   "title": "서버 검증 같음 비율 (6시간)",
    "description": "사진 묶음 중 거리·시간을 읽은 비율(503 포함한 전체 대비). 실사진 정확도는 docs/product/console_ocr.md",
    "datasource": {
     "type": "prometheus",
@@ -975,7 +975,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "100 * sum(increase(scrun_ocr_batches_total{result=\"read\"}[6h])) / clamp_min(sum(increase(scrun_ocr_batches_total[6h])), 1)",
+     "expr": "100 * sum(increase(scrun_device_checks_total{result=\"match\"}[6h])) / clamp_min(sum(increase(scrun_device_checks_total{result=~\"match|diff|unreadable\"}[6h])), 1)",
      "legendFormat": "읽힘 %"
     }
    ],

@@ -19,6 +19,7 @@ from sqlalchemy import update
 
 from fastapi.testclient import TestClient
 
+from app.core.device_check import checker
 from app.core.ocr import FakeOcr, get_ocr
 from app.db.models import CourseEntry
 from app.db.testing import TestDatabase
@@ -31,8 +32,7 @@ from app.stub_requests import REAL
 FIXED_META = {"timestamp": "2026-11-06T00:00:00Z", "requestId": "req_example"}
 DEVICE_ID = "6F1A2B3C-0000-4000-8000-000000000001"  # 예시 identifierForVendor
 PLACEHOLDER = {"accessToken": "eyJhbGciOi...(access)", "refreshToken": "(refresh 토큰 원문)", "signupToken": "eyJhbGciOi...(signup)",
-               "userId": "01JC0Z8H3K6Q2W9EXAMPLE0000", "friendCode": "K7Q2M9XA", "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
-               "attemptId": "01JC0ZB2M5P8T1EXAMPLEVER00"}
+               "userId": "01JC0Z8H3K6Q2W9EXAMPLE0000", "friendCode": "K7Q2M9XA", "runId": "01JC0ZA4R7N2X5EXAMPLERUN00"}
 
 
 _ULID = re.compile(r"/[0-9A-HJKMNP-TV-Z]{26}(?=/|$)")  # 주소 안의 기록 ID(db.ids.new_id)
@@ -151,16 +151,17 @@ def collect() -> dict:
         body = {"endedAt": "2026-11-06T10:19:30Z", "sensor": {"distanceM": 3120, "durationS": 1080}}
         rec("POST", "/v1/runs/{runId}/finish", body, "Bearer {accessToken}",
             c.post(f"/v1/runs/{run_id}/finish", json=body, headers=auth))
-        # 계기판 사진: 가짜 OCR은 파일 이름(d거리_t시간)으로 값을 정함. 브래킷 3장(노출만 다름)
+        # 폰이 읽은 값으로 인증(ADR-0016): 사진 브래킷 3장(노출만 다름) + read 칸(JSON, 폰 값·시도 내역). 서버 검증은 응답 뒤에
+        # (가짜 OCR은 파일 이름 d거리_t시간으로 읽음 → 폰 값과 같아 그대로 인증 완료)
+        read = {"distanceM": 3150, "durationS": 1140, "attempts": [{"answer": "UNREADABLE"}],
+                "appVersion": "0.9.0", "modelVersion": "consoleocr-0.2.0+yolox_nano_7seg+ch_PP-OCRv5_det_mobile+korean_PP-OCRv5_rec_mobile"}
         app.dependency_overrides[get_ocr] = FakeOcr
         try:
             shots = [("photos", (f"console_{i}_d3150_t1140.jpg", b"\xff\xd8\xff" + bytes([i]), "image/jpeg")) for i in range(3)]
-            shown = rec("POST", "/v1/runs/{runId}/verification/photo", "(multipart: photos=계기판 사진 JPEG, 브래킷 3장)",
-                        "Bearer {accessToken}", c.post(f"/v1/runs/{run_id}/verification/photo", files=shots, headers=auth))
-            # 읽은 값 확인(계획 0045): 맞아요 → 지금 판정
-            body = {"attemptId": shown["success"]["data"]["attemptId"], "correct": True}
-            rec("POST", "/v1/runs/{runId}/verification/confirm", {**body, "attemptId": PLACEHOLDER["attemptId"]},
-                "Bearer {accessToken}", c.post(f"/v1/runs/{run_id}/verification/confirm", json=body, headers=auth))
+            rec("POST", "/v1/runs/{runId}/verification/device",
+                f"(multipart: photos=계기판 사진 JPEG 브래킷 3장, read={json.dumps(read, ensure_ascii=False)})", "Bearer {accessToken}",
+                c.post(f"/v1/runs/{run_id}/verification/device", files=shots, data={"read": json.dumps(read)}, headers=auth))
+            checker.join()   # 뒤 검증이 끝난 뒤 기록 읽기(예시가 매번 같게)
         finally:
             app.dependency_overrides.pop(get_ocr, None)
         other = c.post("/v1/runs", headers=auth, json={"clientRunId": "c-2026-11-06-002", "mapInstanceId": "map_crs_lake_loop",
@@ -175,22 +176,6 @@ def collect() -> dict:
         body = {"reason": "SKIPPED"}
         rec("POST", "/v1/runs/{runId}/verification/skip", body, "Bearer {accessToken}",
             c.post(f"/v1/runs/{third_id}/verification/skip", json=body, headers=auth))
-        # 폰이 읽은 값으로 인증(ADR-0016): 사진 + read 칸(JSON). 서버 검증은 응답 뒤에(여기선 엔진 없이 → 검증 못 함)
-        fourth = c.post("/v1/runs", headers=auth, json={"clientRunId": "c-2026-11-06-004", "mapInstanceId": "map_crs_lake_loop",
-                                                         "goal": {"type": "NONE"}, "startedAt": "2026-11-06T13:00:00Z"})
-        fourth_id = fourth.json()["success"]["data"]["runId"]
-        c.post(f"/v1/runs/{fourth_id}/finish", headers=auth,
-               json={"endedAt": "2026-11-06T13:20:00Z", "sensor": {"distanceM": 3050, "durationS": 1150}})
-        read = {"distanceM": 3150, "durationS": 1180, "attempts": [{"answer": "UNREADABLE"}],
-                "appVersion": "0.9.0", "modelVersion": "yolox7seg-1"}
-        shots = [("photos", (f"console_{i}.jpg", bytes([0xFF, 0xD8, 0xFF, 10 + i]), "image/jpeg")) for i in range(3)]
-        app.dependency_overrides[get_ocr] = lambda: None
-        try:
-            rec("POST", "/v1/runs/{runId}/verification/device",
-                f"(multipart: photos=계기판 사진 JPEG 브래킷 3장, read={json.dumps(read, ensure_ascii=False)})", "Bearer {accessToken}",
-                c.post(f"/v1/runs/{fourth_id}/verification/device", files=shots, data={"read": json.dumps(read)}, headers=auth))
-        finally:
-            app.dependency_overrides.pop(get_ocr, None)
         # 기록 읽기(계획 0043): 목록 → 상세(사진 인증한 첫 러닝) → 공유 끄기 → 고스트
         rec("GET", "/v1/runs", None, "Bearer {accessToken}", c.get("/v1/runs", params={"month": "2026-11"}, headers=auth))
         rec("GET", "/v1/runs/{runId}", None, "Bearer {accessToken}", c.get(f"/v1/runs/{run_id}", headers=auth))

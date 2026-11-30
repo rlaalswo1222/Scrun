@@ -19,7 +19,8 @@
           "durationS": 120,
           "avgPaceSPerKm": 440,
           "verification": "PENDING",
-          "shared": false
+          "shared": false,
+          "verificationDeadline": null
         },
         "recoverableUntil": "2026-11-07T10:01:00Z",
         "lastActiveAt": "2026-11-06T10:01:00Z"

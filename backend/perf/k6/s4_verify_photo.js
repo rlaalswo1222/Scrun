@@ -1,4 +1,5 @@
-// S4 계기판 인증(계획 0070): 러닝을 짧게 시작·종료하고 계기판 사진 3장(multipart)을 올린다. 동시 VUS명(1·2·4·8).
+// S4 계기판 인증(계획 0070): 러닝을 짧게 시작·종료하고 계기판 사진 3장 + 폰이 읽은 값(read 칸)을 device로 올린다(ADR-0016,
+// 계획 0089: 서버는 OCR을 기다리지 않고 답하고 뒤에서 검증). 동시 VUS명(1·2·4·8).
 // 사진은 합성 계기판(backend/tests/data/console_synth_sample.jpg). 서버는 다른 기록에 쓴 사진(같은 해시)을 못 읽은 것으로
 // 보므로 요청마다 JPEG 끝(EOI 뒤, 디코더가 무시)에 무작위 바이트를 붙여 해시를 바꾼다. 읽은 값이 맞는지는 이 시험의 관심이 아님
 // 실행: backend/perf/run.sh s4_v4 backend/perf/k6/s4_verify_photo.js -e VUS=4 -e USERS=10000 -e DURATION=2m
@@ -14,7 +15,7 @@ const COURSES = ['crs_space_loop', 'crs_island_tour', 'crs_lake_loop', 'crs_fore
 const COURSE = __ENV.COURSE || COURSES[(__VU - 1) % COURSES.length];
 const NAMES = ['login', 'entry', 'run_start', 'finish', 'photo'];
 const outcome = new Counter('photo_outcome');
-const OUTCOMES = ['CONFIRM_REQUIRED', 'RETAKE_REQUIRED', 'UNVERIFIED', 'VERIFIED', 'HTTP_503', 'HTTP_400', 'HTTP_409', 'HTTP_500'];
+const OUTCOMES = ['RETAKE_REQUIRED', 'UNVERIFIED', 'VERIFIED', 'HTTP_503', 'HTTP_400', 'HTTP_409', 'HTTP_500'];
 
 export const options = {
   scenarios: {
@@ -40,7 +41,7 @@ function unique(buf) {
 
 // 같은 이름(photos)으로 여러 장: k6 기본 multipart는 이름당 한 개라 몸통을 직접 만든다
 const CRLF = '\r\n';
-function multipart(boundary, count) {
+function multipart(boundary, count, read) {
   const enc = (t) => Uint8Array.from(unescape(encodeURIComponent(t)), (c) => c.charCodeAt(0));
   const parts = [];
   for (let i = 0; i < count; i++) {
@@ -49,6 +50,7 @@ function multipart(boundary, count) {
     parts.push(new Uint8Array(unique(PHOTO)));
     parts.push(enc(CRLF));
   }
+  parts.push(enc(`--${boundary}${CRLF}Content-Disposition: form-data; name="read"${CRLF}${CRLF}${JSON.stringify(read)}${CRLF}`));
   parts.push(enc(`--${boundary}--${CRLF}`));
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
@@ -84,8 +86,11 @@ export default function () {
   const durationS = Math.floor((ended - started) / 1000);
   post(`/v1/runs/${runId}/finish`, { endedAt: ended.toISOString(), sensor: { distanceM: Math.round(durationS * 2.5), durationS } }, 'finish');
 
+  // 폰이 읽은 값(맞든 틀리든 이 시험의 관심이 아님). 서버 검사: 1 이상, 평균 30 km/h 이하
+  const readS = Math.max(durationS, 1);
+  const read = { distanceM: Math.max(Math.round(readS * 2.5), 1), durationS: readS, attempts: [], appVersion: 'k6', modelVersion: 'k6' };
   const boundary = `----scrunk6${__VU}x${__ITER}`;
-  const r = http.post(`${BASE}/v1/runs/${runId}/verification/photo`, multipart(boundary, 3), {
+  const r = http.post(`${BASE}/v1/runs/${runId}/verification/device`, multipart(boundary, 3, read), {
     headers: { ...auth, 'Content-Type': `multipart/form-data; boundary=${boundary}` }, tags: { name: 'photo' }, timeout: '60s',
   });
   const status = r.status === 200 ? r.json('success.data.status') : `HTTP_${r.status}`;

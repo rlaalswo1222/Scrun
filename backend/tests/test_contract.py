@@ -22,8 +22,6 @@ STUB_CALLS = [c for c in CALLS if real_key(c[0], c[1]) is None]
 
 
 def call(method, path, body, headers=None):
-    if body == "PHOTO":
-        return client.request(method, path, headers=headers, files={"photos": ("console.jpg", b"\xff\xd8fake", "image/jpeg")})
     return client.request(method, path, headers=headers, json=body)
 
 
@@ -113,7 +111,7 @@ def test_notion_pages_match_api():
 
 def test_error_docs_are_not_merged_as_dicts():
     """문서의 오류 응답은 error_responses 한 번에 모아 만든다. {**a, **error_responses(...)}처럼 dict를 합치면 같은 상태 코드가
-    덮어써져 코드가 문서에서 사라짐(11/18: confirm의 409 RUN_NOT_FINISHED·VERIFICATION_CLOSED, 기록 API의 403 SIGNUP_REQUIRED)."""
+    덮어써져 코드가 문서에서 사라짐(11/18: 옛 confirm의 409 RUN_NOT_FINISHED·VERIFICATION_CLOSED, 기록 API의 403 SIGNUP_REQUIRED)."""
     import ast
     bad = []
     for f in sorted((Path(__file__).resolve().parents[1] / "app" / "routers").glob("*.py")):
@@ -125,7 +123,7 @@ def test_error_docs_are_not_merged_as_dicts():
 
 
 @pytest.mark.parametrize("method,path,status,codes", [
-    ("post", "/v1/runs/{runId}/verification/confirm", "409", ["RUN_NOT_FINISHED", "VERIFICATION_CLOSED", "CONFIRM_NOT_PENDING"]),
+    ("post", "/v1/runs/{runId}/verification/device", "409", ["RUN_NOT_FINISHED", "VERIFICATION_CLOSED"]),
     ("get", "/v1/runs/{runId}", "403", ["SIGNUP_REQUIRED", "FORBIDDEN"]),
     ("get", "/v1/runs/{runId}/rewards", "403", ["SIGNUP_REQUIRED", "FORBIDDEN"]),
 ])

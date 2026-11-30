@@ -20,7 +20,8 @@
         "durationS": 1140,
         "avgPaceSPerKm": 362,
         "verification": "VERIFIED",
-        "shared": false
+        "shared": false,
+        "verificationDeadline": null
       }
     },
     "error": null,

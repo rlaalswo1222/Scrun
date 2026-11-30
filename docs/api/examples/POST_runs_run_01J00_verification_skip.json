@@ -14,7 +14,6 @@
       "data": {
         "status": "UNVERIFIED",
         "reason": "SKIPPED",
-        "attemptId": null,
         "console": null,
         "sensor": {
           "distanceM": 2400,

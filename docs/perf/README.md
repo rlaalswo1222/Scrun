@@ -21,7 +21,7 @@ docker compose -f docker-compose.perf.yml --env-file .env.perf exec api python -
 # 노트북(Git Bash): 시험 한 번 → data/perf/<날짜>/<이름>/
 backend/perf/run.sh s1_r1m_v50 backend/perf/k6/s1_open_app.js -e VUS=50 -e USERS=10000 -e DURATION=2m
 ```
-시나리오: `s1_open_app.js`(앱 켜기, 읽기 8개), `s2_run_once.js`(입장 → 시작 → 시계열 5번 → 종료 → 건너뛰기), `s3_realtime.js`(WebSocket 0.5초마다 상태), `s4_verify_photo.js`(계기판 사진 3장). 무거운 시험 뒤엔 서버가 밀린 요청을 다 풀 때까지 쉰다(아래 S1 "200명").
+시나리오: `s1_open_app.js`(앱 켜기, 읽기 8개), `s2_run_once.js`(입장 → 시작 → 시계열 5번 → 종료 → 건너뛰기), `s3_realtime.js`(WebSocket 0.5초마다 상태), `s4_verify_photo.js`(계기판 사진 3장. 11/30부터 폰이 읽은 값과 함께 `device`로 — 위 S4 결과는 옛 `photo` API, 계획 0089). 무거운 시험 뒤엔 서버가 밀린 요청을 다 풀 때까지 쉰다(아래 S1 "200명").
 
 ## S1 앱 켜기 결과
 서버 안 시간 = 요청 로그(`app/core/request_log.py`), 무선 왕복 빠짐. 가상 사용자 하나는 앱 열기 한 바퀴(8개 요청) → 2–5초 쉼.

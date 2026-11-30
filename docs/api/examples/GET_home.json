@@ -15,18 +15,18 @@
           "targetCount": 3,
           "cycleStart": "2026-11-06",
           "cycleEnd": "2026-11-12",
-          "doneCount": 2,
+          "doneCount": 1,
           "daysLeft": 7,
           "nextTargetCount": 4,
           "history": []
         },
         "progress": {
           "level": 2,
-          "xpM": 6300,
+          "xpM": 3150,
           "nextLevelAtM": 10000,
-          "nextLevelRemainingM": 3700,
+          "nextLevelRemainingM": 6850,
           "outfitStage": 2,
-          "verifiedCount": 2,
+          "verifiedCount": 1,
           "impacts": [],
           "selectedImpactId": null,
           "levelStartsM": [
@@ -51,17 +51,6 @@
         "recentRuns": [
           {
             "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
-            "startedAt": "2026-11-06T13:00:00Z",
-            "courseId": "crs_lake_loop",
-            "courseName": "노을 호수 한 바퀴",
-            "distanceM": 3150,
-            "durationS": 1180,
-            "avgPaceSPerKm": 375,
-            "verification": "VERIFIED",
-            "shared": false
-          },
-          {
-            "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
             "startedAt": "2026-11-06T12:00:00Z",
             "courseId": "crs_lake_loop",
             "courseName": "노을 호수 한 바퀴",
@@ -69,7 +58,8 @@
             "durationS": 900,
             "avgPaceSPerKm": 375,
             "verification": "UNVERIFIED",
-            "shared": true
+            "shared": true,
+            "verificationDeadline": null
           },
           {
             "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
@@ -80,7 +70,8 @@
             "durationS": 1140,
             "avgPaceSPerKm": 362,
             "verification": "VERIFIED",
-            "shared": false
+            "shared": false,
+            "verificationDeadline": null
           }
         ],
         "courses": [

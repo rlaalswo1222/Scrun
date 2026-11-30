@@ -16,11 +16,9 @@ from prometheus_client import REGISTRY
 from app.core import metrics
 from app.core.config import ConfigError, ErrorReportSettings, load_settings
 from app.core.error_report import init_error_report
-from app.core.ocr import UNREADABLE, ReadStatus
 from app.core.request_log import RequestContextMiddleware, is_internal
 from app.main import app
 from app.routers import alerts
-from app.routers.verification import OcrUnavailable, _OcrRunner
 from test_error_report import DSN, CaptureTransport
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -71,39 +69,32 @@ def test_metrics_switch_is_independent_of_request_log():
     assert count("/ping-metrics", 200) == before + 1
 
 
-class _Engine:
-    def read(self, photos):
-        return UNREADABLE
+def checks(result):
+    return REGISTRY.get_sample_value("scrun_device_checks_total", {"result": result}) or 0.0
 
 
-def ocr(result):
-    return REGISTRY.get_sample_value("scrun_ocr_batches_total", {"result": result}) or 0.0
+def test_device_checks_are_counted_by_result():
+    """서버 검증(ADR-0016) 결과·줄 기다림·읽기 시간. 옛 사진 API OCR 지표(scrun_ocr_*)는 그 API와 함께 지움(계획 0089)"""
+    before = checks("match")
+    reads = REGISTRY.get_sample_value("scrun_device_check_read_seconds_count") or 0.0
+    metrics.observe_device_check("match", wait_s=0.1, read_s=2.0)
+    assert checks("match") == before + 1
+    assert REGISTRY.get_sample_value("scrun_device_check_read_seconds_count") == reads + 1
+    lost = checks("lost")
+    metrics.observe_device_check("lost", n=3)   # 서버가 다시 떠 줄에서 사라진 것(시간 없음)
+    assert checks("lost") == lost + 3
+    assert REGISTRY.get_sample_value("scrun_device_check_read_seconds_count") == reads + 1
 
 
-def test_ocr_batches_are_counted_by_result():
-    runner = _OcrRunner()
-    before, seconds = ocr("unreadable"), REGISTRY.get_sample_value("scrun_ocr_batch_seconds_count") or 0.0
-    assert runner.read(_Engine(), [], timeout_s=5) is UNREADABLE
-    assert ocr("unreadable") == before + 1   # 라벨은 소문자로 맞춤(ReadStatus.UNREADABLE)
-    assert ocr(ReadStatus.UNREADABLE.value) == 0.0
-    assert REGISTRY.get_sample_value("scrun_ocr_batch_seconds_count") == seconds + 1
-    busy = ocr("busy")
-    runner.running = runner.WORKERS   # 읽기 자리가 다 참 → 503
-    with pytest.raises(OcrUnavailable) as e:
-        runner.read(_Engine(), [], timeout_s=5)
-    assert e.value.status == 503 and e.value.outcome == "busy"
-    assert ocr("busy") == busy + 1
-
-
-def test_metrics_switch_off_stops_ocr_and_realtime_too():
-    before, gauge = ocr("unreadable"), REGISTRY.get_sample_value("scrun_realtime_connections") or 0.0
+def test_metrics_switch_off_stops_checks_and_realtime_too():
+    before, gauge = checks("match"), REGISTRY.get_sample_value("scrun_realtime_connections") or 0.0
     metrics.set_enabled(False)
     try:
-        _OcrRunner().read(_Engine(), [], timeout_s=5)
+        metrics.observe_device_check("match", wait_s=0.1, read_s=1.0)
         metrics.realtime_joined()
     finally:
         metrics.set_enabled(True)
-    assert ocr("unreadable") == before and (REGISTRY.get_sample_value("scrun_realtime_connections") or 0.0) == gauge
+    assert checks("match") == before and (REGISTRY.get_sample_value("scrun_realtime_connections") or 0.0) == gauge
     metrics.realtime_joined()
     assert REGISTRY.get_sample_value("scrun_realtime_connections") == gauge + 1
     metrics.realtime_left()
