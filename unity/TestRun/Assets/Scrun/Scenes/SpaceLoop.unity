@@ -47007,13 +47007,13 @@ MonoBehaviour:
   triggerAt: 2510
   duration: 14
   startDelay: 1
-  ease: 0
+  ease: 1
   faceAlong: 1
   yawOffset: 0
-  upright: 0
-  tilt: 0
+  upright: 1
+  tilt: 10
   hideBefore: 0
-  hideAfter: 0
+  hideAfter: 1
   tumbleAxis: {x: 0, y: 0, z: 1}
   tumbleDeg: 0
   bob: 0

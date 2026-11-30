@@ -277,7 +277,7 @@ namespace Scrun.Experiments.EditorTools
                 if (dz) foreach (Transform c in dz)
                 {
                     if (!(c.name.StartsWith("S1_jellyfish") || c.name.StartsWith("FOR05") || c.name.StartsWith("F2_"))) continue;
-                    var m = c.GetComponent<SpaceLoopMover>() ?? c.gameObject.AddComponent<SpaceLoopMover>();
+                    var m = (c.TryGetComponent<SpaceLoopMover>(out var em) ? em : c.gameObject.AddComponent<SpaceLoopMover>());
                     m.kind = SpaceLoopMover.Kind.Loop; m.path = new List<Vector3>(); m.pulse = 0.4f; m.pulsePeriod = 4f; m.phase = c.GetSiblingIndex() * 0.7f;
                     if (c.name.StartsWith("S1_jellyfish")) { m.bob = 1.0f; m.bobPeriod = 7f; }
                 }
@@ -314,7 +314,8 @@ namespace Scrun.Experiments.EditorTools
                 var padGo = KitPart("V3_rocket", r4, false, pad, prot, 1.6f);
                 var pb = BoundaryTunnelTools.Bounds(padGo); padGo.transform.position += Vector3.up * (pad.y - pb.min.y); n++;
                 var rk = KitPart("V3_rocket", r4, true, padGo.transform.position, prot, 1.6f); n++;
-                var m = M(rk); m.kind = SpaceLoopMover.Kind.Trigger; m.triggerAt = 2510f; m.duration = 14f; m.startDelay = 1f;   // 2600m(170m 앞)에서 시작하니 빨라질 때 화면 위로 잘려서, 260m 앞에서 이륙 m.ease = SpaceLoopMover.Ease.In; m.upright = true; m.tilt = 10f; m.hideAfter = true;
+                var m = M(rk); m.kind = SpaceLoopMover.Kind.Trigger; m.triggerAt = 2510f; m.duration = 14f; m.startDelay = 1f;   // 2600m(170m 앞)에서 시작하니 빨라질 때 화면 위로 잘려서, 260m 앞에서 이륙
+                m.ease = SpaceLoopMover.Ease.In; m.upright = true; m.tilt = 10f; m.hideAfter = true;   // 리뷰: 이 줄이 위 주석 안에 붙어 실행되지 않았음
                 m.path = new List<Vector3> { rk.transform.position, rk.transform.position + Vector3.up * 120f + track.GetForward(2770) * 10f, rk.transform.position + Vector3.up * 320f + track.GetForward(2770) * 60f };
                 m.flame = Flame(rk, 1.2f);
                 // 착륙선: 2925m 길 왼쪽 32m(착륙장과 길 사이) 위 45m에서 10초(62m에 두니 카메라 시야 끝이라 안 보였음)
@@ -326,7 +327,7 @@ namespace Scrun.Experiments.EditorTools
                 var mr = M(rv); mr.kind = SpaceLoopMover.Kind.Loop; mr.speed = 3f; mr.pingPong = true; mr.path = Along(4, 2600, 2700, 32, 0f, 8f, true);
                 var dz = ZoneRoot(4) ? ZoneRoot(4).Find("Dress_Z4") : null;
                 if (dz) foreach (Transform c in dz)
-                    if (c.name.StartsWith("B6_dish")) { var md = c.GetComponent<SpaceLoopMover>() ?? c.gameObject.AddComponent<SpaceLoopMover>(); md.kind = SpaceLoopMover.Kind.Loop; md.path = new List<Vector3>(); md.spin = 6f; }
+                    if (c.name.StartsWith("B6_dish")) { var md = (c.TryGetComponent<SpaceLoopMover>(out var em) ? em : c.gameObject.AddComponent<SpaceLoopMover>()); md.kind = SpaceLoopMover.Kind.Loop; md.path = new List<Vector3>(); md.spin = 6f; }
             }
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             return "움직임 " + n + "개";
