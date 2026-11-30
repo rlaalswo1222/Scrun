@@ -271,15 +271,9 @@ namespace Scrun.Experiments.EditorTools
 
         public static readonly Hybrid[] Hybrids =
         {
-            // 600m 구름 → 화성: 480m부터 구름 바다에 낮은 붉은 탁자 바위 섬(윗면만 보이게, 밑단은 구름 덩이로), 머리 위 떠 있는 바위 없음
-            // 섬 밑단은 구름 구간 구름 둑에 묻힘(따로 만든 구름 덩이는 풍선처럼 보여 뺌, 11/29)
+            // 600m 구름 → 화성: 구름 쪽은 기지만, 화성은 600m 링 너머로만 보임
+            // (11/30 상준 "메사 빼기": 472–552m 구름 바다의 붉은 탁자 바위 섬 5개가 밑단까지 구름 위로 드러나 떠 있는 것처럼 보였음. 위에 얹은 바위 2개도 같이 뺌)
             new Hybrid { name = "0600", dress = Cat(CloudBase0600, new[] {
-                // 윗면을 길보다 5–11m 위에(길 높이 아래로 두면 구름 둑에 묻혀 안 보였음, 11/29). 높이 30m 탁자 바위 × 0.3–0.45 → 밑은 길보다 아래
-                ("MARS03_mesa", -128f, 62f, 5.0f, 0f, 0.30f, false),
-                ("MARS03_mesa", -106f, -58f, 6.0f, 40f, 0.34f, false),
-                ("MARS03_mesa", -86f, 56f, 7.5f, 70f, 0.38f, false), ("MARS04_boulder_a", -86f, 56f, 0f, 0f, 1.0f, true),
-                ("MARS03_mesa", -54f, -78f, 9.0f, 15f, 0.42f, false),   // −80m 로켓 받침(지름 25m)과 안 겹치게
-                ("MARS03_mesa", -48f, 66f, 11.0f, 120f, 0.45f, false), ("MARS04_boulder_c", -48f, 66f, 0f, 0f, 2.0f, true),
                 ("MARS04_boulder_a", 12f, -7.6f, 0f, 30f, 0.6f, false),
             }) },
             // 1200m 화성 → 숲: 붉은 땅에 이끼 바위·청록 결정·버섯·작은 나무가 점점 많게(오른쪽은 호수라 왼쪽만)
