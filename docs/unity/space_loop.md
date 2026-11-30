@@ -124,6 +124,13 @@
 - 저장은 메뉴 "Apply Hybrid All 5 And Save" 또는 배치 `BT_MODE=savehybrid`. 옛 안을 저장하던 "Apply 600 / Apply All 5 And Save"·`save600`·`saveall`은 합친 안의 섞임 값을 덮어써서 뺌(옛 안 코드 `Specs`·`SpecA`는 비교용으로 남음)
 - 남은 것: **아이폰 15 프레임·그리기 호출 실측**(측정 빌드 메뉴 Scrun → Space Loop → iOS 성능 측정 빌드), 1780m 숲 나무 줄기가 터널 안으로 들어와 보임, 일부 출구의 짙은 바위
 
+## 구간 꾸미기·움직이는 연출·행성 (11/30, 상준 #167·계획 0088, 리뷰 민재)
+- 구간 모델 아래 `Dress_Z1`–`Z4`(Kit 소품, 길에서 떨어진 빈 곳), 숲 밤 실루엣용 발광 복사본 `Kit_*_Glow`. 편집기 `Experiments/MapDress/Editor/ZoneDressTools`(배치 `BT_MODE=dress`·`savedress`)
+- 얼음 벽 지층 무늬(`SL_IceStrata`), 달 크레이터 30개(`SpaceLoopCraters`, 실행 때 땅을 팜), 행성 표면 지도 6장(`ScrunPlanet` 셰이더가 표면 지도를 씀)
+- 움직이는 연출 `SpaceLoopMover` 37개(구간 묶음 아래라 그 구간이 꺼지면 같이 멈춤). Loop(경로 왕복·회전·흔들림)와 Trigger(러너가 그 거리를 지나면 한 번: 로켓 이륙·착륙선 등)
+- 행성은 ADR-0013대로 실제 행성을 본뜨지 않음(리뷰에서 지구 색 행성·목성 붉은 점을 고침). 표면 지도는 JPG
+- 남은 것: 아이폰 실측, 달 구간 처음 켜질 때 크레이터 파는 순간, 자세한 진행은 계획 0088
+
 ## 다음
 1. 아이폰 빌드로 fps·그리기 호출 실측(목표: 그리기 호출 300 이하, 기존 기준)
 2. 숲 구간 줄이기(잎·발광 덩굴 거리 컬링, 레이어별 cull distance)
