@@ -1,10 +1,14 @@
 // 우주 루프 행성·위성: 정점 색(또는 두 색 띠) + 잡음 띠 디테일 + 해 방향 명암(부드러운 낮밤 경계) + 대기 테두리 빛.
 // 해 방향은 SpaceLoopAtmosphere가 넣는 전역 _ScrunFogSunDir. 그림자·안개 없음(아주 먼 하늘 물체).
+// 표면 지도(11/30 계획 0088): _UseTex > 0이면 등장방형 텍스처(_MainTex)를 구 좌표로 입힘. 정점 색은 화소가 적어 얼룩처럼 보였음. 0이면 예전 그대로
 Shader "Scrun/Planet"
 {
     Properties
     {
         _UseTint("Use Tint Bands (0 = vertex color)", Range(0,1)) = 0
+        _MainTex("Surface Map (equirectangular)", 2D) = "white" {}
+        _UseTex("Use Surface Map", Range(0,1)) = 0
+        _TexSpin("Surface Map Turn", Range(0,1)) = 0
         _TintA("Band Color A", Color) = (0.2,0.4,0.7,1)
         _TintB("Band Color B", Color) = (0.9,0.93,0.97,1)
         _BandFreq("Band Stretch", Float) = 6
@@ -33,8 +37,9 @@ Shader "Scrun/Planet"
             #include "ScrunCommon.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _TintA, _TintB, _AtmoColor, _HazeColor;
-                float _UseTint, _BandFreq, _Detail, _Turb, _Night, _Brightness, _AtmoStrength, _Haze, _FrontLight;
+                float _UseTint, _BandFreq, _Detail, _Turb, _Night, _Brightness, _AtmoStrength, _Haze, _FrontLight, _UseTex, _TexSpin;
             CBUFFER_END
+            TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             struct A { float4 positionOS : POSITION; float3 normalOS : NORMAL; float4 color : COLOR; };
             struct V { float4 positionCS : SV_POSITION; float3 p : TEXCOORD0; float3 n : TEXCOORD1; float3 w : TEXCOORD2; float4 c : COLOR; };
             V vert(A v)
@@ -61,6 +66,16 @@ Shader "Scrun/Planet"
                 float band = fbm(float3(lat * _BandFreq, lat * _BandFreq * 0.5 + 3.1, 0.7)) ;
                 float fine = fbm(p * float3(2.5, 18.0, 2.5) + warp);
                 float3 alb = lerp(i.c.rgb, lerp(_TintA.rgb, _TintB.rgb, saturate(band * 1.6 - 0.3)), _UseTint);
+                if (_UseTex > 0)
+                {
+                    // 경도 이음매(u 0↔1)에서 밉맵이 튀지 않게, 반 바퀴 돌린 u의 미분이 더 작으면 그걸 씀
+                    float2 uv = float2(atan2(p.z, p.x) * 0.15915494 + 0.5 + _TexSpin, asin(clamp(p.y, -1, 1)) * 0.31830989 + 0.5);
+                    float2 dx = ddx(uv), dy = ddy(uv);
+                    float2 uv2 = float2(frac(uv.x + 0.5), uv.y); float2 dx2 = ddx(uv2), dy2 = ddy(uv2);
+                    if (dot(dx2, dx2) + dot(dy2, dy2) < dot(dx, dx) + dot(dy, dy)) { dx = dx2; dy = dy2; }
+                    float3 tex = SAMPLE_TEXTURE2D_GRAD(_MainTex, sampler_MainTex, uv, dx, dy).rgb;
+                    alb = lerp(alb, tex, _UseTex);
+                }
                 alb *= lerp(1, 0.75 + 0.5 * fine, _Detail);
 
                 float3 N = normalize(i.n);
