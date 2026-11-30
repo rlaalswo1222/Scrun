@@ -11,6 +11,14 @@
     "success": {
       "data": [
         {
+          "courseId": "crs_space_loop",
+          "name": "우주 루프",
+          "type": "LOOP_3D",
+          "lengthM": 3000,
+          "runnersNow": 0,
+          "thumbnailUrl": null
+        },
+        {
           "courseId": "crs_lake_loop",
           "name": "노을 호수 한 바퀴",
           "type": "LOOP_3D",

@@ -13,6 +13,17 @@
         "items": [
           {
             "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
+            "startedAt": "2026-11-06T13:00:00Z",
+            "courseId": "crs_lake_loop",
+            "courseName": "노을 호수 한 바퀴",
+            "distanceM": 3150,
+            "durationS": 1180,
+            "avgPaceSPerKm": 375,
+            "verification": "VERIFIED",
+            "shared": false
+          },
+          {
+            "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
             "startedAt": "2026-11-06T12:00:00Z",
             "courseId": "crs_lake_loop",
             "courseName": "노을 호수 한 바퀴",
