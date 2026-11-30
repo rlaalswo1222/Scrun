@@ -134,7 +134,8 @@ namespace Scrun.App.Editor
             EditorGUILayout.LabelField("계기판 카메라 (E-03)", EditorStyles.boldLabel);
             cfg.cameraResult = (CameraOutcome)EditorGUILayout.Popup("셔터 결과", (int)cfg.cameraResult, CameraLabels);
             cfg.cameraDelaySec = EditorGUILayout.Slider("누르기까지(초)", cfg.cameraDelaySec, 0f, 10f);
-            cfg.cameraOcr = (FakeOcrResult)EditorGUILayout.Popup("서버 가짜 OCR", (int)cfg.cameraOcr, OcrLabels);
+            cfg.cameraOcr = (FakeOcrResult)EditorGUILayout.Popup("폰·서버 가짜 읽기", (int)cfg.cameraOcr, OcrLabels);
+            cfg.cameraRealReader = EditorGUILayout.Toggle("진짜 폰 읽기(모델)", cfg.cameraRealReader);
             EditorGUILayout.HelpBox("권한 거부는 위 '카메라' 권한 상태로 흉내 냅니다. 찍음이면 노출만 다른 예시 사진을 임시 폴더에 씁니다(설명용 그림).", MessageType.None);
 
             EditorGUILayout.Space();

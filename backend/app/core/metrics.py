@@ -39,13 +39,11 @@ HTTP_SECONDS = Histogram("scrun_http_request_duration_seconds", "서버 안에�
 DB_SECONDS = Histogram("scrun_db_seconds_per_request", "요청 하나가 DB 쿼리에 쓴 시간 합", buckets=WAIT_BUCKETS)
 POOL_WAIT = Histogram("scrun_db_pool_wait_seconds", "요청 하나가 DB 연결을 기다린 시간 합", buckets=WAIT_BUCKETS)
 QUEUE_WAIT = Histogram("scrun_admission_wait_seconds", "요청 하나가 입구 번호표를 기다린 시간(계획 0071)", buckets=WAIT_BUCKETS)
-OCR_BATCHES = Counter("scrun_ocr_batches_total", "계기판 사진 묶음 읽기 결과", ["result"])
 DEVICE_CHECKS = Counter("scrun_device_checks_total", "폰이 읽은 인증을 서버가 다시 읽어 맞춘 결과(ADR-0016)", ["result"])
 DEVICE_CHECK_WAIT = Histogram("scrun_device_check_wait_seconds", "서버 검증이 줄에서 기다린 시간(사용자는 안 기다림)",
                               buckets=OCR_BUCKETS)
-DEVICE_CHECK_READ = Histogram("scrun_device_check_read_seconds", "서버 검증이 사진 묶음을 읽은 시간(사진 API OCR 지표와 따로)",
+DEVICE_CHECK_READ = Histogram("scrun_device_check_read_seconds", "서버 검증이 사진 묶음을 읽은 시간",
                               buckets=OCR_BUCKETS)
-OCR_SECONDS = Histogram("scrun_ocr_batch_seconds", "계기판 사진 묶음 하나를 읽는 데 걸린 시간", buckets=OCR_BUCKETS)
 REALTIME_CONNECTIONS = Gauge("scrun_realtime_connections", "지금 붙어 있는 실시간 WebSocket 수",
                              multiprocess_mode="livesum")
 
@@ -62,15 +60,6 @@ def observe_request(method: str, route: str, status: int, seconds: float, db_s: 
     DB_SECONDS.observe(db_s)
     POOL_WAIT.observe(pool_s)
     QUEUE_WAIT.observe(queue_s)
-
-
-def observe_ocr(result: str, seconds: float) -> None:
-    """result(소문자): read·unreadable 등 읽기 결과(ReadStatus), 또는 503 — busy(읽기 자리 다 참)·timeout(엔진 바깥 시간 초과)·
-    stuck(시간 넘긴 작업에 멈춤)·엔진이 준 reason(예: ocr_timeout = 엔진이 자식 프로세스를 끊음)·error(엔진 고장)"""
-    if not _enabled:
-        return
-    OCR_BATCHES.labels(result.lower()).inc()
-    OCR_SECONDS.observe(seconds)
 
 
 def observe_device_check(result: str, n: int = 1, wait_s: Optional[float] = None, read_s: Optional[float] = None) -> None:

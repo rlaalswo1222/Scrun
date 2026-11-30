@@ -19,6 +19,7 @@
         "avgPaceSPerKm": 362,
         "verification": "VERIFIED",
         "shared": false,
+        "verificationDeadline": null,
         "goal": {
           "type": "DISTANCE",
           "value": 3000

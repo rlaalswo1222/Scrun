@@ -149,7 +149,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(scrun_http_request_duration_seconds_bucket{route!~\".*/verification/photo\"}[5m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(scrun_http_request_duration_seconds_bucket{route!~\".*/verification/device\"}[5m])))",
      "instant": true
     }
    ],
@@ -448,7 +448,7 @@
   {
    "type": "timeseries",
    "title": "상태 코드별 초당 응답",
-   "description": "503은 번호표·DB 연결·OCR이 바쁠 때(계획 0071·0077)",
+   "description": "503은 번호표·DB 연결이 바쁠 때(계획 0071·0077). 계기판 인증은 OCR을 기다리지 않음(ADR-0016)",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -829,8 +829,8 @@
   },
   {
    "type": "timeseries",
-   "title": "OCR 묶음 시간",
-   "description": "사진 3장 묶음, 11/27 실사진 3.9–4.6초",
+   "title": "서버 검증 읽기 시간",
+   "description": "폰이 읽어 이미 정한 인증의 사진 묶음을 서버가 뒤에서 다시 읽은 시간(사용자는 안 기다림, ADR-0016). 11/27 실사진 묶음 3.9–4.6초(옛 사진 API 때)",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -844,12 +844,12 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "histogram_quantile(0.5, sum by (le) (rate(scrun_ocr_batch_seconds_bucket[30m])))",
+     "expr": "histogram_quantile(0.5, sum by (le) (rate(scrun_device_check_read_seconds_bucket[30m])))",
      "legendFormat": "p50"
     },
     {
      "refId": "B",
-     "expr": "histogram_quantile(0.95, sum by (le) (rate(scrun_ocr_batch_seconds_bucket[30m])))",
+     "expr": "histogram_quantile(0.95, sum by (le) (rate(scrun_device_check_read_seconds_bucket[30m])))",
      "legendFormat": "p95"
     }
    ],
@@ -876,8 +876,8 @@
   },
   {
    "type": "timeseries",
-   "title": "OCR 결과 (1시간)",
-   "description": "read 읽음, unreadable 못 읽음 등 읽기 결과 / 503: busy 읽기 자리 다 참, timeout 엔진 바깥 시간 초과, ocr_timeout 엔진이 끊음, stuck 멈춤, error 엔진 고장",
+   "title": "서버 검증 결과 (1시간)",
+   "description": "match 폰과 같음, diff 다름(인증 완료였으면 미인증으로 바뀜), unreadable 서버가 못 읽음(그대로 둠), unchecked 엔진 없음·고장·밀림, skipped 줄 꽉 참, lost 서버가 다시 떠 줄에서 사라짐",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -891,7 +891,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "sum by (result) (increase(scrun_ocr_batches_total[1h]))",
+     "expr": "sum by (result) (increase(scrun_device_checks_total[1h]))",
      "legendFormat": "{{result}}"
     }
    ],
@@ -960,8 +960,8 @@
   },
   {
    "type": "timeseries",
-   "title": "OCR 읽힘 비율 (6시간)",
-   "description": "사진 묶음 중 거리·시간을 읽은 비율(503 포함한 전체 대비). 실사진 정확도는 docs/product/console_ocr.md",
+   "title": "서버 검증 같음 비율 (6시간)",
+   "description": "서버 검증 중 폰 값과 같았던 비율. 낮으면 폰·서버 읽기가 갈림(정직한 사용자가 미인증 될 위험, ADR-0016). 실사진 정확도는 docs/product/console_ocr.md",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -975,7 +975,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "100 * sum(increase(scrun_ocr_batches_total{result=\"read\"}[6h])) / clamp_min(sum(increase(scrun_ocr_batches_total[6h])), 1)",
+     "expr": "100 * sum(increase(scrun_device_checks_total{result=\"match\"}[6h])) / clamp_min(sum(increase(scrun_device_checks_total{result=~\"match|diff|unreadable\"}[6h])), 1)",
      "legendFormat": "읽힘 %"
     }
    ],

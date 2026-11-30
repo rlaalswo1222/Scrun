@@ -3,7 +3,7 @@
     "method": "POST",
     "path": "/v1/runs/01JC0ZA4R7N2X5EXAMPLERUN00/verification/device",
     "auth": "Bearer {accessToken}",
-    "body": "(multipart: photos=계기판 사진 JPEG 브래킷 3장, read={\"distanceM\": 3150, \"durationS\": 1180, \"attempts\": [{\"answer\": \"UNREADABLE\"}], \"appVersion\": \"0.9.0\", \"modelVersion\": \"yolox7seg-1\"})"
+    "body": "(multipart: photos=계기판 사진 JPEG 브래킷 3장, read={\"distanceM\": 3150, \"durationS\": 1140, \"attempts\": [{\"answer\": \"UNREADABLE\"}], \"appVersion\": \"0.9.0\", \"modelVersion\": \"consoleocr-0.2.0+yolox_nano_7seg+ch_PP-OCRv5_det_mobile+korean_PP-OCRv5_rec_mobile\"})"
   },
   "status": 200,
   "response": {
@@ -12,41 +12,40 @@
       "data": {
         "status": "VERIFIED",
         "reason": null,
-        "attemptId": null,
         "console": {
           "distanceM": 3150,
-          "durationS": 1180
+          "durationS": 1140
         },
         "sensor": {
-          "distanceM": 3050,
-          "durationS": 1150
+          "distanceM": 3120,
+          "durationS": 1080
         },
         "comparison": [
           {
             "item": "distance",
             "console": 3150.0,
-            "sensor": 3050.0,
-            "diffRatio": 0.0317,
+            "sensor": 3120.0,
+            "diffRatio": 0.0095,
             "ok": true
           },
           {
             "item": "duration",
-            "console": 1180.0,
-            "sensor": 1150.0,
-            "diffRatio": 0.0254,
+            "console": 1140.0,
+            "sensor": 1080.0,
+            "diffRatio": 0.0526,
             "ok": true
           }
         ],
         "retakeDeadline": null,
         "retakesLeft": null,
         "rewards": {
-          "xpBeforeM": 3150,
-          "xpAfterM": 6300,
-          "levelBefore": 2,
+          "xpBeforeM": 0,
+          "xpAfterM": 3150,
+          "levelBefore": 1,
           "levelAfter": 2,
-          "leveledUp": false,
+          "leveledUp": true,
           "outfitStageAfter": 2,
-          "nextLevelRemainingM": 3700,
+          "nextLevelRemainingM": 6850,
           "impactsUnlocked": [],
           "weeklyGoal": {
             "counted": true,

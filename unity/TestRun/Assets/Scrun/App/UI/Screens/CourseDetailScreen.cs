@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -195,6 +196,7 @@ namespace Scrun.App
         void ReturnFromMap(MapExit exit, ApiException error)
         {
             string finishedRunId = map?.FinishedRunId; // 인증 화면에 넘길 기록(지환 E-02)
+            DateTime? deadline = map?.FinishedDeadline;
             RunningFriend friendBack = map?.Friend; // 보정 안내를 거쳐 다시 들어가면 같이 달리기를 이어 감
             RunStatsBody sensor = map?.Session?.FinishBody?.Sensor; // 인증 결과 표의 센서 값(서버 답에도 있음, 에디터 가짜 OCR용)
             string clientRunId = map?.Session?.ClientRunId;
@@ -237,7 +239,7 @@ namespace Scrun.App
                     if (finishedRunId != null)
                     {
                         string id = finishedRunId;
-                        Nav.Push(new VerifyScreen(id, sensor, verified => AfterVerify(id, verified)));
+                        Nav.Push(new VerifyScreen(id, sensor, verified => AfterVerify(id, verified), deadline));
                         break;
                     }
                     // 기록을 서버에 아직 못 올림(이 폰에 남음, 나중에 올림) → 인증은 종료 직후에만이라 미인증으로 표시

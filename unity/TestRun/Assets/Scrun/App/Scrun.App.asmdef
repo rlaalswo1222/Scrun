@@ -2,7 +2,9 @@
     "name": "Scrun.App",
     "rootNamespace": "Scrun.App",
     "references": [
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Scrun.ConsoleOcr",
+        "Unity.InferenceEngine"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

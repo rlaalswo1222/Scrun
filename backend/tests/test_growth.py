@@ -1,4 +1,5 @@
 """성장(계획 0048, BL-32·34·30): 인증 후 경험치·레벨·러닝복·주간 목표 반영. 실행 전 DB가 떠 있어야 함."""
+import asyncio
 import os
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from app.db.models import Run, RunReward, User, UserProgress, WeeklyGoal, Weekly
 from tests.helpers import data, fail, run_together, signup
 from tests.test_run_records import add_run, my_id
 from tests.test_runs import ago, db, me  # noqa: F401  (픽스처)
-from tests.test_verification import confirm, finished, photo, read_then, run_row, skip
+from tests.test_verification import device, finished, jpeg, run_row, skip
 
 
 def progress(client, headers) -> dict:
@@ -46,7 +47,7 @@ def test_level_thresholds_from_env():
 # ---------- 반영 ----------
 def test_verified_run_adds_distance_count_and_level(db_client, me, db):
     run_id = finished(db_client, me)
-    out = data(read_then(db_client, me, run_id, "d3050_t1010.jpg"))
+    out = data(device(db_client, me, run_id, d=3050, t=1010))
     assert out["status"] == "VERIFIED"
     r = out["rewards"]
     assert (r["xpBeforeM"], r["xpAfterM"], r["levelBefore"], r["levelAfter"], r["leveledUp"]) == (0, 3050, 1, 2, True)
@@ -64,7 +65,7 @@ def test_unverified_runs_add_nothing(db_client, me, db):
     r = data(skip(db_client, me, skipped, "SKIPPED"))["rewards"]
     assert (r["xpBeforeM"], r["xpAfterM"], r["leveledUp"], r["weeklyGoal"]["counted"]) == (0, 0, False, False)
     mismatch = finished(db_client, me, cid="c2")
-    assert data(read_then(db_client, me, mismatch, "d5100_t1000.jpg"))["rewards"]["xpAfterM"] == 0
+    assert data(device(db_client, me, mismatch, d=5100, t=1000))["rewards"]["xpAfterM"] == 0
     late = finished(db_client, me, cid="c3")
     db.execute(update(Run).where(Run.id == late).values(verification_deadline=ago(minutes=1)))
     db.commit()
@@ -76,8 +77,8 @@ def test_unverified_runs_add_nothing(db_client, me, db):
 
 def test_same_run_is_counted_once(db_client, me, db):
     run_id = finished(db_client, me)
-    shown = data(photo(db_client, me, run_id, "d3000_t1000.jpg"))
-    rs = run_together([lambda c: confirm(c, me, run_id, shown["attemptId"])] * 4)   # 두 번 누름·재시도
+    files = [jpeg("d3000_t1000.jpg")]
+    rs = run_together([lambda c: device(c, me, run_id, files=files)] * 4)   # 두 번 누름·재시도
     assert all(r.status_code == 200 for r in rs), [r.text for r in rs]
     data(skip(db_client, me, run_id, "SKIPPED"))   # 정해진 뒤 건너뛰기 → 처음 결과
     rewards(db_client, me, run_id)
@@ -85,19 +86,24 @@ def test_same_run_is_counted_once(db_client, me, db):
     assert (p["xpM"], p["verifiedCount"]) == (3000, 1)
 
 
-def test_closed_by_deadline_then_confirmed_in_grace_counts(db_client, me, db):
-    """마감 직전 사진 → 목록 조회가 마감으로 닫음(미인증 반영 줄) → 유예 안 맞아요 → 인증 완료로 다시 반영."""
+def test_closed_by_deadline_while_uploading_then_verified_counts(db_client, me, db, monkeypatch):
+    """마감 전에 도착한 인증 → 사진을 받는 동안 목록 조회가 마감으로 닫음(미인증 반영 줄) → 이 요청으로 인증 완료, 다시 반영."""
     from app.core.run_access import close_expired
+    from app.routers import verification as vr
     run_id = finished(db_client, me)
-    shown = data(photo(db_client, me, run_id, "d3000_t1000.jpg"))
-    db.execute(update(Run).where(Run.id == run_id).values(verification_deadline=ago(seconds=30)))
-    db.commit()
-    close_expired(db, run_id=run_id)
-    db.commit()
-    assert db.get(RunReward, run_id).xp_after_m == 0
-    assert data(confirm(db_client, me, run_id, shown["attemptId"]))["rewards"]["xpAfterM"] == 3000
-    assert progress(db_client, me)["verifiedCount"] == 1
+    real_parse = vr._parse_photos
 
+    async def slow_parse(request):
+        await asyncio.sleep(0.3)   # 사진을 받는 동안 마감(도착 뒤·지금 앞)이 지나감
+        db.execute(update(Run).where(Run.id == run_id).values(verification_deadline=ago(seconds=0.1)))
+        close_expired(db, run_id=run_id)
+        db.commit()
+        assert db.get(RunReward, run_id).xp_after_m == 0
+        return await real_parse(request)
+
+    monkeypatch.setattr(vr, "_parse_photos", slow_parse)
+    assert data(device(db_client, me, run_id))["rewards"]["xpAfterM"] == 3000
+    assert progress(db_client, me)["verifiedCount"] == 1
 
 def test_rewards_need_a_decided_run_of_mine(db_client, me, db):
     run_id = finished(db_client, me)
@@ -131,7 +137,7 @@ def test_new_user_starts_at_level_one(db_client):
 def test_verified_reward_is_never_redone(db_client, me, db):
     """반영 줄의 판정으로 구분: 인증 완료 줄은 다시 정산해도 그대로(경험치를 두 번 안 더함)."""
     run_id = finished(db_client, me)
-    data(read_then(db_client, me, run_id, "d3000_t1000.jpg"))
+    data(device(db_client, me, run_id, d=3000, t=1000))
     run = db.get(Run, run_id)
     assert growth.settle(db, run).status == "VERIFIED"
     db.commit()
@@ -164,10 +170,10 @@ def test_weekly_cycle_from_the_day_the_goal_was_set(db_client, me, db):
     assert growth.cycle_at(db, user, today - timedelta(days=9)) is None, "설정 전"
 
     short = finished(db_client, me, distance=1000, duration=250)
-    assert data(read_then(db_client, me, short, "d1000_t250.jpg"))["rewards"]["weeklyGoal"] == \
+    assert data(device(db_client, me, short, d=1000, t=250))["rewards"]["weeklyGoal"] == \
         {"counted": False, "doneCount": 0, "targetCount": 3}, "5분 안 됨"
     long_ = finished(db_client, me, cid="c2")
-    assert data(read_then(db_client, me, long_, "d3000_t1000.jpg"))["rewards"]["weeklyGoal"] == \
+    assert data(device(db_client, me, long_, d=3000, t=1000))["rewards"]["weeklyGoal"] == \
         {"counted": True, "doneCount": 1, "targetCount": 3}
 
 
@@ -221,11 +227,10 @@ def test_weekly_count_in_rewards_does_not_change_later(db_client, me, db):
     db.add(WeeklyGoal(user_id=uid, target_count=3, anchor_date=growth.local_date(datetime.now(timezone.utc), user) - timedelta(days=1)))
     db.commit()
     first = finished(db_client, me)                       # 먼저 끝났지만 인증은 나중
-    shown = data(photo(db_client, me, first, "d3000_t1000.jpg"))
     second = finished(db_client, me, cid="c2")            # 뒤에 끝났는데 먼저 인증
     db.execute(update(Run).where(Run.id == second).values(ended_at=datetime.now(timezone.utc) - timedelta(seconds=30)))
     db.commit()
-    seen = data(read_then(db_client, me, second, "d3000_t1000.jpg"))["rewards"]["weeklyGoal"]
+    seen = data(device(db_client, me, second, d=3000, t=1000))["rewards"]["weeklyGoal"]
     assert seen == {"counted": True, "doneCount": 1, "targetCount": 3}
-    data(confirm(db_client, me, first, shown["attemptId"]))
+    data(device(db_client, me, first))
     assert data(rewards(db_client, me, second))["weeklyGoal"] == seen

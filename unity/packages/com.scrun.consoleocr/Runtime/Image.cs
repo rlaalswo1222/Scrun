@@ -18,17 +18,19 @@ namespace Scrun.ConsoleOcr
 
         public int Width { get; }
         public int Height { get; }
-        internal readonly Mat8 Mat;
+        internal readonly Mat8 Mat;   // TooLarge면 null
 
         // pixels: 줄마다 빈틈없이(stride = width × 채널). bottomUp: Texture2D 원시 데이터처럼 아래 줄부터.
         public Image(byte[] pixels, int width, int height, PixelFormat format = PixelFormat.Bgr24, bool bottomUp = false)
         {
             if (pixels == null) throw new ArgumentNullException(nameof(pixels));
             if (width <= 0 || height <= 0) throw new ArgumentException("크기가 0인 사진");
-            int cn = format == PixelFormat.Rgba32 || format == PixelFormat.Bgra32 ? 4 : 3;
-            if (pixels.Length < (long)width * height * cn) throw new ArgumentException("픽셀 수가 가로×세로보다 적음");
             Width = width;
             Height = height;
+            // 너무 큰 사진은 BGR로 바꾸지 않음(48 MP면 146 MB를 새로 잡게 됨, 리뷰). 읽기는 "못 엶"으로 넘김
+            if (TooLarge) return;
+            int cn = format == PixelFormat.Rgba32 || format == PixelFormat.Bgra32 ? 4 : 3;
+            if (pixels.Length < (long)width * height * cn) throw new ArgumentException("픽셀 수가 가로×세로보다 적음");
             if (format == PixelFormat.Bgr24 && !bottomUp)
             {
                 Mat = new Mat8(width, height, 3, (byte[])pixels.Clone());
@@ -59,7 +61,7 @@ namespace Scrun.ConsoleOcr
             Mat = new Mat8(width, height, 3, bgr);
         }
 
-        internal bool TooLarge => (long)Width * Height > MaxPixels;
+        public bool TooLarge => (long)Width * Height > MaxPixels;
     }
 
     // 8비트 그림(채널 섞어 놓기, 위 줄부터). OpenCV Mat(CV_8UC1·3)에 해당.

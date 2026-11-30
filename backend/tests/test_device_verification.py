@@ -11,7 +11,7 @@ from app.db.models import Run, RunReward, UserProgress, Verification
 from app.main import app
 from tests.helpers import data, fail
 from tests.test_runs import ago, db, me  # noqa: F401  (db·me는 fixture)
-from tests.test_verification import finished, jpeg, photo, run_row, skip
+from tests.test_verification import device, finished, jpeg, run_row, skip
 
 
 @pytest.fixture(autouse=True)
@@ -20,13 +20,6 @@ def fake_ocr():
     yield
     device_check.checker.join()   # 다음 테스트가 DB를 비우기 전에 뒤 검증을 끝냄
     app.dependency_overrides.pop(get_ocr, None)
-
-
-def device(client, headers, run_id, *names, d=3000, t=1000, attempts=(), read=None, files=None):
-    body = read if read is not None else json.dumps(
-        {"distanceM": d, "durationS": t, "attempts": list(attempts), "appVersion": "0.9.0", "modelVersion": "test-1"})
-    return client.post(f"/v1/runs/{run_id}/verification/device", headers=headers,
-                       files=files or [jpeg(n) for n in names], data={"read": body})
 
 
 def checked(db, run_id) -> Verification:
@@ -217,8 +210,6 @@ def test_photo_from_another_run_asks_retake(db_client, me, db):
     assert run_row(db, second).status == "PENDING"
     row = db.scalar(select(Verification).where(Verification.run_id == second))
     assert (row.confirmed, row.read_distance_m, row.server_check) == (None, 3000, None)
-    # 옛 사진 흐름의 다시 찍기 횟수엔 안 셈
-    assert data(photo(db_client, me, second, "blur.jpg"))["retakesLeft"] == 3
 
 
 def test_give_up_with_phone_attempts(db_client, me, db):
@@ -246,7 +237,14 @@ def test_close_lost_marks_pending_unchecked(db_client, me, db, test_db):
     assert checked(db, run_id).server_check == "UNCHECKED"
 
 
-def test_old_photo_flow_still_works(db_client, me):
-    """앱이 새 흐름으로 바뀔 때까지(계획 0089 1단계 6) 서버가 읽는 길도 그대로."""
+def test_many_attempts_keep_only_the_recent_ones(db_client, me, db):
+    """틀렸어요는 횟수를 안 세 끝없이 늘 수 있음 → 거절하지 않고 최근 20개만(거절하면 앱이 갇힘, 리뷰 11/30)."""
     run_id = finished(db_client, me)
-    assert data(photo(db_client, me, run_id, "d3000_t1000.jpg"))["status"] == "CONFIRM_REQUIRED"
+    attempts = [{"distanceM": 1000 + i, "durationS": 900, "answer": "WRONG"} for i in range(25)]
+    assert data(device(db_client, me, run_id, "d3000_t1000.jpg", attempts=attempts))["status"] == "VERIFIED"
+    v = checked(db, run_id)
+    assert len(v.device_attempts) == 20 and v.device_attempts[-1]["distanceM"] == 1024
+    other = finished(db_client, me, cid="c2")
+    r = db_client.post(f"/v1/runs/{other}/verification/skip", headers=me,
+                       json={"reason": "RETAKE_GIVEN_UP", "attempts": [{"answer": "UNREADABLE"}] * 30})
+    assert data(r)["reason"] == "RETAKE_GIVEN_UP"

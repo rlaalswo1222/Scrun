@@ -128,6 +128,9 @@ namespace Scrun.App
             SendCore<T>(method, path, body == null ? null : JsonConvert.SerializeObject(body, JsonSettings), null, auth);
 
         // multipart/form-data(계기판 사진, 계획 0038). 재발급·오류 처리는 JSON 요청과 같음
+        // 본문과 같은 규칙(camelCase, null 빼기)의 JSON 글자. multipart 글자 칸(계기판 인증 read)에
+        internal static string ToJson(object o) => JsonConvert.SerializeObject(o, JsonSettings);
+
         public Task<T> PostMultipartAsync<T>(string path, MultipartBody body, AuthMode auth, int timeoutSeconds) =>
             SendCore<T>("POST", path, null, body, auth, timeoutSeconds);
 

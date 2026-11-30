@@ -8,36 +8,45 @@ using UnityEngine.UIElements;
 namespace Scrun.App
 {
     // 계기판 인증(계획 0038, Figma E-02·E-04–E-10·I-06). D-22 "계기판 촬영하기"에서 끝낸 기록 ID로 연다.
-    // 흐름 판단은 VerifyFlow, 이 화면은 그리기·카메라(Native.Camera, E-03은 Swift)·서버 호출만.
+    // 흐름 판단은 VerifyFlow, 이 화면은 그리기·카메라(Native.Camera, E-03은 Swift)·폰 읽기(IPhoneReader)·서버 호출만.
+    // 폰이 읽고 바로 인증(ADR-0016, 계획 0089): E-04 → 폰이 읽음 → E-05b 맞아요 → POST …/verification/device
     // 끝나면(인증 완료 "다음", 미인증으로 저장) onDone(인증 완료인지) → 코스 상세가 결과 화면으로(E-11·E-12·E-14, 계획 0051)
     public sealed class VerifyScreen : AppScreen
     {
         readonly string runId;
         readonly RunStatsBody sensor;
         readonly Action<bool> onDone;
-        readonly VerifyFlow flow = new VerifyFlow();
+        readonly VerifyFlow flow;
 
         CameraShot shot;           // 지금 들고 있는 사진(보내거나 버리면 null)
-        VerifyPhotoLog photoLog;   // 개발 빌드: 마지막으로 보낸 사진·서버 답 기록(계획 0085, 출시 빌드는 늘 null)
+        List<MultipartBody.FilePart> parts;   // shot을 서버로 보낼 JPEG로 만든 것 = 폰이 읽은 바이트(맞아요면 그대로 보냄)
+        IPhoneReader reader;       // 폰 읽기(에디터 기본은 파일 이름 가짜 읽기)
+        VerifyPhotoLog photoLog;   // 개발 빌드: 마지막 사진·폰 값·서버 답 기록(계획 0085, 출시 빌드는 늘 null)
         Texture2D preview;          // E-04 미리보기
         IVisualElementScheduledItem ticker;
         IVisualElementScheduledItem spin;   // E-05 고리 돌리기(전엔 정지 그림이라 멈춘 것처럼 보임, 계획 0055)
         VisualElement spinner;
         bool busy, finished;
         VisualElement guide, leave, confirm, sending, read, result;
-        Label navTitle, chip, resultTitle, resultLead, confirmError, guideError, resultError, readError, readDistance, readTime;
+        Label navTitle, sendingTitle, sendingLead, chip, resultTitle, resultLead, confirmError, guideError, resultError, readError, readDistance, readTime;
         Button back, primary, secondary;
         VisualElement resultIcon, resultBody;
         Image photo;               // 사진 미리보기. E-04 칸과 E-05b 칸 사이를 옮겨 다님(Add가 옮김)
         VisualElement confirmPhotoBox, readPhotoBox;
         VerifyStep? shownResult;   // 상태 그림 움직임(튐·흔들림)을 이미 보인 결과 단계(다시 그려도 한 번만)
 
-        public VerifyScreen(string runId, RunStatsBody sensor, Action<bool> onDone)
+        // deadlineUtc: 종료 응답(RunSummary.VerificationDeadline)의 인증 마감. 폰이 읽는 동안 서버에 묻지 않으므로 남은 시간·E-10은
+        // 이걸로 봄(모르면 null: 서버가 도착 시각으로 판단해 VERIFICATION_CLOSED)
+        public VerifyScreen(string runId, RunStatsBody sensor, Action<bool> onDone, DateTime? deadlineUtc = null, IPhoneReader reader = null)
         {
             this.runId = runId;
             this.sensor = sensor;
             this.onDone = onDone;
+            this.reader = reader;
+            flow = new VerifyFlow(deadlineUtc);
         }
+
+        internal VerifyFlow Flow => flow; // 테스트
 
         protected override string Uxml => "UI/Verify";
         public override bool HidesTabBar => true;
@@ -52,6 +61,8 @@ namespace Scrun.App
             confirm = Q<VisualElement>("confirm");
             sending = Q<VisualElement>("sending");
             spinner = sending.Q(className: "verify-spinner");
+            sendingTitle = Q<Label>("sending-title");
+            sendingLead = Q<Label>("sending-lead");
             read = Q<VisualElement>("read");
             result = Q<VisualElement>("result");
             photo = new Image { scaleMode = ScaleMode.ScaleAndCrop };
@@ -81,6 +92,8 @@ namespace Scrun.App
             Q<Button>("retake").clicked += OpenCamera;
             Q<Button>("leave-save").clicked += SaveUnverified;
             Q<Button>("leave-stay").clicked += () => Back();
+            reader ??= PhoneReaders.Create();
+            Prepare();
             Render();
         }
 
@@ -88,7 +101,7 @@ namespace Scrun.App
         {
             ticker ??= Root.schedule.Execute(Tick).Every(500);
             ticker.Resume();
-            SetSpinning(flow.Step == VerifyStep.Sending && !flow.Confirming);
+            SetSpinning(flow.Step == VerifyStep.Sending || flow.Step == VerifyStep.Reading);
             Native.Permissions.Changed += OnPermissionChanged;
         }
 
@@ -103,6 +116,8 @@ namespace Scrun.App
         {
             OnHide();
             DropPhoto();
+            reader?.Dispose(); // 읽는 중이면 읽기가 끝난 뒤 정리(DevicePhoneReader)
+            reader = null;
         }
 
         protected internal override bool OnBack()
@@ -195,65 +210,87 @@ namespace Scrun.App
         {
             if (shot != null) Native.Camera.Discard(shot); // 사진은 앱 임시 폴더에만, 끝나면 지움(BL-17 ③과 같은 방향)
             shot = null;
+            parts = null;
             photo.image = null;
             if (preview != null) UnityEngine.Object.Destroy(preview);
             preview = null;
         }
 
-        // ---------- 서버 ----------
+        // ---------- 폰 읽기(ADR-0016, 계획 0089) ----------
+        // 모델 올리기·예열은 화면에 들어올 때 미리(첫 장 준비 몇 초를 "읽는 중"에 보태지 않게). 실패해도 읽을 때 다시 해 봄
+        async void Prepare()
+        {
+            try
+            {
+                await reader.PrepareAsync();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[인증] 폰 읽기 준비 실패(읽을 때 다시 해 봄): " + e.Message);
+            }
+        }
+
+        // E-04 "이 사진으로 인증" → 폰이 읽음(E-05 "읽는 중") → E-05b(읽음) 또는 E-07·09(못 읽음)
         async void Send()
         {
-            if (busy || shot == null || !flow.Send()) return;
+            if (busy || shot == null || !flow.StartRead()) return;
             busy = true;
-            photoLog = null; // 이전 보내기 기록에 이번 실패가 붙지 않게(리뷰)
+            photoLog = null; // 이전 사진 기록에 이번 결과가 붙지 않게(리뷰)
             Render();
             try
             {
-                var parts = await VerifyPhotos.PrepareAsync(shot, sensor, Application.isEditor ? FakeNative.Config.cameraOcr : (FakeOcrResult?)null);
+                // 서버로 보낼 바이트 그대로 읽음(서버가 같은 바이트를 다시 읽어 검증). 에디터는 파일 이름에 가짜 읽기 값을 붙임
+                parts = await VerifyPhotos.PrepareAsync(shot, sensor, Application.isEditor ? FakeNative.Config.cameraOcr : (FakeOcrResult?)null);
                 var evs = VerifyPhotos.SendOrder(shot.Photos).ConvertAll(p => p.ExposureBias); // parts와 같은 순서
                 photoLog = VerifyPhotoLog.Begin(runId, parts, evs, sensor, DateTime.UtcNow); // 개발 빌드만 남김
-                var r = await Api.Runs.VerifyPhotoAsync(runId, parts);
-                photoLog?.Answer(r, DateTime.UtcNow);
-                flow.Answer(r);
-                if (flow.Step != VerifyStep.ReadConfirm) DropPhoto(); // 값 확인이면 맞아요·틀렸어요까지 들고 있음
+                var r = await reader.ReadAsync(parts);
+                photoLog?.Phone(r, reader.ModelVersion);
+                Debug.Log($"[인증] 폰 읽기 {r.Status} {r.DistanceM} m·{r.DurationS}초, {r.Seconds:0.00}초, 메인 최대 {r.MainMaxSeconds * 1000:0}ms, {r.PhotosRead}장");
+                flow.PhoneDone(r);
             }
-            catch (ApiException e)
+            catch (Exception e) // 사진 파일을 못 읽음·모델 고장 등(사진 탓이 아님) → E-04에서 다시 누르기
             {
-                photoLog?.Failed(e.Failure + ": " + e.Message, DateTime.UtcNow);
-                flow.Failed(ErrorOf(e));
-                if (flow.Step == VerifyStep.TimeOver || flow.Step == VerifyStep.Guide) DropPhoto();
-                if (e.Failure == ApiFailure.NotLoggedIn) Feedback.Handle(e);
-            }
-            catch (Exception e) // 사진 파일을 못 읽음 등
-            {
-                Debug.LogWarning("[인증] 사진을 보내지 못함: " + e.Message);
-                photoLog?.Failed(e.GetType().Name + ": " + e.Message, DateTime.UtcNow);
-                flow.Failed(VerifyError.Other);
+                Debug.LogWarning("[인증] 폰이 사진을 읽지 못함: " + e);
+                photoLog?.Failed("폰 읽기 " + e.GetType().Name + ": " + e.Message, DateTime.UtcNow);
+                flow.PhoneFailed();
             }
             finally
             {
                 busy = false;
             }
-            if (Root.panel != null) Render();
-            if (flow.Step == VerifyStep.Done) Finish();
+            if (Root.panel == null) // 그사이 화면을 떠남
+            {
+                DropPhoto();
+                return;
+            }
+            if (flow.Step != VerifyStep.ReadConfirm && flow.Step != VerifyStep.Confirm) DropPhoto(); // 못 읽음 → 다시 찍기
+            Render();
+            if (flow.Step == VerifyStep.Saving) await SaveNow(); // 다시 찍기를 다 씀 → 저절로 미인증 저장
         }
 
-        // E-05b 맞아요(true)·틀렸어요(false). 틀렸어요면 서버가 다시 찍기로 답하고 바로 카메라(E-03)를 엶
+        // E-05b 맞아요(true) → 사진·폰 값을 서버로, 틀렸어요(false) → 시도로 남기고 바로 카메라(E-03, 횟수 안 씀)
         async void ConfirmRead(bool correct)
         {
             if (busy || !flow.AnswerRead(correct)) return;
-            photoLog?.Confirm(correct); // "맞아요"면 읽은 값이 정답(계획 0085)
+            photoLog?.Confirm(correct); // "맞아요"면 폰이 읽은 값이 정답, "틀렸어요"면 오독(계획 0085)
+            if (!correct)
+            {
+                DropPhoto();
+                Render();
+                OpenCamera();
+                return;
+            }
             busy = true;
             Render();
             try
             {
-                var r = await Api.Runs.ConfirmReadAsync(runId, flow.Result.AttemptId, correct);
+                var r = await Api.Runs.VerifyDeviceAsync(runId, parts, flow.DeviceBody(Application.version, reader.ModelVersion));
                 photoLog?.Answer(r, DateTime.UtcNow);
                 flow.Answer(r);
             }
             catch (ApiException e)
             {
-                photoLog?.Failed("확인 보내기 " + e.Failure + ": " + e.Message, DateTime.UtcNow);
+                photoLog?.Failed("보내기 " + e.Failure + ": " + e.Message, DateTime.UtcNow);
                 flow.Failed(ErrorOf(e));
                 if (e.Failure == ApiFailure.NotLoggedIn) Feedback.Handle(e);
             }
@@ -261,10 +298,9 @@ namespace Scrun.App
             {
                 busy = false;
             }
-            if (flow.Step != VerifyStep.ReadConfirm) DropPhoto();
+            if (flow.Step != VerifyStep.ReadConfirm) DropPhoto(); // 실패해 E-05b에 남으면 같은 사진·값을 다시 보냄
             if (Root.panel != null) Render();
             if (flow.Step == VerifyStep.Done) Finish();
-            else if (flow.Rejected) OpenCamera();
         }
 
         async void SaveUnverified()
@@ -275,11 +311,17 @@ namespace Scrun.App
                 if (flow.Step == VerifyStep.Done) Finish();
                 return;
             }
+            await SaveNow();
+        }
+
+        // skip(이유·시도 내역)을 보냄. 그만둠·시간 초과·촬영 없이, 다시 찍기를 다 쓴 저절로 저장
+        async Task SaveNow()
+        {
             busy = true;
             Render();
             try
             {
-                flow.Answer(await Api.Runs.SaveUnverifiedAsync(runId, flow.SavingReason));
+                flow.Answer(await Api.Runs.SaveUnverifiedAsync(runId, flow.SavingReason, flow.RecentAttempts));
             }
             catch (ApiException e)
             {
@@ -301,28 +343,30 @@ namespace Scrun.App
             switch (e.Code)
             {
                 case "VERIFICATION_CLOSED": return VerifyError.Closed;
-                case "SERVICE_UNAVAILABLE": return IsOcrTimeout(e) ? VerifyError.Timeout : VerifyError.Busy;
-                case "CONFIRM_NOT_PENDING": return VerifyError.Stale;
+                case "SERVICE_UNAVAILABLE": return VerifyError.Busy;
+                case "VALIDATION_ERROR": return VerifyError.Retake; // 사진·값을 서버가 받지 않음(같은 걸 다시 보내도 같음) → 다시 찍기
                 case "RUN_NOT_FOUND": return VerifyError.NotFound;
                 default: return VerifyError.Other;
             }
         }
 
-        // 사진 보내기 503(시간 초과 빼고): 서버 전체가 붐빔(BUSY·DB_BUSY)이든 읽는 쪽 밀림·고장(이유 없음)이든 사진 탓이 아니고
-        // 할 일이 같음(같은 사진을 잠시 뒤 다시 보내기) → 한 문구(계획 0077, 문구 11/26 민재, 상준 확인 전)
+        // 맞아요 보내기 503: 서버 전체가 붐빔(BUSY·DB_BUSY 등). 사진 탓이 아니라 같은 사진을 잠시 뒤 다시 보내면 됨(계획 0077, 문구 11/26 민재, 상준 확인 전)
         internal const string SendBusyText = "사진 확인이 잠시 안 돼요. 그대로 다시 보내 주세요.";
 
-        // E-04 사진 보내기 실패 문구(시간 초과는 안내 화면으로 돌아가 TimeoutText)
+        // E-05b 맞아요 보내기 실패 문구(사진·값은 그대로, 다시 누름)
         internal static string SendErrorText(VerifyError e) => e switch
         {
-            VerifyError.Network => "인터넷 연결을 확인하고 다시 보내 주세요. 사진은 그대로 있어요.",
+            VerifyError.Network => "인터넷 연결을 확인하고 다시 눌러 주세요. 사진은 그대로 있어요.",
             VerifyError.Busy => SendBusyText,
-            _ => "사진을 보내지 못했어요. 다시 보내 주세요.",
+            _ => "인증을 보내지 못했어요. 다시 눌러 주세요.",
         };
 
-        internal const string TimeoutText = "숫자를 읽는 데 시간이 너무 걸렸어요. 계기판이 가이드 안에 크게 들어오게 다시 찍어 주세요.";
+        // E-04: 폰 읽기 고장(모델을 못 올림 등, 사진 탓 아님)
+        internal const string ReadFailedText = "계기판을 읽지 못했어요. 다시 눌러 주세요.";
+        // E-02: 서버가 이 사진을 받지 않음(다른 기록에 쓴 사진 등)
+        internal const string RetakeText = "이 사진으로는 인증할 수 없어요. 계기판을 다시 찍어 주세요.";
 
-        // E-05가 보일 때만 돌림(다른 단계에선 멈춰 배터리를 안 씀, 리뷰). 한 바퀴 0.9초, 화면 시계 기준이라 프레임이 늦어도 속도는 같음
+        // E-05(읽는 중·보내는 중)가 보일 때만 돌림(다른 단계에선 멈춰 배터리를 안 씀, 리뷰). 한 바퀴 0.9초, 화면 시계 기준이라 프레임이 늦어도 속도는 같음
         void SetSpinning(bool on)
         {
             if (on)
@@ -339,10 +383,6 @@ namespace Scrun.App
             float deg = (Time.realtimeSinceStartup * 400f) % 360f;
             spinner.style.rotate = new Rotate(new Angle(deg, AngleUnit.Degree));
         }
-
-        // 서버가 읽기 시간을 넘김(계획 0055): 다른 503(같은 사진을 잠시 뒤 다시 보내기, 0077)과 달리 사진(가이드 밖 글자가 많음 등)을 바꿔 다시 찍게 안내
-        internal static bool IsOcrTimeout(ApiException e) =>
-            e.Code == "SERVICE_UNAVAILABLE" && e.Reason == ApiException.Reasons.OcrTimeout;
 
         void Finish()
         {
@@ -390,18 +430,24 @@ namespace Scrun.App
             guide.SetVisible(s == VerifyStep.Guide || s == VerifyStep.ConfirmLeave); // 나가기 확인은 안내 위 아래 시트(미리보기 E-16)
             leave.SetVisible(s == VerifyStep.ConfirmLeave);
             confirm.SetVisible(s == VerifyStep.Confirm);
-            // 확인을 보내는 동안은 E-05 대신 E-05b를 잠근 채로(버튼만 잠김)
-            bool showRead = s == VerifyStep.ReadConfirm || s == VerifyStep.Sending && flow.Confirming;
-            sending.SetVisible(s == VerifyStep.Sending && !flow.Confirming);
-            SetSpinning(s == VerifyStep.Sending && !flow.Confirming && Nav?.Current == this);
+            // E-05: 폰이 읽는 중·맞아요를 보내는 중(문구만 다름, 상준이 다듬을 것)
+            bool waiting = s == VerifyStep.Reading || s == VerifyStep.Sending;
+            sending.SetVisible(waiting);
+            SetSpinning(waiting && Nav?.Current == this);
+            if (waiting)
+            {
+                sendingTitle.text = s == VerifyStep.Reading ? "계기판 숫자를 읽고 있어요" : "기록을 인증하고 있어요";
+                sendingLead.text = "잠시만 기다려 주세요";
+            }
+            bool showRead = s == VerifyStep.ReadConfirm;
             read.SetVisible(showRead);
             var photoBox = showRead ? readPhotoBox : confirmPhotoBox;
             if (photo.parent != photoBox) photoBox.Add(photo);
             if (showRead)
             {
-                var c = flow.Result?.Console;
-                readDistance.text = c == null ? "-" : FormatKm(c.DistanceM);
-                readTime.text = c == null ? "-" : FormatTime(c.DurationS);
+                var c = flow.Read;
+                readDistance.text = c?.DistanceM == null ? "-" : FormatKm(c.DistanceM.Value);
+                readTime.text = c?.DurationS == null ? "-" : FormatTime(c.DurationS.Value);
             }
             bool isResult = s >= VerifyStep.Verified && s <= VerifyStep.NoCamera;
             result.SetVisible(isResult);
@@ -409,7 +455,7 @@ namespace Scrun.App
             navTitle.text = s switch
             {
                 VerifyStep.Confirm => "촬영 확인",
-                VerifyStep.Sending when flow.Confirming => "읽은 값 확인",
+                VerifyStep.Reading => "인증 중",
                 VerifyStep.Sending => "인증 중",
                 VerifyStep.ReadConfirm => "읽은 값 확인",
                 VerifyStep.Verified => "인증 결과",
@@ -422,25 +468,14 @@ namespace Scrun.App
             };
             // 카메라를 못 엶: 안내(E-02)나 다시 찍기 화면(E-07·08·09)으로 돌아와 문구를 보여 줌
             const string cameraFailed = "카메라를 열지 못했어요. 다시 눌러 주세요.";
-            guideError.SetVisible(s == VerifyStep.Guide && (flow.Error == VerifyError.Camera || flow.Error == VerifyError.Stale
-                                                            || flow.Error == VerifyError.Timeout));
-            guideError.text = flow.Error switch
-            {
-                VerifyError.Stale => "이미 확인한 사진이에요. 계기판을 다시 찍어 주세요.",
-                VerifyError.Timeout => TimeoutText,
-                _ => cameraFailed,
-            };
+            guideError.SetVisible(s == VerifyStep.Guide && (flow.Error == VerifyError.Camera || flow.Error == VerifyError.Retake));
+            guideError.text = flow.Error == VerifyError.Retake ? RetakeText : cameraFailed;
             readError.SetVisible(s == VerifyStep.ReadConfirm && flow.Error != VerifyError.None);
-            readError.text = flow.Error switch
-            {
-                VerifyError.Network => "인터넷 연결을 확인하고 다시 눌러 주세요.",
-                VerifyError.Busy => "잠시 뒤 다시 눌러 주세요.",
-                _ => "확인을 보내지 못했어요. 다시 눌러 주세요.",
-            };
+            readError.text = SendErrorText(flow.Error);
             resultError.SetVisible(isResult && flow.Error == VerifyError.Camera);
             resultError.text = cameraFailed;
             confirmError.SetVisible(s == VerifyStep.Confirm && flow.Error != VerifyError.None);
-            confirmError.text = SendErrorText(flow.Error);
+            confirmError.text = ReadFailedText;
             if (isResult) RenderResult(s);
             else shownResult = null;
         }
@@ -470,7 +505,8 @@ namespace Scrun.App
                     Head("verify-icon--warn", "숫자를 읽지 못했어요", "다시 한번 촬영해 주세요");
                     resultBody.Add(Picture("ui-photo", "vf-glare")); // 반사로 가려진 예시(미리보기 E-07)
                     resultBody.Add(Tips("화면 반사가 없는 각도로 찍어요", "계기판 전체가 프레임 안에 들어오게 해요", "손떨림 없이 가까이에서 찍어요"));
-                    Buttons(flow.CanRetake ? $"다시 촬영 (남은 {r?.RetakesLeft ?? 0}번)" : "확인", flow.CanRetake ? "미인증으로 저장" : null);
+                    Buttons(flow.CanRetake ? $"다시 촬영 (남은 {flow.RetakesLeft}번)" : flow.Saved ? "확인" : "미인증으로 저장",
+                            flow.CanRetake ? "미인증으로 저장" : null);
                     break;
                 case VerifyStep.Mismatch:
                     // 다시 찍을 수 있으면 아직 미인증이 아님(Figma E-08 제목은 다 쓴 뒤). 문구는 상준 확인
@@ -478,12 +514,12 @@ namespace Scrun.App
                     else Head("verify-icon--bad", "미인증 기록", "계기판과 센서 기록이 달라요");
                     resultBody.Add(Table(r));
                     resultBody.Add(Notice());
-                    Buttons(flow.CanRetake ? $"다시 촬영 (남은 {r?.RetakesLeft ?? 0}번)" : "확인", flow.CanRetake ? "미인증으로 저장" : null);
+                    Buttons("확인", null); // 맞아요 뒤 서버 판정이라 다시 찍기 없음(계획 0045)
                     break;
                 case VerifyStep.Unsupported:
                     Head("verify-icon--warn", "이 계기판은\n자동으로 읽을 수 없어요", "아날로그 계기판이거나\n숫자가 표시되지 않는 기종이에요");
                     resultBody.Add(Character());
-                    Buttons(flow.CanRetake ? "미인증으로 저장" : "확인", flow.CanRetake ? $"다시 촬영 (남은 {r?.RetakesLeft ?? 0}번)" : null);
+                    Buttons(flow.CanRetake || !flow.Saved ? "미인증으로 저장" : "확인", flow.CanRetake ? $"다시 촬영 (남은 {flow.RetakesLeft}번)" : null);
                     break;
                 case VerifyStep.TimeOver:
                     Head("verify-icon--clock", "촬영 시간이 지났어요", "제한 시간 안에 촬영하지 못해\n미인증 기록으로 저장돼요");

@@ -294,6 +294,7 @@ namespace Scrun.App
         public int? AvgPaceSPerKm { get; set; }
         public string Verification { get; set; }
         public bool Shared { get; set; }
+        public DateTime? VerificationDeadline { get; set; } // 인증 대기일 때 계기판 인증 마감(UTC). 폰이 읽는 동안 남은 시간·E-10(계획 0089)
     }
 
     // GET /v1/runs/{runId}(계획 0043·0051, E-12·F-03): 요약 + 목표·공식 값 출처·센서·계기판 값·그래프·함께 달린 러너
@@ -317,9 +318,9 @@ namespace Scrun.App
 
     // ---- 계기판 인증(계획 0038, BL-16–18) ----
 
-    // POST /v1/runs/{runId}/verification/photo·skip 응답. status: VERIFIED(인증 완료, 저장)·UNVERIFIED(미인증, 저장)·
-    // RETAKE_REQUIRED(아직 저장 안 됨, 다시 찍기). reason: UNVERIFIED면 미인증 사유, RETAKE_REQUIRED면 MISMATCH(오차 초과, E-08)·
-    // UNSUPPORTED_CONSOLE(읽을 수 없는 계기판, E-09)·null(못 읽음, E-07)
+    // POST /v1/runs/{runId}/verification/device·skip 응답. status: VERIFIED(인증 완료, 저장)·UNVERIFIED(미인증, 저장)·
+    // RETAKE_REQUIRED(아직 저장 안 됨, 다시 찍기: 다른 기록에 쓴 사진). reason: UNVERIFIED면 미인증 사유(MISMATCH E-08·
+    // UNSUPPORTED_CONSOLE E-09·SKIPPED·TIMEOUT·RETAKE_GIVEN_UP)
     public sealed class VerificationResult
     {
         public string Status { get; set; }
@@ -327,9 +328,27 @@ namespace Scrun.App
         public RunStatsBody Console { get; set; } // 계기판에서 읽은 값(없을 수 있음)
         public RunStatsBody Sensor { get; set; }
         public List<ComparisonRow> Comparison { get; set; } = new List<ComparisonRow>();
-        public DateTime? RetakeDeadline { get; set; } // 다시 찍기·값 확인일 때 마감(UTC, 값 확인은 유예 포함)
+        public DateTime? RetakeDeadline { get; set; } // 다시 찍기일 때 마감(UTC)
         public int? RetakesLeft { get; set; }
-        public string AttemptId { get; set; } // CONFIRM_REQUIRED일 때 확인할 시도(confirm에 그대로, 계획 0045)
+    }
+
+    // POST …/verification/device의 read 칸(서버 DeviceRead, ADR-0016): 폰이 읽고 사용자가 "맞아요"를 누른 값
+    public sealed class DeviceReadBody
+    {
+        public int DistanceM { get; set; }
+        public int DurationS { get; set; }
+        public List<DeviceAttempt> Attempts { get; set; } = new List<DeviceAttempt>(); // 이 요청 전 시도들, 오래된 것부터
+        public string AppVersion { get; set; }
+        public string ModelVersion { get; set; }
+    }
+
+    // 맞아요 전 폰 시도 한 번(서버 DeviceAttempt): 폰이 읽은 값(못 읽었으면 null)과 끝(Answer)
+    public sealed class DeviceAttempt
+    {
+        public const string Wrong = "WRONG", Unreadable = "UNREADABLE", Unsupported = "UNSUPPORTED";
+        public int? DistanceM { get; set; }
+        public int? DurationS { get; set; }
+        public string Answer { get; set; }
     }
 
     // ---- 친구(계획 0044, BL-27·28) ----

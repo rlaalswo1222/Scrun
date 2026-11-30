@@ -11,11 +11,11 @@
     "success": {
       "data": {
         "level": 2,
-        "xpM": 6300,
+        "xpM": 3150,
         "nextLevelAtM": 10000,
-        "nextLevelRemainingM": 3700,
+        "nextLevelRemainingM": 6850,
         "outfitStage": 2,
-        "verifiedCount": 2,
+        "verifiedCount": 1,
         "impacts": [],
         "selectedImpactId": null,
         "levelStartsM": [

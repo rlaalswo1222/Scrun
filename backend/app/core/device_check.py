@@ -8,7 +8,7 @@
   엔진 없음·고장·밀림·시간 초과 → UNCHECKED. 사용자에게 따로 알리지 않음(기록이 미인증으로 보일 뿐)
 - 서버가 읽은 값은 판정과 상관없이 남김(말이 안 되는 값도: 폰·서버 비교에 그 경우가 필요, 멘토링 11/26 세 값 기록)
 - 센서 값은 안 씀(독립성, 계획 0038): 서버 값은 폰 값과만 비교
-- 지표는 사용자가 기다리는 사진 OCR(scrun_ocr_*)과 따로(scrun_device_check_*): 뒤 검증이 사진 API 지연 경보를 흐리지 않게
+- 지표 scrun_device_check_*(옛 사진 API OCR 지표 scrun_ocr_*는 그 API와 함께 지움, 계획 0089 3단계)
 """
 import logging
 import queue
@@ -95,9 +95,8 @@ def close_lost(make_session: sessionmaker) -> int:
 
 
 class DeviceChecker:
-    # 일꾼 1개: 옛 사진 API(사용자가 기다림)가 남아 있는 동안 읽기 프로세스 2개 중 하나는 늘 그쪽에 남김(리뷰 11/30).
-    # 앱이 새 흐름으로 바뀌어 사진 API를 지우면(계획 0089 1단계 6) 읽기 프로세스 수(core/ocr get_ocr, 2)로 올림
-    WORKERS = 1
+    # 일꾼 = 읽기 프로세스 수(core/ocr get_ocr, 2). 옛 사진 API(사용자가 기다림)가 있는 동안은 1이었음(계획 0089 3단계에서 지움)
+    WORKERS = 2
     MAX_QUEUED = 20    # 사진 최대 4 MB × 3장 × 20 = 240 MB 이하(계획 0072)
 
     def __init__(self, workers: int = WORKERS, max_queued: int = MAX_QUEUED):

@@ -14,7 +14,8 @@ from app.main import app
 from tests.helpers import data, fail
 from tests.ocr_workers import crashes_on_start, dies, slow
 from tests.test_runs import db, me  # noqa: F401  (fixture)
-from tests.test_verification import fake_ocr, finished, fresh_ocr, photo  # noqa: F401  (fixture)
+from tests.test_device_verification import checked
+from tests.test_verification import device, fake_ocr, finished  # noqa: F401  (fixture)
 
 R = ("READ", 3120, 1720)
 
@@ -124,7 +125,7 @@ def test_busy_when_no_worker_is_free():
         pool.close()
 
 
-# ---------- 라우터: 엔진이 못 읽으면 503, 다시 찍기 횟수는 그대로 ----------
+# ---------- 뒤 검증: 엔진이 못 읽어도 사용자는 그대로(ADR-0016) ----------
 class BusyPool:
     def read(self, photos, timeout_s):
         raise PoolBusy()
@@ -140,19 +141,13 @@ class TimeoutPool:
         raise ReadTimeout()
 
 
-def test_read_timeout_is_503_with_reason_and_not_counted(db_client, me, fresh_ocr):  # noqa: F811
-    """시간 초과는 503 + details.reason OCR_TIMEOUT(앱이 "바빠요" 대신 다시 찍기 안내, 계획 0055). 일꾼이 다 찬 503엔 reason 없음."""
-    run_id = finished(db_client, me)
-    app.dependency_overrides[get_ocr] = lambda: OnnxOcr(TimeoutPool())
-    r = photo(db_client, me, run_id, "a.jpg")
-    fail(r, 503, "SERVICE_UNAVAILABLE")
-    assert r.json()["error"]["details"] == {"reason": "OCR_TIMEOUT"}
-    app.dependency_overrides[get_ocr] = lambda: OnnxOcr(BusyPool())
-    r = photo(db_client, me, run_id, "a.jpg")
-    fail(r, 503, "SERVICE_UNAVAILABLE")
-    assert not r.json()["error"].get("details")
-    app.dependency_overrides[get_ocr] = lambda: OnnxOcr(AgreeingPool())
-    assert data(photo(db_client, me, run_id, "a.jpg"))["status"] == "CONFIRM_REQUIRED"   # 횟수 안 깎임
+@pytest.mark.parametrize("pool,check", [(TimeoutPool(), "UNCHECKED"), (BusyPool(), "UNCHECKED"), (AgreeingPool(), "MATCH")])
+def test_engine_trouble_only_skips_the_check(db_client, me, db, pool, check):
+    """엔진이 시간 초과·밀림이어도 폰 값 인증은 그대로(503 아님), 뒤 검증만 "검증 못 함". 엔진이 읽으면 폰 값과 맞춰 봄"""
+    run_id = finished(db_client, me, distance=3000, duration=1000)
+    app.dependency_overrides[get_ocr] = lambda: OnnxOcr(pool)
+    assert data(device(db_client, me, run_id, "a.jpg", d=3000, t=1040))["status"] == "VERIFIED"
+    assert checked(db, run_id).server_check == check
 
 
 # ---------- 묶음 읽기: 같은 값 두 장이면 멈춤(계획 0055) ----------
@@ -198,15 +193,6 @@ def test_read_job_stops_when_two_photos_agree(job, read, result):
     assert reader.seen == read
     assert combine(out).status.value == result
     assert all("3000" not in ln and "1040" not in ln for ln in lines)   # 로그에 읽은 값 안 남김(BL-17 ③)
-
-
-def test_engine_unavailable_is_503_and_not_counted(db_client, me, fresh_ocr):  # noqa: F811
-    run_id = finished(db_client, me)
-    app.dependency_overrides[get_ocr] = lambda: OnnxOcr(BusyPool())
-    fail(photo(db_client, me, run_id, "a.jpg", "b.jpg"), 503, "SERVICE_UNAVAILABLE")
-    app.dependency_overrides[get_ocr] = lambda: OnnxOcr(AgreeingPool())
-    r = data(photo(db_client, me, run_id, "a.jpg", "b.jpg", "c.jpg"))
-    assert r["status"] == "CONFIRM_REQUIRED" and r["console"] == {"distanceM": 3000, "durationS": 1040}   # 계획 0045: 판정은 확인 뒤
 
 
 # ---------- 실제 모델 ----------

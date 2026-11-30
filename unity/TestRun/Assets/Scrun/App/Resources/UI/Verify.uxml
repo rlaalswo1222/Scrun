@@ -53,8 +53,8 @@
         <!-- E-05 인증 중: 고리(VerifyScreen이 돌림) + 진행 목록 -->
         <ui:VisualElement name="sending" class="vf-page vf-sending">
             <ui:VisualElement class="verify-spinner" />
-            <ui:Label text="계기판 수치를 확인하고 있어요" class="ui-heading vf-sending-title" />
-            <ui:Label text="잠시만 기다려 주세요" class="ui-text ui-c2 vf-sending-lead" />
+            <ui:Label name="sending-title" text="계기판 수치를 확인하고 있어요" class="ui-heading vf-sending-title" />
+            <ui:Label name="sending-lead" text="잠시만 기다려 주세요" class="ui-text ui-c2 vf-sending-lead" />
             <ui:VisualElement class="ui-card vf-progress">
                 <ui:VisualElement class="vf-tip vf-tip--first"><ui:VisualElement class="vf-ring" /><ui:Label text="계기판 수치 읽기" class="ui-text vf-tip-text" /></ui:VisualElement>
                 <ui:VisualElement class="vf-tip"><ui:VisualElement class="vf-ring" /><ui:Label text="센서 기록 불러오기" class="ui-text vf-tip-text" /></ui:VisualElement>

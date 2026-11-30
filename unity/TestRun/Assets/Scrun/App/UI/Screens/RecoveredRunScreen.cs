@@ -15,6 +15,7 @@ namespace Scrun.App
         readonly string runId;
         readonly bool pending;   // 서버가 인증 대기로 끝냄 = 아직 찍을 수 있음
         readonly bool canVerify;
+        readonly DateTime? deadline;   // 인증 마감(종료 응답)
 
         public RecoveredRunScreen(RecoveredRun run, RunSummary saved)
         {
@@ -22,6 +23,7 @@ namespace Scrun.App
             runId = saved?.RunId ?? throw new ArgumentNullException(nameof(saved));
             pending = saved.Verification == VerifyStatus.Pending;
             canVerify = pending;
+            deadline = saved.VerificationDeadline;
         }
 
         protected override string Uxml => "UI/RunRecovered";
@@ -62,7 +64,7 @@ namespace Scrun.App
         {
             if (!canVerify || Nav?.Current != this) return;
             string id = runId;
-            Nav.Push(new VerifyScreen(id, run.FinishBody.Sensor, verified => AfterVerify(id, verified)));
+            Nav.Push(new VerifyScreen(id, run.FinishBody.Sensor, verified => AfterVerify(id, verified), deadline));
         }
 
         // 코스 상세 AfterVerify와 같음: 인증 화면을 결과로 바꿈(이 화면은 결과 아래에 남고, 결과를 닫으면 홈)

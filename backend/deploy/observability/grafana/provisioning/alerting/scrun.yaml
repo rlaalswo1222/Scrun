@@ -153,7 +153,7 @@ groups:
               refId: A
               instant: true
               expr: >-
-                histogram_quantile(0.95, sum by (le) (rate(scrun_http_request_duration_seconds_bucket{route!~".*/verification/photo"}[5m])))
+                histogram_quantile(0.95, sum by (le) (rate(scrun_http_request_duration_seconds_bucket{route!~".*/verification/device"}[5m])))
                 and sum(rate(scrun_http_requests_total[5m])) > 0.05
           - refId: C
             datasourceUid: __expr__

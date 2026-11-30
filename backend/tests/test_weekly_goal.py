@@ -10,7 +10,7 @@ from app.db.models import User, WeeklyGoal, WeeklyGoalCycle
 from tests.helpers import data, fail
 from tests.test_run_records import add_run, my_id
 from tests.test_runs import db, me  # noqa: F401  (픽스처)
-from tests.test_verification import finished, read_then
+from tests.test_verification import device, finished
 
 KST = timezone(timedelta(hours=9))
 
@@ -103,7 +103,7 @@ def test_weekly_count_matches_the_result_screen(db_client, me, db):
     uid = my_id(db_client, me)
     set_anchor(db, uid, today_of(db, uid) - timedelta(days=1), target=2)
     run_id = finished(db_client, me)
-    seen = data(read_then(db_client, me, run_id, "d3000_t1000.jpg"))["rewards"]["weeklyGoal"]
+    seen = data(device(db_client, me, run_id, d=3000, t=1000))["rewards"]["weeklyGoal"]
     assert seen == {"counted": True, "doneCount": 1, "targetCount": 2}
     assert (get(db_client, me)["doneCount"], get(db_client, me)["targetCount"]) == (1, 2)
 
@@ -185,7 +185,7 @@ def test_change_keeps_the_result_screen_target(db_client, me, db):
     uid = my_id(db_client, me)
     set_anchor(db, uid, today_of(db, uid) - timedelta(days=1), target=3)
     run_id = finished(db_client, me)
-    data(read_then(db_client, me, run_id, "d3000_t1000.jpg"))
+    data(device(db_client, me, run_id, d=3000, t=1000))
     data(put(db_client, me, 6))
     assert data(db_client.get(f"/v1/runs/{run_id}/rewards", headers=me))["weeklyGoal"]["targetCount"] == 3
     out = get(db_client, me)

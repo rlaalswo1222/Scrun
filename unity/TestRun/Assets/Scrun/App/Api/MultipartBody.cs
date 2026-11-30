@@ -32,7 +32,12 @@ namespace Scrun.App
             }
         }
 
-        public static MultipartBody Files(string field, IReadOnlyList<FilePart> files, string boundary = null)
+        public static MultipartBody Files(string field, IReadOnlyList<FilePart> files, string boundary = null) =>
+            Files(field, files, null, boundary);
+
+        // texts: 파일 뒤에 붙일 글자 칸(이름 → 값, UTF-8). 계기판 인증 device의 read(JSON) 칸
+        public static MultipartBody Files(string field, IReadOnlyList<FilePart> files,
+                                          IReadOnlyList<KeyValuePair<string, string>> texts, string boundary = null)
         {
             boundary ??= "scrun-" + Guid.NewGuid().ToString("N");
             using var ms = new MemoryStream();
@@ -49,6 +54,15 @@ namespace Scrun.App
                 ms.Write(f.Data, 0, f.Data.Length);
                 Write("\r\n");
             }
+            if (texts != null)
+                foreach (var t in texts)
+                {
+                    Write($"--{boundary}\r\n");
+                    Write($"Content-Disposition: form-data; name=\"{Safe(t.Key)}\"\r\n");
+                    Write("Content-Type: text/plain; charset=utf-8\r\n\r\n");
+                    Write(t.Value ?? "");
+                    Write("\r\n");
+                }
             Write($"--{boundary}--\r\n");
             return new MultipartBody(ms.ToArray(), boundary);
         }

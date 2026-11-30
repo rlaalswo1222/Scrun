@@ -9,7 +9,7 @@ namespace Scrun.ConsoleOcr
     {
         static readonly string[] Classes = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", ".", ":" };
         const int Dash = 10, Dot = 11, Colon = 12;
-        const int InH = 160, InW = 320;
+        internal const int InH = 160, InW = 320;
         const float ReadConf = 0.4f;   // READ_CONF(파이썬 0.4를 float32 배열과 비교 → 0.4f)
         const float NmsIou = 0.5f;
 
