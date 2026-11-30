@@ -1,6 +1,6 @@
 # 계획 0089: 계기판 인증 하이브리드 — 폰이 읽고 바로 인증, 서버는 뒤에서 검증
 
-- 상태: **승인**(11/30 민재 "ㄱㄱ"), 1단계 서버 구현·리뷰 반영(커밋 전), 2단계 A로 정함·모델 동일성 시험 통과, 3단계 전
+- 상태: **승인**(11/30 민재 "ㄱㄱ"), 1단계 서버 develop 머지, 2단계 A로 정함·모델 동일성 시험 통과, 3단계 ①②③⑥⑦ 구현(브랜치 `feat/ocr-app`, 푸시 전), ④⑤ 맥·아이폰 남음
 - 담당: 민재(서버·앱·폰 읽기 전부, 11/30 민재 "내가 다 하자")
 - 결정: [ADR-0016](../adr/0016-ocr-hybrid.md). 계획 0072(서버만 + 줄)는 이 계획의 1단계 "검증 줄"로 들어옴
 - 기한: 12/11 발표. **12/6까지 폰 읽기가 아이폰에서 안 돌면** 지금 흐름(서버가 읽을 때까지 기다림)에 0072 줄만 넣고 발표, 하이브리드는 발표 뒤
@@ -55,7 +55,15 @@
 - **11/30 2단계 결정: A**(민재 "ㄱㄱ"). **모델 셋 동일성 시험 통과** — 서버가 넣은 입력 그대로 Unity Inference Engine 2.6.1(CPU·GPUCompute)에 넣어 글자 찾기 문턱 뒤 다른 픽셀 0, 한국어 인식 40줄 글자열 모두 같음, YOLOX 상자 바뀐 것 0(합성 사진 4장). 방법·결과·다시 하기: [`speedlab/ocr/unity_parity/`](../../speedlab/ocr/unity_parity/README.md). A′는 필요 없음
 - **11/30 모델을 앱에 넣는 방법 = 저장소에 그대로**(민재): ONNX 셋 약 22 MB(YOLOX 3.7·PP-OCRv5 검출 4.8·한국어 인식 13.5)를 Unity `Assets/` 아래에 커밋. PP-OCR은 Apache-2.0이라 라이선스 고지만 같이(앱 오픈소스 고지에도). 받기 스크립트는 안 씀
 - **11/30 3단계 ① 폰 읽기 C# 완료**: 로컬 패키지 `unity/packages/com.scrun.consoleocr/`(RapidOCR 3.10.0 앞뒤 처리 + `field.py`·`seg.py` + 묶음 합치기, OpenCV 없이 최소 넓이 사각형·볼록 껍질·윤곽·3차 원근 펴기를 OpenCV 5.x 원본에서 줄 단위로 옮김). **합성 252장 모두 서버와 최종 상태·거리·시간 같음**(글자 영역·인식·7세그먼트·짝짓기 다른 것 0, 묶음 32/32, 글자 찾기 후처리 무작위 1,400개 상자 1,861개 같음, Unity JPEG 디코드도 같음). 노트북 CPU 한 장 약 0.6초(서버 1스레드 1.4초), 브래킷 묶음 1.5–1.7초(참고값). 대조 방법·결과 `speedlab/ocr/unity_parity/README.md` 3단계 절
-- 남은 3단계: ② TestRun에 패키지·모델(저장소) 넣기 ③ `VerifyScreen` 흐름(폰 읽기 → 맞아요 → `device`, 못 읽음·틀렸어요 → 다시 찍기) + 옛 `photo`·`confirm` 지우기·검증 일꾼 2 ④ 실사진 대조(맥 `speedlab/ocr/data/`) ⑤ 아이폰 15 값 대조(IL2CPP·ARM)·시간·앱 크기 ⑥ 사진 방향(EXIF: 서버는 돌리고 Unity는 안 돌림 → 앱 촬영이 픽셀을 세워 저장하는지) ⑦ 읽는 동안 화면이 멈추지 않게
+- **11/30 3단계 ②③⑥⑦ 앱에 붙이기 + 옛 API 지우기**(브랜치 `feat/ocr-app`):
+  - ② TestRun `manifest.json`에 `com.unity.ai.inference` 2.6.1 + 로컬 패키지. 모델 셋은 `Assets/Scrun/App/ConsoleOcr/Models/`(sha256은 서버·RapidOCR 3.10.0 배포본과 같음, 출처·Apache-2.0 고지 `NOTICE.md`), 앱은 `Resources/ConsoleOcr/ConsoleOcrModels.asset` 하나(모델 셋 + 패키지 `Data/` 인식 사전, 메뉴 Scrun → Console OCR → Link Phone Reader Models)로만 불러옴. `modelVersion` = `consoleocr-0.2.0+yolox_nano_7seg+ch_PP-OCRv5_det_mobile+korean_PP-OCRv5_rec_mobile`(서버 상한 64 → 128)
+  - 패키지 리뷰 반영(0.2.0): `ConsoleReader.ReadAsync`·`WarmupAsync`(앞뒤 처리는 백그라운드 스레드, 모델은 메인 스레드에서 Schedule + `JobHandle.ScheduleBatchedJobs` 뒤 `ReadbackAndCloneAsync`로 기다림), 예열에서 인식 사전·모델 출력 칸 수 검사(읽을 때도), `ConsoleOcrModels`(ScriptableObject), 극단 비율 사진은 그 장만 못 읽음, 5천만 픽셀 넘는 사진은 픽셀 변환 전에 "못 엶", `Dispose` 두 번 막기, 단계별 메인 스레드 막힌 시간(`ReadStats.MainSeconds·MainMaxSeconds`). 대조 다시 돌림: 합성 252장 최종 값 252/252 같음, 묶음 32/32(결과 값 안 바뀜)
+  - ③ 앱 흐름: E-04 → 폰 읽기(E-05 "계기판 숫자를 읽고 있어요") → E-05b 폰 값 → 맞아요 `device`(사진 + `read`) / 틀렸어요 `WRONG`·바로 카메라 / 못 읽음 E-07·읽을 수 없는 계기판 E-09(다시 찍기 3번 폰이 셈, 다 쓰면 저절로 `skip RETAKE_GIVEN_UP` + 시도 내역). 서버 값 검사와 같은 `Plausible`(30 km/h)을 폰도 봄. 마감은 종료 응답에 새로 넣은 `verificationDeadline`(서버 `RunSummary`)을 받아 둠. 에디터는 파일 이름 가짜 읽기(서버 가짜 OCR과 같은 약속), Fake Native "진짜 폰 읽기"로 모델도 돌림. 개발 빌드 사진 기록에 폰 값·시간·메인 최대 멈춤·모델 버전
+  - 서버: `photo`·`confirm`·사용자 대기 OCR 실행기·`CONFIRM_REQUIRED`·`USER_REJECTED`·`CONFIRM_NOT_PENDING`·`decide`·`confirmed`·사진 OCR 지표(`scrun_ocr_*`, Grafana 패널은 `scrun_device_check_*`로) 지움, 검증 일꾼 2, Caddy는 `device`만 OCR 서비스로, k6 S4도 `device`로. DB 칸은 그대로(옛 줄은 과거 기록)
+  - ⑥ EXIF: Swift `ScrunCamera.upright`가 EXIF 방향대로 픽셀을 돌리고 메타데이터 없이 다시 써서 보내는 JPEG엔 방향 태그가 없음(세우기 실패로 원본을 쓰면 `VerifyPhotos.Shrink`가 다시 압축해 태그가 빠짐 → 서버·폰 같은 픽셀). 그래도 태그가 있으면 `ConsolePhoto`가 OpenCV처럼 돌림(1–8 시험)
+  - ⑦ 화면 멈춤(이 노트북 에디터 EditMode, 참고값, 3번 잼): 합성 샘플 2장 읽기 0.82–2.24초, 그동안 프레임 간격 최대 24–35 ms, 메인 스레드 한 번 최대 18–27 ms(같은 사진을 메인 스레드에서 다 하면 한 장 0.35–0.43초 통째로 막힘). 비동기가 동기보다 느린 건 모델 호출마다 메인 스레드로 넘기는 왕복·작업 스레드 경쟁(가설). 예열 0.14–3.98초, 처음 돌린 때는 첫 모델 호출이 메인을 2.6초 막음 — 에디터 Burst 컴파일로 보임(가설, 아이폰은 AOT라 다를 것) → 아이폰에서 잼
+  - 시험: Unity EditMode 609개 통과, pytest 546개 통과
+- 남은 3단계: ④ 실사진 대조(맥 `speedlab/ocr/data/`) ⑤ **아이폰 15에서**: 값 대조(IL2CPP·ARM, Unity `LoadImage`가 iOS에서도 같은 픽셀인지), 준비·예열·읽기 시간, 화면 끊김(개발 빌드 `meta.json`의 `main_max_ms`), 앱 크기(모델 약 22 MB). 노션 API 명세에서 `photo`·`confirm` 줄 지우고 `device` 줄 올리기(`scripts/notion_pages.py`)
 - **2단계 비교 자료**: [0089-phone-ocr-options.html](0089-phone-ocr-options.html)(11/30). 추천 A(Unity 추론 패키지 Sentis + C# 규칙: 세 모델 연산 32종이 지원 목록에 있음, Windows에서 개발·서버 대조), 서버와 갈리면 A′(같은 C#에 추론만 ONNX Runtime Unity 플러그인). 서버 RapidOCR의 숨은 단계(긴 변 2000으로 줄이기, 위아래 채우기, 인식 묶음 정렬)도 폰이 따라 해야 함. 다음: 민재가 고름 → 노트북에서 세 모델을 Unity로 불러 서버와 같은 입력으로 출력 비교(통과 기준은 가설: 글자열 모두 같고 문턱 뒤 다른 픽셀 0.1% 미만). 실사진 `speedlab/ocr/data/`는 이 노트북에 없음(맥)
 
 ## 문서
