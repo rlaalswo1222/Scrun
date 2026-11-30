@@ -1,7 +1,7 @@
 // S4 계기판 인증(계획 0070): 러닝을 짧게 시작·종료하고 계기판 사진 3장 + 폰이 읽은 값(read 칸)을 device로 올린다(ADR-0016,
 // 계획 0089: 서버는 OCR을 기다리지 않고 답하고 뒤에서 검증). 동시 VUS명(1·2·4·8).
-// 사진은 합성 계기판(backend/tests/data/console_synth_sample.jpg). 서버는 다른 기록에 쓴 사진(같은 해시)을 못 읽은 것으로
-// 보므로 요청마다 JPEG 끝(EOI 뒤, 디코더가 무시)에 무작위 바이트를 붙여 해시를 바꾼다. 읽은 값이 맞는지는 이 시험의 관심이 아님
+// 사진은 합성 계기판(backend/tests/data/console_synth_sample.jpg). 서버는 다른 기록에 쓴 사진(같은 해시)이면 RETAKE_REQUIRED로
+// 답하므로 요청마다 JPEG 끝(EOI 뒤, 디코더가 무시)에 무작위 바이트를 붙여 해시를 바꾼다. 읽은 값이 맞는지는 이 시험의 관심이 아님
 // 실행: backend/perf/run.sh s4_v4 backend/perf/k6/s4_verify_photo.js -e VUS=4 -e USERS=10000 -e DURATION=2m
 import http from 'k6/http';
 import { check, sleep } from 'k6';

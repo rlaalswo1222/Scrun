@@ -63,6 +63,9 @@
   - ⑥ EXIF: Swift `ScrunCamera.upright`가 EXIF 방향대로 픽셀을 돌리고 메타데이터 없이 다시 써서 보내는 JPEG엔 방향 태그가 없음(세우기 실패로 원본을 쓰면 `VerifyPhotos.Shrink`가 다시 압축해 태그가 빠짐 → 서버·폰 같은 픽셀). 그래도 태그가 있으면 `ConsolePhoto`가 OpenCV처럼 돌림(1–8 시험)
   - ⑦ 화면 멈춤(이 노트북 에디터 EditMode, 참고값, 3번 잼): 합성 샘플 2장 읽기 0.82–2.24초, 그동안 프레임 간격 최대 24–35 ms, 메인 스레드 한 번 최대 18–27 ms(같은 사진을 메인 스레드에서 다 하면 한 장 0.35–0.43초 통째로 막힘). 비동기가 동기보다 느린 건 모델 호출마다 메인 스레드로 넘기는 왕복·작업 스레드 경쟁(가설). 예열 0.14–3.98초, 처음 돌린 때는 첫 모델 호출이 메인을 2.6초 막음 — 에디터 Burst 컴파일로 보임(가설, 아이폰은 AOT라 다를 것) → 아이폰에서 잼
   - 시험: Unity EditMode 609개 통과, pytest 546개 통과
+- 11/30 앱 붙이기 리뷰 반영: 틀렸어요가 끝없이 쌓여 시도 내역이 서버 상한(20)을 넘으면 `device`·`skip`이 거절돼 화면에 갇히던 것 → 서버는 거절하지 않고 최근 20개만, 앱도 최근 20개만 보냄. 시도가 있으면 안내에서 나가도 `RETAKE_GIVEN_UP`, 패키지에서 한 장 읽다 난 예외는 그 장을 못 읽음으로(서버와 같게), 목록·상세 마감은 헬퍼로, Grafana·경보 응답 p95에서 `device`(업로드 포함) 뺌·검증 패널 설명, 옛 예시 파일·unity_map 옛 줄 정리. EditMode 610·pytest 통과
+- **배포 순서**: 서버 먼저(새 앱의 modelVersion 82자를 받게), 그 뒤 팀 아이폰에 새 빌드를 다시 설치(옛 빌드는 `photo`·`confirm`이 404 → 계기판 인증 불가, 건너뛰기만 됨)
+- 출시 전 남은 것(리뷰): 마감을 폰 시계로 판단 → 서버 시각과 차이 보정, 모델 올리기(`new ConsoleReader`)도 메인 스레드 → 아이폰 `main_max_ms`로 확인, 오픈소스 고지 화면(PP-OCR Apache-2.0, `NOTICE.md`), DISCARDED·RUN_NOT_FOUND면 같은 요청을 다시 보내지 않게
 - 남은 3단계: ④ 실사진 대조(맥 `speedlab/ocr/data/`) ⑤ **아이폰 15에서**: 값 대조(IL2CPP·ARM, Unity `LoadImage`가 iOS에서도 같은 픽셀인지), 준비·예열·읽기 시간, 화면 끊김(개발 빌드 `meta.json`의 `main_max_ms`), 앱 크기(모델 약 22 MB). 노션 API 명세에서 `photo`·`confirm` 줄 지우고 `device` 줄 올리기(`scripts/notion_pages.py`)
 - **2단계 비교 자료**: [0089-phone-ocr-options.html](0089-phone-ocr-options.html)(11/30). 추천 A(Unity 추론 패키지 Sentis + C# 규칙: 세 모델 연산 32종이 지원 목록에 있음, Windows에서 개발·서버 대조), 서버와 갈리면 A′(같은 C#에 추론만 ONNX Runtime Unity 플러그인). 서버 RapidOCR의 숨은 단계(긴 변 2000으로 줄이기, 위아래 채우기, 인식 묶음 정렬)도 폰이 따라 해야 함. 다음: 민재가 고름 → 노트북에서 세 모델을 Unity로 불러 서버와 같은 입력으로 출력 비교(통과 기준은 가설: 글자열 모두 같고 문턱 뒤 다른 픽셀 0.1% 미만). 실사진 `speedlab/ocr/data/`는 이 노트북에 없음(맥)
 
