@@ -4,6 +4,12 @@ using System.Diagnostics;
 
 namespace Scrun.ConsoleOcr
 {
+    // RapidOCR ResizeImgError: 긴 변 2000으로 줄이면 한 변이 0이 되는 극단 비율 사진. ConsoleReader가 그 장을 못 읽음으로
+    internal sealed class ExtremeRatioException : InvalidOperationException
+    {
+        public ExtremeRatioException() : base("ResizeImgError: 사진 비율이 너무 극단적임") { }
+    }
+
     // 글자 영역 하나: 원본 사진 좌표 네 점(왼쪽 위부터 시계 방향), 인식 글자·점수
     internal sealed class OcrLine
     {
@@ -46,6 +52,14 @@ namespace Scrun.ConsoleOcr
             chars[0] = "blank";
             Array.Copy(keys, 0, chars, 1, keys.Length);
             chars[chars.Length - 1] = " ";
+        }
+
+        // 인식 모델 출력 칸 수(마지막 차원)가 "blank" + 사전 + " "와 같은지. 다르면 엉뚱한 글자·범위 밖(리뷰)
+        public void CheckKeys(int[] recOutShape)
+        {
+            int c = recOutShape[recOutShape.Length - 1];
+            if (c != chars.Length)
+                throw new InvalidOperationException($"인식 사전({chars.Length - 2}자)과 인식 모델 출력({c}칸)이 짝이 안 맞음");
         }
 
         public List<OcrLine> Run(Mat8 ori)
@@ -114,7 +128,7 @@ namespace Scrun.ConsoleOcr
             double ratio = 1.0;
             if (Math.Max(h, w) > maxSide) ratio = h > w ? (double)maxSide / h : (double)maxSide / w;
             int rh = Round32((int)(h * ratio)), rw = Round32((int)(w * ratio));
-            if (rw <= 0 || rh <= 0) throw new InvalidOperationException("ResizeImgError: 사진 비율이 너무 극단적임");
+            if (rw <= 0 || rh <= 0) throw new ExtremeRatioException();
             var r = ImageOps.Resize(img, rw, rh, Interp.Linear);
             ratioH = (double)h / rh;
             ratioW = (double)w / rw;
@@ -128,7 +142,7 @@ namespace Scrun.ConsoleOcr
             double ratio = 1.0;
             if (Math.Min(h, w) < minSide) ratio = h < w ? (double)minSide / h : (double)minSide / w;
             int rh = Round32((int)(h * ratio)), rw = Round32((int)(w * ratio));
-            if (rw <= 0 || rh <= 0) throw new InvalidOperationException("ResizeImgError: 사진 비율이 너무 극단적임");
+            if (rw <= 0 || rh <= 0) throw new ExtremeRatioException();
             var r = ImageOps.Resize(img, rw, rh, Interp.Linear);
             ratioH = (double)h / rh;
             ratioW = (double)w / rw;
@@ -343,6 +357,7 @@ namespace Scrun.ConsoleOcr
                             }
                 }
                 var preds = rec.Run(new[] { cnt, 3, RecH, imgW }, x, out var shape);
+                CheckKeys(shape);
                 int T = shape[1], C = shape[2];
                 for (int b = 0; b < cnt; b++)
                     res[indices[beg + b]] = Decode(preds, b, T, C);

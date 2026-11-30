@@ -59,6 +59,8 @@ namespace Scrun.ConsoleOcr
     {
         public double TotalSeconds, DetSeconds, RecSeconds, SegSeconds;
         public int Boxes, Segs;
+        // 메인 스레드를 막은 시간(ReadAsync: 모델 Schedule·결과 복사, Read: 모델 호출 전부). 화면이 끊기는 정도
+        public double MainSeconds, MainMaxSeconds;
     }
 
     // 묶음(브래킷) 결과: pool.read_job → core.ocr.combine
