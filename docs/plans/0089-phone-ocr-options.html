@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>폰 계기판 읽기 방법</title>
+<style>
+:root{
+  --bg:#fbfaf7; --fg:#1d1f23; --muted:#5d636c; --line:#dcd9d2; --card:#ffffff;
+  --accent:#1f5fbf; --accent-bg:#e8f0fc;
+  --ok:#1d6b3a; --ok-bg:#e3f3e8; --warn:#8a5a00; --warn-bg:#fbf0d6; --no:#a12a2a; --no-bg:#f9e3e3;
+  --code-bg:#f0eee9; --hyp:#6b3fa0; --hyp-bg:#f1e9fb;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15171a; --fg:#e7e8ea; --muted:#a2a8b1; --line:#34383e; --card:#1d2024;
+    --accent:#7fb0ff; --accent-bg:#1c2a40;
+    --ok:#7fd69c; --ok-bg:#183323; --warn:#f0c76a; --warn-bg:#3a2e12; --no:#ff9a9a; --no-bg:#3d1c1c;
+    --code-bg:#262a30; --hyp:#cdb0f5; --hyp-bg:#2c2240;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15171a; --fg:#e7e8ea; --muted:#a2a8b1; --line:#34383e; --card:#1d2024;
+  --accent:#7fb0ff; --accent-bg:#1c2a40;
+  --ok:#7fd69c; --ok-bg:#183323; --warn:#f0c76a; --warn-bg:#3a2e12; --no:#ff9a9a; --no-bg:#3d1c1c;
+  --code-bg:#262a30; --hyp:#cdb0f5; --hyp-bg:#2c2240;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.65 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.55rem;line-height:1.3;margin:0 0 6px}
+h2{font-size:1.2rem;margin:40px 0 10px;padding-top:12px;border-top:1px solid var(--line)}
+h3{font-size:1.03rem;margin:22px 0 8px}
+p,li{max-width:78ch}
+ul,ol{padding-left:1.3em}
+li{margin:3px 0}
+a{color:var(--accent)}
+code{background:var(--code-bg);padding:1px 5px;border-radius:4px;font-size:.88em;word-break:break-word}
+.meta{color:var(--muted);font-size:.9rem;margin:0 0 18px}
+.summary{background:var(--accent-bg);border-left:4px solid var(--accent);padding:14px 16px;border-radius:6px;margin:0 0 8px}
+.summary p{margin:0;max-width:none}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin:12px 0}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:10px 0;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border-bottom:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--code-bg);font-weight:600;white-space:nowrap}
+tr:last-child td{border-bottom:none}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.compare td:first-child,.compare th:first-child{position:sticky;left:0;background:var(--card);min-width:118px;font-weight:600}
+.compare th:first-child{background:var(--code-bg)}
+.compare td{min-width:190px}
+.rec{outline:2px solid var(--accent);outline-offset:-2px}
+.b{display:inline-block;padding:0 7px;border-radius:10px;font-size:.8rem;font-weight:600;white-space:nowrap}
+.ok{color:var(--ok);background:var(--ok-bg)}
+.warn{color:var(--warn);background:var(--warn-bg)}
+.no{color:var(--no);background:var(--no-bg)}
+.hyp{color:var(--hyp);background:var(--hyp-bg);border-radius:4px;padding:0 5px;font-size:.82rem;font-weight:600;white-space:nowrap}
+.src{font-size:.75rem;vertical-align:super;line-height:0}
+.src a{text-decoration:none}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0;padding:0;list-style:none}
+.flow li{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font-size:.85rem;margin:0;max-width:none}
+.flow li.m{border-color:var(--accent);background:var(--accent-bg)}
+.flow .arr{border:none;background:none;padding:0 1px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:720px){.grid2{grid-template-columns:1fr}}
+.small{font-size:.86rem;color:var(--muted)}
+ol.src-list{font-size:.86rem;padding-left:2.2em}
+ol.src-list li{max-width:none;word-break:break-word}
+.step{counter-increment:step}
+.legend{font-size:.85rem;color:var(--muted);margin:6px 0}
+</style>
+</head>
+<body>
+<main>
+
+<h1>폰에서 계기판 읽기: 모델을 돌리는 세 방법</h1>
+<p class="meta">계획 0089 2단계 설명 자료 · 2026-11-30 · 민재가 고르기 위한 자료(아직 결정 아님). 위첨자 번호는 맨 아래 출처, <span class="hyp">가설</span>은 확인하지 않은 추측입니다.</p>
+
+<div class="summary"><p><b>한 줄 요약:</b> <b>A. Unity 안에서 Sentis(<code>com.unity.ai.inference</code> 2.6.1) + 읽기 규칙 C#</b>을 추천합니다. 세 모델이 쓰는 연산자 32종이 모두 Sentis 지원 목록에 있고, Windows 에디터에서 서버와 같은 입력으로 끝까지 비교할 수 있습니다. 추론 부분만 갈아 끼울 수 있게 짜 두고, 시험에서 Sentis가 서버와 다르게 읽으면 같은 C# 코드에 ONNX Runtime Unity 플러그인(A′)을 넣습니다. B는 맥에서만 시험할 수 있고, C는 PP-OCR을 Core ML로 바꾸는 길이 지금 막혀 있습니다.</p></div>
+
+<h2>0. 폰으로 옮길 것 (지금 서버가 하는 일)</h2>
+<p>ADR-0016은 폰이 <b>서버와 같은 엔진과 같은 규칙</b>으로 읽기로 정했습니다<span class="src"><a href="#s-adr">[1]</a></span>. 서버가 사진 한 장에 하는 일은 다음과 같습니다(파란 칸이 모델 셋, 나머지는 OpenCV·규칙 코드). RapidOCR 3.10.0 코드를 직접 확인했습니다<span class="src"><a href="#s-r1">[29]</a><a href="#s-r2">[30]</a><a href="#s-r3">[31]</a><a href="#s-r4">[32]</a></span>.</p>
+<ul class="flow">
+<li>JPEG 열기(BGR)</li><li class="arr">→</li>
+<li>긴 변 2000으로 줄임</li><li class="arr">→</li>
+<li>긴 변 960·32의 배수로 줄여 정규화</li><li class="arr">→</li>
+<li class="m">글자 찾기 DBNet</li><li class="arr">→</li>
+<li>문턱 0.3·2×2 팽창·윤곽·최소 사각형·점수 0.5·unclip 1.6</li><li class="arr">→</li>
+<li>영역을 원근 변환으로 세워 자르기</li><li class="arr">→</li>
+<li class="m">한국어 인식(높이 48, 6개씩)</li><li class="arr">→</li>
+<li>CTC 글자열·점수 0.3</li><li class="arr">→</li>
+<li>field.py: 라벨 종류·숫자 모양</li><li class="arr">→</li>
+<li>숫자 영역을 원본에서 잘라</li><li class="arr">→</li>
+<li class="m">YOLOX 7세그먼트</li><li class="arr">→</li>
+<li>겹침 정리·글자 규칙(seg.py)</li><li class="arr">→</li>
+<li>라벨 짝짓기·판정</li><li class="arr">→</li>
+<li>3장 중 같은 값 2장이면 멈춤(pool.py)</li>
+</ul>
+<p class="small">서버 설정: <code>field.py</code> 388줄, <code>seg.py</code> 107줄, <code>pool.read_job</code>. RapidOCR 기본값 중 서버가 바꾼 것은 글자 찾기 긴 변 960(<code>limit_type: max</code>), 인식 점수 문턱 0.3, 방향 분류 끔. 숨은 단계도 같이 옮겨야 서버와 같아집니다: 긴 변 2000으로 먼저 줄이기, 높이 30 이하이거나 가로가 세로의 8배를 넘으면 위아래 검은 칸 채우기, 인식 묶음 안에서 가로 비율 순으로 정렬하고 가장 긴 비율에 맞춰 오른쪽을 0으로 채우기.</p>
+
+<h2>1. 세 방법 비교</h2>
+<p class="legend">A′는 조사 중에 찾은 덧붙임 안입니다(A의 C# 코드 그대로, 추론만 ONNX Runtime). 파란 테두리 칸이 추천입니다.</p>
+<div class="scroll">
+<table class="compare">
+<thead><tr><th>기준</th><th class="rec">A. Unity 안 Sentis + C#</th><th>A′. Unity 안 ONNX Runtime 플러그인 + C#</th><th>B. ONNX Runtime iOS + Swift</th><th>C. Core ML 변환 + Swift</th></tr></thead>
+<tbody>
+<tr><td>엔진·버전</td>
+<td class="rec"><code>com.unity.ai.inference</code> 2.6.1, Unity 6000.6용, 표시 이름 Sentis<span class="src"><a href="#s-u1">[2]</a></span>. 2.6.1은 2026-04-02<span class="src"><a href="#s-u11">[12]</a></span></td>
+<td><code>com.github.asus4.onnxruntime</code>(개인 관리, MIT). npm 최신 0.4.9(2026-09-03)<span class="src"><a href="#s-k2">[22]</a></span>. 저장소 README 시험 환경 Unity 6000.6.0f1·ORT 1.29.0<span class="src"><a href="#s-k1">[21]</a></span></td>
+<td>CocoaPods <code>onnxruntime-c</code>·<code>onnxruntime-objc</code> 1.30.0<span class="src"><a href="#s-o1">[14]</a><a href="#s-o7">[20]</a></span>, Swift Package Manager 패키지도 있음<span class="src"><a href="#s-o8">[19]</a></span></td>
+<td>Core ML(iOS에 들어 있음) + 변환 도구 coremltools 9.0(2025-11-10)<span class="src"><a href="#s-c1">[23]</a></span></td></tr>
+<tr><td>서버와 같은 계산</td>
+<td class="rec"><span class="b warn">다른 엔진</span> 같은 ONNX 파일, 32비트. 값이 아주 조금 다를 수 있음 <span class="hyp">가설</span></td>
+<td><span class="b ok">같은 엔진</span> ORT 1.29(서버는 1.32.0). CPU면 거의 같을 것 <span class="hyp">가설</span></td>
+<td><span class="b ok">같은 엔진</span> CPU면 거의 같음 <span class="hyp">가설</span>. CoreML EP를 켜면 GPU·Neural Engine이 16비트로 계산<span class="src"><a href="#s-c5">[27]</a></span></td>
+<td><span class="b no">가장 다름</span> 변환 기본이 16비트, 32비트로 만들면 Neural Engine 못 씀<span class="src"><a href="#s-c5">[27]</a></span></td></tr>
+<tr><td>우리 연산자 지원</td>
+<td class="rec"><span class="b ok">32종 모두</span> 조건이 붙은 속성은 우리 모델에서 기본값(3절)</td>
+<td><span class="b ok">CPU 모두</span> 서버가 이 파일들을 지금 ORT로 돌림(실측)</td>
+<td><span class="b ok">CPU 모두</span> <span class="b warn">CoreML EP 일부</span> HardSwish·HardSigmoid·Exp·Expand가 목록에 없음 → 그 부분은 CPU</td>
+<td><span class="b no">ONNX를 못 넣음</span> 변환기는 TensorFlow·PyTorch만<span class="src"><a href="#s-c2">[24]</a></span></td></tr>
+<tr><td>Windows에서 개발·시험</td>
+<td class="rec"><span class="b ok">전부</span> 에디터에서 모델 + 규칙 + 서버 비교. CPU·GPUCompute(DX12면 DirectML)<span class="src"><a href="#s-u4">[5]</a></span></td>
+<td><span class="b ok">전부</span> Windows CPU·WebGPU 지원 표기<span class="src"><a href="#s-k1">[21]</a></span></td>
+<td><span class="b no">맥에서만</span> Swift + ORT는 Xcode. UIKit 안 쓰는 규칙 부분은 Windows용 Swift 6.4.3<span class="src"><a href="#s-x1">[33]</a></span>로 시험할 수도 있음 <span class="hyp">가설</span></td>
+<td><span class="b no">안 됨</span> coremltools는 macOS·Linux 휠만<span class="src"><a href="#s-c1">[23]</a></span>, Core ML 실행은 애플 기기만</td></tr>
+<tr><td>아이폰 가속</td>
+<td class="rec">CPU(Burst) 또는 GPU(GPUCompute, 컴퓨트 셰이더)<span class="src"><a href="#s-u4">[5]</a></span>. iOS·Neural Engine 설명은 문서에 없음 → Neural Engine 안 씀으로 봄 <span class="hyp">가설</span></td>
+<td>CPU, CoreML EP(iOS 지원 표기)<span class="src"><a href="#s-k1">[21]</a></span></td>
+<td>CPU, CoreML EP(<code>MLComputeUnits</code>: ALL·CPUAndNeuralEngine·CPUAndGPU·CPUOnly)<span class="src"><a href="#s-o2">[15]</a></span></td>
+<td>CPU·GPU·Neural Engine. 셋 중 가장 빠를 수 있음 <span class="hyp">가설</span>(측정 없음)</td></tr>
+<tr><td>앱 크기</td>
+<td class="rec">모델 22.0 MB(32비트 그대로) + 엔진(공식 수치 못 찾음). 16비트 저장으로 줄일 수 있으나 값이 바뀜<span class="src"><a href="#s-u6">[7]</a></span></td>
+<td>모델 22.0 MB + ORT iOS 라이브러리(수치 못 찾음). npm 패키지를 풀면 402 MB지만 모든 플랫폼 합이라 앱 증가량 아님<span class="src"><a href="#s-k2">[22]</a></span></td>
+<td>모델 22.0 MB + ORT(iOS 수치 못 찾음). 참고: 안드로이드 1.18 arm64 라이브러리 16.3 MB, 맞춤 빌드 4.0 MB<span class="src"><a href="#s-o4">[17]</a></span></td>
+<td>엔진 0(iOS 기본). 16비트면 모델이 절반쯤 <span class="hyp">가설</span>. Vision으로 바꾸면 인식 모델 13.5 MB 빠짐</td></tr>
+<tr><td>라이선스</td>
+<td class="rec">Unity 이용 약관(Unity Terms of Service)<span class="src"><a href="#s-u9">[10]</a></span></td>
+<td>플러그인 MIT<span class="src"><a href="#s-k1">[21]</a></span>, ORT MIT</td>
+<td>MIT<span class="src"><a href="#s-o5">[18]</a></span></td>
+<td>coremltools BSD<span class="src"><a href="#s-c1">[23]</a></span>, Core ML·Vision은 iOS 기본</td></tr>
+<tr><td>Unity iOS 빌드에 넣는 수고</td>
+<td class="rec"><span class="b ok">없음</span> 패키지 하나, Xcode 손댈 것 없음</td>
+<td><span class="b ok">적음</span> <code>manifest.json</code>에 npm 범위 레지스트리 추가<span class="src"><a href="#s-k1">[21]</a></span></td>
+<td><span class="b warn">중간</span> <code>IosPostprocess.cs</code>가 이미 카카오 SDK를 SPM으로 붙이는 방식 그대로 쓸 수 있음 <span class="hyp">가설</span>. Unity는 <code>.swift</code>·<code>.xcframework</code>를 Xcode로 복사·링크<span class="src"><a href="#s-u12">[13]</a></span></td>
+<td><span class="b warn">중간</span> <code>.mlpackage</code>를 Xcode 프로젝트에 넣는 후처리 필요 <span class="hyp">가설</span></td></tr>
+<tr><td>옮길 코드</td>
+<td class="rec">규칙·전후처리 C#. 사진은 Swift 카메라가 이미 JPEG 파일로 써서 경로를 C#에 넘김(<code>ScrunCamera.write</code>)</td>
+<td>A와 같음(추론 부분만 다름)</td>
+<td>규칙·전후처리 Swift, 사진은 Swift 안에서 바로</td>
+<td>B와 같음 + 모델 변환·검증</td></tr>
+<tr><td>12/6 기한 위험</td>
+<td class="rec"><span class="b ok">낮음–중간</span> 아이폰 속도만 모름</td>
+<td><span class="b warn">중간</span> 한 사람이 관리하는 패키지</td>
+<td><span class="b warn">중간</span> 맥을 쓸 수 있는 시간이 병목</td>
+<td><span class="b no">높음</span> 변환 길부터 만들어야 함</td></tr>
+</tbody>
+</table>
+</div>
+
+<h2>2. 연산자 대조</h2>
+<h3>세 모델 (이번에 <code>onnx</code> 패키지로 직접 뽑음)</h3>
+<p>저장소 <code>.venv</code>에 <code>onnx</code>만 설치해 읽었습니다. 저장소 <code>.venv</code>에는 onnxruntime·rapidocr가 없고 <code>backend/.venv</code>도 없어서, PP-OCRv5 두 파일은 RapidOCR 3.10.0(서버 <code>requirements.txt</code>와 같은 버전)이 받는 주소에서 받아 sha256이 RapidOCR 목록과 같은지 확인했습니다<span class="src"><a href="#s-r5">[28]</a></span>.</p>
+<div class="scroll">
+<table>
+<thead><tr><th>모델</th><th>opset</th><th>입력</th><th>출력</th><th>노드</th><th>가중치 수</th><th>파일</th></tr></thead>
+<tbody>
+<tr><td>YOLOX-Nano 7세그먼트(우리)</td><td class="num">17</td><td><code>1×3×160×320</code> 고정, BGR 0–255</td><td><code>1×1050×18</code></td><td class="num">474</td><td class="num">891,398</td><td class="num">3.68 MB</td></tr>
+<tr><td>PP-OCRv5 글자 찾기 mobile</td><td class="num">14</td><td><code>N×3×H×W</code> 모두 동적</td><td>같은 크기의 확률 지도</td><td class="num">502</td><td class="num">1,171,745</td><td class="num">4.82 MB</td></tr>
+<tr><td>PP-OCRv5 한국어 인식 mobile</td><td class="num">14</td><td><code>N×3×?×W</code>(높이 48로 씀, 가로 동적)</td><td><code>N×T×11947</code></td><td class="num">550</td><td class="num">3,334,258</td><td class="num">13.49 MB</td></tr>
+</tbody>
+</table>
+</div>
+<p class="small">sha256: 글자 찾기 <code>4d97c44a…e78ae</code>, 한국어 인식 <code>cd6e2ea5…73c9b</code>. 인식 모델의 글자 사전은 따로 파일이 아니라 ONNX 메타데이터 <code>character</code>에 11,945줄로 들어 있습니다(출력 11,947칸은 CTC 빈칸·공백을 더한 것으로 보임 <span class="hyp">가설</span>). 폰에서도 이 메타데이터를 꺼내 써야 합니다.</p>
+
+<h3>연산자별 지원</h3>
+<p class="legend">숫자는 그 모델 안의 노드 수. A는 Sentis 2.6 지원 연산자 문서<span class="src"><a href="#s-u2">[3]</a></span>, B는 ONNX Runtime CoreML EP 문서의 두 목록(MLProgram·NeuralNetwork)<span class="src"><a href="#s-o2">[15]</a></span>입니다. ORT CPU는 서버가 지금 이 세 파일을 돌리고 있어 모두 됩니다(실측). C는 ONNX를 바로 넣는 변환기가 없어 이 표로 대조할 수 없습니다(4절 C).</p>
+<div class="scroll">
+<table>
+<thead><tr><th>연산자</th><th>YOLOX</th><th>찾기</th><th>인식</th><th>A. Sentis 2.6</th><th>B. CoreML EP (MLProgram)</th><th>B. CoreML EP (NeuralNetwork)</th></tr></thead>
+<tbody>
+<tr><td>Add</td><td class="num">8</td><td class="num">117</td><td class="num">112</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>AveragePool</td><td class="num"></td><td class="num"></td><td class="num">1</td><td><span class="b ok">지원</span> <code>ceil_mode</code>·<code>count_include_pad</code> 안 됨 → 우리는 둘 다 0(기본)</td><td><span class="b ok">지원</span> 2D만(우리 2D)</td><td><span class="b ok">지원</span> 2D만</td></tr>
+<tr><td>BatchNormalization</td><td class="num"></td><td class="num">3</td><td class="num">6</td><td><span class="b ok">지원</span> <code>momentum</code>·<code>training_mode</code> 안 됨 → 우리 파일엔 <code>momentum 0.9</code>가 적혀 있으나 추론엔 안 쓰는 값(경고만 날 것 <span class="hyp">가설</span>)</td><td><span class="b no">목록에 없음</span> 대부분 Conv 뒤라 그래프 최적화로 Conv에 합쳐지면 상관없음 <span class="hyp">가설</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Cast</td><td class="num">1</td><td class="num"></td><td class="num"></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Concat</td><td class="num">26</td><td class="num">1</td><td class="num">3</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Constant</td><td class="num">70</td><td class="num"></td><td class="num"></td><td><span class="b ok">지원</span> 희소·문자열 값만 안 됨</td><td>목록 대상 아님(상수로 바뀜 <span class="hyp">가설</span>)</td><td>같음</td></tr>
+<tr><td>Conv (묶음 합성곱 포함)</td><td class="num">113</td><td class="num">62</td><td class="num">38</td><td><span class="b ok">지원</span> 1D·2D·3D</td><td><span class="b ok">지원</span> 1D·2D</td><td><span class="b ok">지원</span> 1D·2D</td></tr>
+<tr><td>ConvTranspose</td><td class="num"></td><td class="num">2</td><td class="num"></td><td><span class="b ok">지원</span> <code>output_shape</code> 안 됨 → 우리 파일에 없음</td><td><span class="b ok">지원</span> 가중치 상수(우리 상수)</td><td><span class="b no">목록에 없음</span></td></tr>
+<tr><td>Div</td><td class="num"></td><td class="num"></td><td class="num">5</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Exp</td><td class="num">1</td><td class="num"></td><td class="num"></td><td><span class="b ok">지원</span></td><td><span class="b no">목록에 없음</span> YOLOX 끝 디코드 부분</td><td><span class="b no">목록에 없음</span></td></tr>
+<tr><td>Expand</td><td class="num">6</td><td class="num"></td><td class="num"></td><td><span class="b ok">지원</span></td><td><span class="b no">목록에 없음</span> YOLOX 끝 디코드 부분</td><td><span class="b no">목록에 없음</span></td></tr>
+<tr><td>GlobalAveragePool</td><td class="num"></td><td class="num">10</td><td class="num">2</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span> 2D</td><td><span class="b ok">지원</span> 2D</td></tr>
+<tr><td>HardSigmoid</td><td class="num"></td><td class="num">10</td><td class="num">2</td><td><span class="b ok">지원</span></td><td><span class="b no">목록에 없음</span></td><td><span class="b no">목록에 없음</span></td></tr>
+<tr><td>HardSwish</td><td class="num"></td><td class="num">24</td><td class="num">28</td><td><span class="b ok">지원</span></td><td><span class="b no">목록에 없음</span> 몸통 곳곳에 있음</td><td><span class="b no">목록에 없음</span></td></tr>
+<tr><td>Identity</td><td class="num"></td><td class="num">192</td><td class="num">191</td><td><span class="b ok">지원</span></td><td>목록에 없음(그래프 최적화로 없어짐 <span class="hyp">가설</span>)</td><td>같음</td></tr>
+<tr><td>MatMul</td><td class="num"></td><td class="num"></td><td class="num">13</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b warn">조건</span> B가 상수여야 함 → 인식 모델 주의(attention)의 상수 아닌 곱셈은 CPU로</td></tr>
+<tr><td>MaxPool</td><td class="num">3</td><td class="num"></td><td class="num"></td><td><span class="b ok">지원</span> <code>ceil_mode</code>·<code>dilations</code> 안 됨 → 우리는 0·[1,1](기본)</td><td><span class="b ok">지원</span> 2D</td><td><span class="b ok">지원</span> 2D</td></tr>
+<tr><td>Mul</td><td class="num">106</td><td class="num">62</td><td class="num">72</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Pow</td><td class="num"></td><td class="num"></td><td class="num">5</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span> 두 입력 32비트</td><td><span class="b ok">지원</span> 두 입력 32비트</td></tr>
+<tr><td>ReduceMean</td><td class="num"></td><td class="num"></td><td class="num">10</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b no">목록에 없음</span></td></tr>
+<tr><td>Relu</td><td class="num"></td><td class="num">12</td><td class="num">2</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Reshape</td><td class="num">6</td><td class="num"></td><td class="num">8</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Resize</td><td class="num">2</td><td class="num">6</td><td class="num"></td><td><span class="b ok">지원</span> <code>cubic_coeff_a</code> 안 됨 → YOLOX 파일에 기본값 -0.75가 적혀 있지만 방식이 nearest라 안 쓰는 값 <span class="hyp">가설</span></td><td><span class="b ok">지원</span> 조합이 많아 소스 참조</td><td><span class="b ok">지원</span> 4D·asymmetric·nearest floor(우리와 같음)</td></tr>
+<tr><td>Shape</td><td class="num">3</td><td class="num"></td><td class="num">4</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span> <code>start</code> 기본값만</td></tr>
+<tr><td>Sigmoid</td><td class="num">110</td><td class="num">1</td><td class="num">7</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Slice</td><td class="num">12</td><td class="num"></td><td class="num">8</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span> 시작·끝 상수(우리 상수)</td><td><span class="b ok">지원</span> 상수</td></tr>
+<tr><td>Softmax</td><td class="num"></td><td class="num"></td><td class="num">3</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Sqrt</td><td class="num"></td><td class="num"></td><td class="num">5</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Squeeze</td><td class="num"></td><td class="num"></td><td class="num">9</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Sub</td><td class="num"></td><td class="num"></td><td class="num">5</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Transpose</td><td class="num">1</td><td class="num"></td><td class="num">9</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td></tr>
+<tr><td>Unsqueeze</td><td class="num">6</td><td class="num"></td><td class="num">2</td><td><span class="b ok">지원</span></td><td><span class="b ok">지원</span></td><td><span class="b no">목록에 없음</span></td></tr>
+</tbody>
+</table>
+</div>
+<div class="grid2">
+<div class="card"><b>A (Sentis)</b><br>32종 모두 목록에 있습니다. 지원 opset은 7–25라 우리 14·17이 안에 듭니다<span class="src"><a href="#s-u3">[4]</a></span>. 걸리는 것은 "지원 안 되는 속성"이 <b>기본값으로 적혀 있는</b> 세 곳(YOLOX Resize의 <code>cubic_coeff_a</code>, BatchNormalization의 <code>momentum</code>, MaxPool의 <code>dilations</code>)뿐이고, 가져오기에서 경고로 끝날지 오류가 날지는 직접 넣어 봐야 압니다. 2.6부터 지원 안 되는 연산이 있으면 더 자세히 알려 줍니다<span class="src"><a href="#s-u10">[11]</a></span>.</div>
+<div class="card"><b>B (CoreML EP)</b><br>MLProgram 기준으로 목록에 없는 노드가 YOLOX 7개(끝 디코드), 글자 찾기 37개, 인식 36개입니다(HardSwish·HardSigmoid·BatchNormalization). HardSwish가 몸통 곳곳에 있어 그래프가 여러 조각으로 나뉘고 CPU와 오가며 이득이 줄 수 있습니다 <span class="hyp">가설</span>. 풀 길: Windows Python에서 ONNX를 고쳐 HardSwish를 <code>x·Clip(x+3, 0, 6)/6</code>, HardSigmoid를 <code>Clip(αx+β, 0, 1)</code>로 바꾸면 목록 안 연산(Clip·Add·Mul·Div)만 남습니다(수학적으로 같음, 정밀도 차이 없을 것 <span class="hyp">가설</span>). 실제로 어느 장치에서 도는지는 <code>ProfileComputePlan</code> 옵션으로 기록됩니다<span class="src"><a href="#s-o2">[15]</a></span>.</div>
+</div>
+
+<h2>3. OpenCV 처리를 어떻게 옮기나</h2>
+<p>무료로 Unity iOS에서 쓸 수 있는 OpenCV가 마땅치 않습니다. <b>OpenCV for Unity</b>는 유료 에셋(49.99달러, Enox Software)이라 "에셋은 사지 않음" 규칙에 걸립니다<span class="src"><a href="#s-x4">[36]</a></span>. Swift 쪽은 OpenCV iOS 프레임워크를 Objective-C++로 감싸 쓸 수 있지만, OpenCV 5.0(2026-06 출시<span class="src"><a href="#s-x3">[35]</a></span>)의 공식 iOS 배포와 크기는 확인하지 못했습니다. 아래 처리는 <b>대부분 OpenCV 없이 직접 짤 수 있는 크기</b>입니다.</p>
+<div class="scroll">
+<table>
+<thead><tr><th>처리 (서버 코드)</th><th>쓰는 곳</th><th>A·A′ (C#)</th><th>B·C (Swift)</th><th>서버와 같게 하기</th></tr></thead>
+<tbody>
+<tr><td>JPEG 열기 <code>cv2.imdecode</code> (BGR)</td><td>pool.py</td><td><code>Texture2D.LoadImage</code> → 픽셀. Unity 텍스처는 아래 줄부터라 행 뒤집기, RGBA → BGR</td><td>ImageIO·CGImage → vImage로 BGR</td><td><span class="b warn">중간</span> 디코더가 달라 픽셀 값이 조금 다를 수 있음 <span class="hyp">가설</span>. 같은 JPEG 바이트를 서버에도 보내므로 원본은 같음</td></tr>
+<tr><td>크기 바꾸기 <code>cv2.resize</code> (찾기·인식 쌍선형, YOLOX 줄일 땐 면적 평균)</td><td>RapidOCR, seg.letterbox</td><td>직접(쌍선형·면적 평균)</td><td>직접 또는 vImage(방식이 달라짐)</td><td><span class="b warn">중간</span> OpenCV의 8비트 쌍선형은 고정소수점이라 똑같이 하려면 그 방식을 따라야 함</td></tr>
+<tr><td>정규화·채우기·묶음 정렬</td><td>RapidOCR</td><td>배열 계산</td><td>배열 계산</td><td><span class="b ok">쉬움</span></td></tr>
+<tr><td>문턱 0.3 + 2×2 팽창</td><td>DBPostProcess</td><td>직접</td><td>직접</td><td><span class="b ok">쉬움</span></td></tr>
+<tr><td><code>cv2.findContours</code> (RETR_LIST, 구멍 윤곽 포함)</td><td>DBPostProcess</td><td>테두리 따라가기(Suzuki 방식) 직접, 또는 연결 성분으로 대신</td><td>같음</td><td><span class="b warn">어려움</span> 연결 성분으로 대신하면 구멍(숫자 0 속) 윤곽이 빠져 가끔 다를 수 있음 <span class="hyp">가설</span>(구멍 상자는 대개 점수 0.5에서 걸러질 것 <span class="hyp">가설</span>)</td></tr>
+<tr><td><code>cv2.minAreaRect</code>·<code>boxPoints</code></td><td>get_mini_boxes</td><td>볼록 껍질 + 회전 캘리퍼스</td><td>같음</td><td><span class="b warn">중간</span></td></tr>
+<tr><td>상자 점수 <code>fillPoly</code> + <code>mean</code></td><td>box_score_fast</td><td>다각형 채우기 직접</td><td>같음</td><td><span class="b ok">쉬움</span></td></tr>
+<tr><td>unclip: shapely 넓이·둘레 + pyclipper 둥근 이음 1.6배</td><td>DBPostProcess</td><td>Clipper2 C# 판(Boost 라이선스)<span class="src"><a href="#s-x2">[34]</a></span> 또는 직사각형이면 네 변을 같은 거리만큼 밀기</td><td>Clipper2 C++ 또는 같은 계산</td><td><span class="b warn">중간</span> 다음 단계가 최소 사각형이라 변을 미는 계산과 결과가 같을 것 <span class="hyp">가설</span>(pyclipper는 정수 좌표)</td></tr>
+<tr><td>영역 세워 자르기 <code>getPerspectiveTransform</code> + <code>warpPerspective</code> (쌍삼차, 가장자리 복제), 세로가 1.5배면 90도</td><td>process_img</td><td>3×3 풀기 + 쌍삼차 직접</td><td>직접(Core Image 원근 보정은 보간이 다름)</td><td><span class="b warn">중간</span></td></tr>
+<tr><td>CTC 글자열(최댓값·반복 합치기·빈칸 빼기)</td><td>RapidOCR rec</td><td>직접</td><td>직접</td><td><span class="b ok">쉬움</span> 사전은 ONNX 메타데이터</td></tr>
+<tr><td>겹침 정리 <code>cv2.dnn.NMSBoxes</code></td><td>seg.py</td><td>직접(짧음)</td><td>직접</td><td><span class="b ok">쉬움</span></td></tr>
+<tr><td>라벨·숫자·짝짓기·판정 규칙</td><td>field.py</td><td>C# 정규식</td><td>Swift 정규식</td><td><span class="b ok">쉬움</span> 서버 <code>tests/test_console_field.py</code> 사례를 JSON으로 빼서 양쪽이 같이 쓰기</td></tr>
+<tr><td><code>putText</code>·<code>polylines</code></td><td>warm_up·draw(확인용)</td><td>필요 없음</td><td>필요 없음</td><td></td></tr>
+</tbody>
+</table>
+</div>
+<p class="small">목표는 픽셀 단위로 같게 만드는 것이 아니라 <b>판정(거리·시간 또는 못 읽음)이 같은 것</b>입니다. 어디까지 같아야 하는지는 5절 시험에서 중간 결과(상자·글자열)를 비교해 정합니다.</p>
+
+<h2>4. 안별 자세히</h2>
+
+<h3>A. Unity 안에서 Sentis + 읽기 규칙 C#</h3>
+<ul>
+<li><b>이름과 버전:</b> 패키지 ID <code>com.unity.ai.inference</code>, Unity 6.6(6000.6) 매뉴얼에 2.6.1이 이 에디터용으로 올라 있고 표시 이름은 Sentis입니다<span class="src"><a href="#s-u1">[2]</a></span>. 이름이 Sentis → Inference Engine → (2.4부터 표시 이름) Sentis로 바뀌었고 패키지 관리자에서 둘 다로 찾을 수 있습니다<span class="src"><a href="#s-u8">[9]</a></span>. 코드 네임스페이스는 <code>Unity.InferenceEngine</code>입니다<span class="src"><a href="#s-u13">[37]</a></span>. 설치는 패키지 관리자 "이름으로 추가"<span class="src"><a href="#s-u8">[9]</a></span>.</li>
+<li><b>플랫폼:</b> "모든 Unity 런타임 플랫폼"을 지원한다고 적혀 있고<span class="src"><a href="#s-u5">[6]</a></span>, 엔진은 CPU(Burst)·GPUCompute(대부분 가장 빠름)·GPUPixel(컴퓨트 셰이더가 없을 때) 세 가지입니다<span class="src"><a href="#s-u4">[5]</a></span>. 작은 모델이나 입출력이 CPU에 있을 땐 CPU가 더 빠를 수 있다고 합니다<span class="src"><a href="#s-u4">[5]</a></span> → 우리처럼 결과를 CPU로 꺼내 후처리하는 경우 둘 다 재 봐야 합니다. iOS·Metal·Neural Engine에 대한 설명은 문서에 없습니다.</li>
+<li><b>Windows:</b> 에디터에서 그대로 돌아가므로 모델·전후처리·규칙을 모두 Windows에서 만들고, 서버(Python)가 낸 중간 결과와 EditMode 테스트로 비교할 수 있습니다. 맥은 아이폰에서 시간 잴 때만 필요합니다.</li>
+<li><b>동적 크기:</b> 글자 찾기는 가로·세로, 인식은 가로가 동적입니다. 동적 차원은 최적화가 덜 되어 느릴 수 있습니다<span class="src"><a href="#s-u7">[8]</a></span>. 앱 사진은 가이드로 잘라 크기가 매번 달라(<code>ScrunCamera.upright</code>) 동적으로 두고 시간을 재야 합니다.</li>
+<li><b>크기 줄이기:</b> 16비트·8비트 저장이 있지만 실행할 땐 다시 높은 정밀도로 바꿔 계산합니다<span class="src"><a href="#s-u6">[7]</a></span>. 가중치가 반올림되므로 처음엔 쓰지 않습니다(서버와 갈림을 먼저 0에 가깝게).</li>
+<li><b>화면 멈춤:</b> 서버 한 장이 맥 M5 1스레드로 약 1.2초였습니다(<code>docs/product/console_ocr.md</code> 11/27). 폰에서도 1초 단위라면 "읽는 중" 화면이 멈추지 않게 나눠 돌려야 합니다. Sentis는 여러 프레임에 나눠 실행하는 기능(frame slicing)을 소개합니다<span class="src"><a href="#s-u1">[2]</a></span>.</li>
+<li><b>좋은 점:</b> Windows에서 전부, Xcode 작업 없음, 공식 패키지.</li>
+<li><b>걱정:</b> 아이폰 속도(측정 없음), 서버와 다른 엔진이라 아주 작은 차이가 문턱 0.3 근처 픽셀이나 애매한 글자를 바꿀 수 있음 <span class="hyp">가설</span>. 둘 다 5절 시험 1·3으로 확인합니다.</li>
+</ul>
+
+<h3>A′. Unity 안에서 ONNX Runtime 플러그인 + C# (덧붙임)</h3>
+<ul>
+<li>ONNX Runtime을 Unity 패키지로 미리 빌드해 둔 것입니다. README 시험 환경이 <b>Unity 6000.6.0f1, ONNX Runtime 1.29.0</b>이고, iOS는 CPU·CoreML, Windows는 CPU·WebGPU가 "지원"으로 표시돼 있습니다. MIT 라이선스, YOLOX-Nano 예제가 있습니다<span class="src"><a href="#s-k1">[21]</a></span>.</li>
+<li>주의: README의 설치 예시는 0.4.10인데 npm에 올라간 최신은 0.4.9(2026-09-03)입니다<span class="src"><a href="#s-k2">[22]</a></span>. 개인 한 명이 관리합니다.</li>
+<li>A의 C# 코드(전후처리·규칙)는 그대로 두고 "텐서 넣고 텐서 받기"만 바꾸면 되므로, <b>추론 부분을 작은 인터페이스 뒤에 두면</b> A에서 A′로 옮기는 비용이 작습니다.</li>
+<li>서버와 같은 엔진이라 출력 차이가 Sentis보다 작을 것으로 봅니다 <span class="hyp">가설</span>.</li>
+</ul>
+
+<h3>B. ONNX Runtime iOS + Swift</h3>
+<ul>
+<li><b>받기:</b> CocoaPods <code>onnxruntime-c</code>(C/C++)나 <code>onnxruntime-objc</code>(Objective-C)<span class="src"><a href="#s-o1">[14]</a></span>. 1.30.0 podspec: MIT, iOS 15.1 이상, 정적 <code>onnxruntime.xcframework</code>, CoreML은 약한 링크, Objective-C 쪽에 CoreML·XNNPACK EP 헤더 포함<span class="src"><a href="#s-o5">[18]</a><a href="#s-o6">[16]</a></span>. Swift Package Manager용 <code>microsoft/onnxruntime-swift-package-manager</code>도 있다고 검색됐지만 이 PC에서 GitHub 페이지가 열리지 않아 내용은 확인 못 했습니다<span class="src"><a href="#s-o8">[19]</a></span>.</li>
+<li><b>Swift에서:</b> Objective-C API를 Swift에서 부를 수 있다고 안내합니다(브리징 헤더로 <code>onnxruntime.h</code> 가져오기)<span class="src"><a href="#s-o3">[16]</a></span>. 우리 Swift 파일은 Unity가 만드는 <code>UnityFramework</code> 대상에 들어가는데, 프레임워크 대상은 브리징 헤더 대신 모듈 가져오기가 필요할 수 있습니다 <span class="hyp">가설</span>.</li>
+<li><b>Unity 빌드에 넣기:</b> <code>unity/TestRun/Assets/Scrun/App/Editor/IosPostprocess.cs</code>가 이미 <code>AddRemotePackageReferenceAtVersion</code>으로 카카오 SDK(SPM)를 <code>UnityFramework</code>에 붙입니다. ORT도 같은 방식이 될 것 <span class="hyp">가설</span>. 또는 xcframework를 <code>Assets/Plugins/iOS</code>에 넣으면 Unity가 Xcode로 복사·링크합니다<span class="src"><a href="#s-u12">[13]</a></span>.</li>
+<li><b>CoreML EP 옵션:</b> MLProgram(iOS 15+)·NeuralNetwork 형식, 계산 장치 선택, 동적 입력 허용(느려질 수 있음), 연산마다 도는 장치 기록, 캐시 폴더를 안 주면 매번 Core ML로 컴파일(복잡한 모델은 몇 분까지 걸릴 수 있음)<span class="src"><a href="#s-o2">[15]</a></span>. 연산자 빈 곳은 2절.</li>
+<li><b>Windows:</b> Swift + ORT 코드는 맥(Xcode)에서만 빌드·실행합니다. 모델 계산 자체는 Windows Python ORT로 서버와 똑같이 볼 수 있지만, 옮긴 Swift 코드가 맞는지는 맥에서만 확인됩니다.</li>
+<li><b>앱 크기:</b> iOS 공식 수치는 못 찾았습니다. 공식 문서의 표는 안드로이드뿐이고(1.18.0, arm64 라이브러리 16.3 MB → 모델에 맞춘 빌드 4.0 MB, 맞춤 빌드는 ORT 형식 모델 필요)<span class="src"><a href="#s-o4">[17]</a></span> 아이폰 수치가 아닙니다.</li>
+</ul>
+
+<h3>C. Core ML 변환 + Swift (+ Vision)</h3>
+<ul>
+<li><b>변환 길:</b> coremltools의 통합 변환은 TensorFlow·PyTorch만 받습니다<span class="src"><a href="#s-c2">[24]</a></span>. 옛 <code>onnx-coreml</code>은 멈췄고 더 관리되지 않습니다<span class="src"><a href="#s-c3">[25]</a></span>. ONNX·Caffe 변환기는 coremltools 6에서 지원을 끊는다고 예고됐습니다<span class="src"><a href="#s-c4">[26]</a></span>(9에서 완전히 뺐다는 말은 개발자 포럼 글뿐이라 확인 못 함). PP-OCRv5는 Paddle 모델을 ONNX로 내보낸 것이라 바로 바꿀 길이 없고, PyTorch로 다시 구현해 가중치를 옮기거나 ONNX → PyTorch 도구를 거쳐야 합니다(둘 다 해 본 적 없음). 우리 YOLOX는 학습 코드가 PyTorch(<code>speedlab/ocr/train_yolox.py</code>)라 쉬울 것 <span class="hyp">가설</span>.</li>
+<li><b>정밀도:</b> 변환한 ML 프로그램은 기본 16비트, GPU·Neural Engine은 16비트로 계산하고 32비트로 만들면 Neural Engine을 못 씁니다<span class="src"><a href="#s-c5">[27]</a></span>. ADR-0016이 가장 걱정한 "폰(16비트)과 서버(32비트)가 애매한 사진에서 다르게 읽어 정직한 사용자가 미인증"에 정면으로 걸립니다<span class="src"><a href="#s-adr">[1]</a></span>.</li>
+<li><b>Windows:</b> coremltools는 macOS·Linux 휠만 있어<span class="src"><a href="#s-c1">[23]</a></span> Windows에서 바로 못 씁니다(WSL은 될 수도 <span class="hyp">가설</span>). Core ML 실행은 애플 기기에서만 됩니다.</li>
+<li><b>라벨을 iOS Vision으로:</b> <code>VNRecognizeTextRequest</code>는 iOS 13부터, 3번째 판(<code>Revision3</code>)은 iOS 16부터이고<span class="src"><a href="#s-v1">[38]</a><a href="#s-v2">[39]</a></span>, WWDC22에서 이 판으로 한국어를 추가했다고 발표했습니다<span class="src"><a href="#s-v4">[41]</a></span>. iOS 18부터는 Swift용 <code>RecognizeTextRequest</code>가 있습니다<span class="src"><a href="#s-v3">[40]</a></span>. 지원 언어는 기기에서 <code>supportedRecognitionLanguages</code>로 확인하라고 합니다<span class="src"><a href="#s-v4">[41]</a></span>.
+ <ul>
+ <li>좋은 점: 한국어 인식 모델(13.5 MB)이 빠집니다. 글자 찾기까지 Vision에 맡기면 DBNet(4.8 MB)과 윤곽 처리 코드도 빠질 수 있습니다 <span class="hyp">가설</span>.</li>
+ <li>걱정: 서버(PP-OCR)와 엔진이 달라집니다. 영역 경계가 달라지면 YOLOX에 들어가는 자른 그림도 달라지고, field.py는 인식 글자를 두 번째 숫자 후보로 씁니다(두 읽기가 다르면 애매, "0042"는 두 읽기가 같을 때만). 그래서 폰·서버 갈림이 늘 수 있습니다 <span class="hyp">가설</span>. Windows에서 시험할 수 없습니다.</li>
+ <li>판단: 지금은 쓰지 않고, 같은 엔진으로 먼저 맞춘 뒤 "Vision으로 바꾸면 채점 세트에서 갈림이 얼마나 늘어나나"를 재는 다음 단계 후보로 둡니다.</li>
+ </ul></li>
+</ul>
+
+<h2>5. 추천과 먼저 할 시험</h2>
+<div class="card">
+<p><b>추천: A. Unity 안에서 Sentis + 읽기 규칙 C#</b> (추론 부분은 바꿀 수 있게 짜서 A′를 대비)</p>
+<ol>
+<li><b>Windows에서 끝까지 된다.</b> 모델·전후처리·규칙을 노트북에서 만들고 서버 결과와 자동 비교할 수 있어, 맥은 아이폰 시간만 재면 됩니다. 12/6 기한(계획 0089)에서 맥 시간이 가장 큰 병목입니다.</li>
+<li><b>연산자가 다 있다.</b> 세 모델이 쓰는 32종이 Sentis 2.6 지원 목록에 모두 있고, 제약이 붙은 속성은 우리 파일에서 기본값입니다. opset 14·17도 지원 범위(7–25) 안입니다.</li>
+<li><b>되돌아갈 길이 싸다.</b> Xcode 작업이 없고, Sentis 결과가 서버와 갈리면 같은 C# 코드에 ONNX Runtime 플러그인(A′)을 꽂아 "서버와 같은 엔진"으로 바꿀 수 있습니다. 아이폰에서 너무 느리면 그때 B(CoreML EP)로 가되, 규칙을 Swift로 다시 옮기는 비용이 생깁니다.</li>
+</ol>
+</div>
+
+<h3>먼저 할 시험 (30분–1시간, 노트북만)</h3>
+<ol>
+<li><b>준비(10분):</b> 본 프로젝트 <code>Packages/manifest.json</code>을 건드리지 않게 <b>빈 Unity 6.6 프로젝트</b>를 하나 만들고 패키지 관리자 "이름으로 추가"에 <code>com.unity.ai.inference</code>. 모델 셋을 <code>Assets</code>에 넣습니다: <code>backend/app/console_ocr/models/yolox_nano_7seg.onnx</code>, PP-OCRv5 글자 찾기·한국어 인식(RapidOCR 3.10.0 주소<span class="src"><a href="#s-r5">[28]</a></span>, sha256은 2절). 이번 조사에서 받은 사본이 <code>C:\Users\rlaal\AppData\Local\Temp\claude\b77395beec75ef7a\59dc7f46-7430-4d9a-8fd6-b23629e24eb9\scratchpad\models\det.onnx</code>·<code>rec_ko.onnx</code>에 있지만 임시 폴더라 지워질 수 있습니다.</li>
+<li><b>가져오기 확인(5분):</b> 모델마다 인스펙터에서 경고·오류를 봅니다. 기본값 속성(Resize <code>cubic_coeff_a</code>, BN <code>momentum</code>, MaxPool <code>dilations</code>)이 오류면 그 자리에서 A′로 넘어갑니다.</li>
+<li><b>서버 쪽 기준값(15분):</b> 서버 코드 그대로 사진 1–2장을 읽으면서 세 모델의 <b>입력 텐서와 출력 텐서</b>를 32비트 실수 원본 파일 + 모양 JSON으로 저장합니다(글자 찾기 입력 1개, 인식 묶음 1개, YOLOX 칸 2–3개). 저장소 <code>.venv</code>에 onnxruntime·rapidocr가 없어서 <code>backend/requirements.txt</code>를 설치한 환경이 필요합니다. 이 노트북엔 실사진 폴더(<code>speedlab/ocr/data/</code>)가 없어 맥에서 1–2장 가져오거나 <code>speedlab/ocr/console_synth.py</code> 합성 사진으로 시작합니다.</li>
+<li><b>같은 입력으로 비교(15–20분):</b> 에디터 스크립트로 저장한 입력을 Sentis CPU·GPUCompute 두 엔진으로 돌려 서버 출력과 비교합니다: 최대 절대 오차, 글자 찾기 지도에서 문턱 0.3을 넘는 픽셀이 서로 다른 개수, 인식 CTC 글자열이 같은지, YOLOX <code>read_text</code> 글자열이 같은지. 전처리를 빼고 텐서만 비교하므로 엔진 차이만 보입니다.</li>
+<li><b>판정(기준은 가설, 민재 확인 필요):</b> 글자열이 모두 같고 문턱 뒤 다른 픽셀이 0.1% 미만이면 A로 갑니다. 아니면 같은 비교를 A′(ONNX Runtime 플러그인)로 20분 더 해 봅니다.</li>
+</ol>
+<h3>그다음 (맥, 15분)</h3>
+<ul>
+<li>같은 시험 장면을 아이폰 15 개발 빌드로 올려 모델 셋을 한 번씩 돌린 시간(CPU·GPUCompute)과 메모리를 잽니다. 이것이 A를 확정하는 마지막 확인입니다. 결과는 계획 0089 2단계 표에 적습니다.</li>
+<li>그 뒤 3단계: 규칙 C# 이식은 서버 <code>tests/test_console_field.py</code> 사례를 JSON으로 빼서 C# 테스트와 같이 쓰고, 끝에서 채점 세트로 "폰·서버가 다르게 읽은 사진 비율"을 잽니다(ADR-0016 출시 전 조건).</li>
+</ul>
+
+<h2>6. 확인 못 한 것</h2>
+<ul>
+<li>아이폰 15에서 각 안의 시간·발열·메모리(측정 없음)</li>
+<li>엔진마다 앱에 더해지는 크기: Sentis, ONNX Runtime iOS, A′ 플러그인 모두 공식 수치를 못 찾음. <code>download.onnxruntime.ai</code>의 iOS 압축본 크기도 이 PC에서 접속이 안 돼 못 봄</li>
+<li>Sentis가 iOS에서 GPUCompute를 Metal로 도는지, Neural Engine을 안 쓰는지(문서에 iOS 설명 없음)</li>
+<li>Sentis 가져오기에서 기본값 속성 세 곳이 경고로 끝나는지</li>
+<li>ONNX Runtime CoreML EP의 최신 소스 기준 지원 연산(문서 목록만 봄). <code>github.com/microsoft/onnxruntime</code>와 SPM 저장소가 이 PC에서 404라 소스·README를 못 봄</li>
+<li>A′ 0.4.9가 Unity 6000.6.7f1·IL2CPP iOS 빌드에서 그대로 되는지(README는 0.4.10·6000.6.0f1 기준)</li>
+<li>coremltools가 ONNX 변환기를 완전히 뺀 버전, PP-OCR을 Core ML로 바꾼 공개 사례</li>
+<li>Vision이 계기판 라벨(거리·시간·DIST·TIME 등)을 얼마나 잘 읽는지, 상자 위치가 얼마나 정확한지(<code>VNRecognizeTextRequest</code> 문서 본문은 못 엶, 가용 OS만 확인)</li>
+<li>OpenCV 5.0의 공식 iOS 프레임워크 제공 여부와 크기</li>
+<li>OpenCV 없이 짠 윤곽·unclip이 서버와 같은 상자를 내는지(3절의 대체 방법은 가설)</li>
+<li>JPEG 디코더 차이(cv2 · Unity <code>LoadImage</code> · iOS ImageIO)가 판정을 바꾸는지</li>
+</ul>
+
+<h2>7. 출처</h2>
+<p class="small">2026-11-30에 열어 본 페이지입니다. 모델 연산자·크기는 이번에 파일에서 직접 뽑았습니다(실측).</p>
+<ol class="src-list">
+<li id="s-adr">ADR-0016 계기판 하이브리드 인증 — <a href="../adr/0016-ocr-hybrid.md">docs/adr/0016-ocr-hybrid.md</a>, 계획 <a href="0089-ocr-hybrid.md">0089</a></li>
+<li id="s-u1">Unity 6.6 매뉴얼, Sentis 패키지(<code>com.unity.ai.inference</code> 2.6.1) — <a href="https://docs.unity3d.com/Manual/com.unity.ai.inference.html">docs.unity3d.com/Manual/com.unity.ai.inference.html</a> (이동: docs.unity.com/en-us/engine/current/manual/packages-list/packages-all/pack-safe/com-unity-ai-inference)</li>
+<li id="s-u2">Sentis 2.6 Supported ONNX operators — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/supported-operators.html">링크</a></li>
+<li id="s-u3">Sentis 2.6 Supported models(opset 7–25) — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/supported-models.html">링크</a></li>
+<li id="s-u4">Sentis 2.6 Create an engine(백엔드) — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/create-an-engine.html">링크</a></li>
+<li id="s-u5">Sentis 2.6 개요(Supported platforms) — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/index.html">링크</a></li>
+<li id="s-u6">Sentis 2.6 Quantize a model — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/quantize-a-model.html">링크</a></li>
+<li id="s-u7">Sentis 2.6 Models(동적 차원) — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/models-concept.html">링크</a></li>
+<li id="s-u8">Sentis 2.6 Install — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/install.html">링크</a></li>
+<li id="s-u9">Sentis 2.6 License — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/license/LICENSE.html">링크</a></li>
+<li id="s-u10">Sentis 2.6 What's new — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/manual/whats-new.html">링크</a></li>
+<li id="s-u11">Sentis 2.6 Changelog(2.6.1 2026-04-02, 검색 결과로 확인) — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/changelog/CHANGELOG.html">링크</a></li>
+<li id="s-u12">Unity 6.6 매뉴얼, Introduction to native plug-ins on iOS — <a href="https://docs.unity.com/en-us/engine/6000.6/manual/platform-specific/iphone/ios-developing/plugins-for-ios/ios-introduction-to-plugins">링크</a></li>
+<li id="s-o1">ONNX Runtime Install(iOS: onnxruntime-c·onnxruntime-objc) — <a href="https://onnxruntime.ai/docs/install/">onnxruntime.ai/docs/install</a></li>
+<li id="s-o2">ONNX Runtime CoreML Execution Provider(옵션·연산자 목록) — <a href="https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html">링크</a></li>
+<li id="s-o3">ONNX Runtime Get started with Objective-C(Swift에서 부르기) — <a href="https://onnxruntime.ai/docs/get-started/with-obj-c.html">링크</a>. 같은 번호 자리에 onnxruntime-objc 1.30.0 podspec(<a id="s-o6" href="https://cdn.cocoapods.org/Specs/8/2/b/onnxruntime-objc/1.30.0/onnxruntime-objc.podspec.json">링크</a>)도 함께 봄</li>
+<li id="s-o4">ONNX Runtime Deploy on mobile(크기 표는 안드로이드 1.18) — <a href="https://onnxruntime.ai/docs/tutorials/mobile/">링크</a></li>
+<li id="s-o5">onnxruntime-c 1.30.0 podspec(MIT, iOS 15.1, 정적 xcframework) — <a href="https://cdn.cocoapods.org/Specs/3/a/a/onnxruntime-c/1.30.0/onnxruntime-c.podspec.json">링크</a></li>
+<li id="s-o8">microsoft/onnxruntime-swift-package-manager(검색 결과로 존재만 확인, 페이지 404) — <a href="https://github.com/microsoft/onnxruntime-swift-package-manager">링크</a></li>
+<li id="s-o7">CocoaPods trunk, onnxruntime-objc 판 목록(1.30.0 2026-09-11) — <a href="https://trunk.cocoapods.org/api/v1/pods/onnxruntime-objc">링크</a></li>
+<li id="s-k1">asus4/onnxruntime-unity README(시험 환경·플랫폼 표·라이선스) — <a href="https://github.com/asus4/onnxruntime-unity">링크</a> (raw README로 읽음)</li>
+<li id="s-k2">npm com.github.asus4.onnxruntime(최신 0.4.9, 풀면 402 MB) — <a href="https://www.npmjs.com/package/com.github.asus4.onnxruntime">링크</a> (레지스트리 JSON으로 읽음)</li>
+<li id="s-c1">PyPI coremltools(9.0, 2025-11-10, macOS·Linux 휠, BSD) — <a href="https://pypi.org/project/coremltools/">링크</a></li>
+<li id="s-c2">coremltools Unified Conversion API(TensorFlow·PyTorch) — <a href="https://apple.github.io/coremltools/docs-guides/source/unified-conversion-api.html">링크</a></li>
+<li id="s-c3">coremltools FAQs(onnx-coreml 멈춤) — <a href="https://apple.github.io/coremltools/docs-guides/source/faqs.html">링크</a></li>
+<li id="s-c4">coremltools New Features(ONNX·Caffe 변환기 6에서 지원 중단 예고, 검색 결과로 확인) — <a href="https://apple.github.io/coremltools/docs-guides/source/new-features.html">링크</a></li>
+<li id="s-c5">coremltools Typed Execution(기본 16비트, GPU·Neural Engine 16비트) — <a href="https://apple.github.io/coremltools/docs-guides/source/typed-execution.html">링크</a></li>
+<li id="s-r5">RapidOCR default_models.yaml(PP-OCRv5 mobile 주소·sha256, v3.10.0 모델) — <a href="https://github.com/RapidAI/RapidOCR/blob/main/python/rapidocr/default_models.yaml">링크</a></li>
+<li id="s-r1">RapidOCR v3.10.0 config.yaml(문턱 0.3, 상자 0.5, unclip 1.6, 팽창, 긴 변 2000, 인식 48×320·6개) — <a href="https://github.com/RapidAI/RapidOCR/blob/v3.10.0/python/rapidocr/config.yaml">링크</a></li>
+<li id="s-r2">RapidOCR v3.10.0 글자 찾기 전후처리 — <a href="https://github.com/RapidAI/RapidOCR/blob/v3.10.0/python/rapidocr/ch_ppocr_det/utils.py">ch_ppocr_det/utils.py</a></li>
+<li id="s-r3">RapidOCR v3.10.0 인식 묶음·정규화 — <a href="https://github.com/RapidAI/RapidOCR/blob/v3.10.0/python/rapidocr/ch_ppocr_rec/main.py">ch_ppocr_rec/main.py</a></li>
+<li id="s-r4">RapidOCR v3.10.0 전처리·영역 자르기 — <a href="https://github.com/RapidAI/RapidOCR/blob/v3.10.0/python/rapidocr/utils/process_img.py">utils/process_img.py</a>, <a href="https://github.com/RapidAI/RapidOCR/blob/v3.10.0/python/rapidocr/main.py">main.py</a></li>
+<li id="s-x1">Swift.org Install on Windows(6.4.3) — <a href="https://www.swift.org/install/windows/">링크</a></li>
+<li id="s-x2">Clipper2 Overview(C++·C#·Delphi, Boost 라이선스) — <a href="https://angusj.com/clipper2/Docs/Overview.htm">링크</a></li>
+<li id="s-x3">Phoronix, OpenCV 5.0 Released — <a href="https://phoronix.com/news/opencv-5.0-released">링크</a></li>
+<li id="s-x4">Unity Asset Store, OpenCV for Unity(49.99달러) — <a href="https://assetstore.unity.com/packages/tools/integration/opencv-for-unity-21088">링크</a></li>
+<li id="s-u13">Sentis 2.6 API, <code>Unity.InferenceEngine.DynamicTensorShape</code>(검색 결과로 확인) — <a href="https://docs.unity3d.com/Packages/com.unity.ai.inference@2.6/api/Unity.InferenceEngine.DynamicTensorShape.html">링크</a></li>
+<li id="s-v1">Apple, VNRecognizeTextRequest(iOS 13.0) — <a href="https://developer.apple.com/documentation/vision/vnrecognizetextrequest">링크</a></li>
+<li id="s-v2">Apple, VNRecognizeTextRequestRevision3(iOS 16.0) — <a href="https://developer.apple.com/documentation/vision/vnrecognizetextrequestrevision3">링크</a></li>
+<li id="s-v3">Apple, RecognizeTextRequest(iOS 18.0) — <a href="https://developer.apple.com/documentation/vision/recognizetextrequest">링크</a></li>
+<li id="s-v4">WWDC22 What's new in Vision(한국어 추가, Revision3) — <a href="https://developer.apple.com/videos/play/wwdc2022/10024/">링크</a></li>
+</ol>
+
+</main>
+</body>
+</html>
