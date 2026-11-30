@@ -1,10 +1,12 @@
 """계기판 OCR 진짜 엔진(계획 0046): 브래킷 합치기, 자식 프로세스 시간 초과·죽음, 실제 모델로 합성 계기판 한 장."""
 import importlib.util
+import json
 import threading
 import time
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app.console_ocr.pool import EngineDown, PoolBusy, ReaderPool, ReadTimeout, WorkerFailed, read_job
 from app.core.ocr import UNREADABLE, BadPhoto, ConsoleRead, OnnxOcr, Photo, combine, get_ocr
@@ -261,4 +263,29 @@ def test_real_engine_reads_a_synthetic_console_in_a_child_process():
             engine.read([Photo(bomb.tobytes())])
         assert engine.read([Photo(data_)]) == ConsoleRead.read(6470, 34 * 60 + 49)   # 프로세스는 멀쩡
     finally:
+        engine.close()
+
+
+@needs_models
+@pytest.mark.parametrize("phone_m,want", [(6470, "MATCH"), (7000, "DIFF")])
+def test_real_engine_checks_a_phone_read_behind(db_client, me, db, phone_m, want):
+    """ADR-0016: 폰 값으로 바로 인증 → 진짜 엔진이 같은 사진을 뒤에서 읽어 맞춰 봄(다르면 미인증)."""
+    from app.core import device_check
+    from app.db.models import Run, Verification
+    engine = OnnxOcr(ReaderPool(workers=1))
+    try:
+        wait_idle(engine.pool, seconds=180)
+        app.dependency_overrides[get_ocr] = lambda: engine
+        run_id = finished(db_client, me, distance=6200, duration=34 * 60 + 20)
+        body = {"distanceM": phone_m, "durationS": 34 * 60 + 49, "appVersion": "test", "modelVersion": "test"}
+        r = db_client.post(f"/v1/runs/{run_id}/verification/device", headers=me,
+                           files=[("photos", ("console.jpg", SAMPLE.read_bytes(), "image/jpeg"))], data={"read": json.dumps(body)})
+        assert data(r)["status"] == "VERIFIED"
+        device_check.checker.join()
+        db.expire_all()
+        v = db.scalar(select(Verification).where(Verification.run_id == run_id))
+        assert (v.server_check, v.server_distance_m, v.server_duration_s) == (want, 6470, 34 * 60 + 49)
+        assert db.get(Run, run_id).status == ("VERIFIED" if want == "MATCH" else "UNVERIFIED")
+    finally:
+        app.dependency_overrides.pop(get_ocr, None)
         engine.close()

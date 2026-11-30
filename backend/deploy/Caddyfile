@@ -29,8 +29,8 @@
 	handle /v1/realtime {
 		reverse_proxy realtime:8000
 	}
-	# 계기판 사진 인증 → OCR 읽기 프로세스를 가진 서비스 하나(값 확인·건너뛰기는 일반 API)
-	@photo path_regexp photo ^/v1/runs/[^/]+/verification/photo$
+	# 계기판 사진 인증(서버가 읽음 photo, 폰이 읽고 서버는 뒤에서 검증 device: ADR-0016) → OCR 읽기 프로세스·검증 줄을 가진 서비스 하나(값 확인·건너뛰기는 일반 API)
+	@photo path_regexp photo ^/v1/runs/[^/]+/verification/(photo|device)$
 	handle @photo {
 		reverse_proxy ocr:8000
 	}

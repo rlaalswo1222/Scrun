@@ -145,7 +145,7 @@ erDiagram
 | console_distance_m, console_duration_s | int | 계기판에서 읽은 값(인증 완료, 그리고 오차 초과 미인증일 때 대조 표용) |
 | official_source | text | `CONSOLE`·`SENSOR` |
 | official_distance_m, official_duration_s | int | **공식 값**: 인증 완료면 계기판, 미인증이면 센서. 피드·경험치·주간 목표가 이 값을 씀 |
-| unverified_reason | text | `MISMATCH`·`UNSUPPORTED_CONSOLE`·`SKIPPED`·`TIMEOUT`·`RETAKE_GIVEN_UP` |
+| unverified_reason | text | `MISMATCH`·`UNSUPPORTED_CONSOLE`·`SKIPPED`·`TIMEOUT`·`RETAKE_GIVEN_UP`·`SERVER_MISMATCH`(폰 값으로 인증 완료였다가 서버 검증으로 바뀜, ADR-0016) |
 | verification_deadline | timestamptz | 인증 마감 = **서버가 종료를 받은 때** + 설정(10분). 앱이 꺼졌다 복구해 늦게 끝내도 그 직후엔 찍을 수 있게. 마감은 요청이 도착한 때로 판단. 지나면 `VERIFICATION_CLOSED`, 기록은 `UNVERIFIED`·`TIMEOUT`으로 닫힘: 인증 요청 때, 그리고 기록 목록·상세는 읽기 전에 `run_access.close_expired`로(계획 0038) |
 | shared | bool | 친구 피드 공유(기본값은 `users.feed_share_default`) |
 | updated_at | timestamptz | 세션 복구 24시간은 `status = ACTIVE`와 `updated_at`으로 판단 |
@@ -172,13 +172,17 @@ erDiagram
 |---|---|---|
 | **id** | text | |
 | run_id | → runs (CASCADE) | |
-| method | text | `PHOTO`(서버 OCR)·`SKIP`(촬영 없이·시간 초과·포기). 마감으로 닫힌 것은 시도가 아니라 줄이 없음(앱의 skip `TIMEOUT`과 이걸로 구분). 앱이 읽은 값(`READING`)은 11/16 뺌: OCR은 서버, 추출값은 사용자가 못 고침(BL-17 ①④) |
-| read_distance_m, read_duration_s | int | 계기판에서 읽은 값(OCR 실패면 비움) |
+| method | text | `DEVICE`(폰이 읽고 사용자가 맞아요, 서버는 뒤에서 검증, 11/30 ADR-0016)·`PHOTO`(서버 OCR, 앱이 새 흐름으로 바뀌면 없앰)·`SKIP`(촬영 없이·시간 초과·포기). 마감으로 닫힌 것은 시도가 아니라 줄이 없음(앱의 skip `TIMEOUT`과 이걸로 구분). 추출값은 사용자가 못 고침(BL-17 ④) |
+| read_distance_m, read_duration_s | int | 계기판에서 읽은 값: `PHOTO` = 서버가 읽은 값, `DEVICE` = 폰이 읽은 값(못 읽었으면 비움) |
 | status | text | `VERIFIED`·`UNVERIFIED`·`RETAKE_REQUIRED`·`CONFIRM_REQUIRED`(읽은 값을 사용자가 확인할 시도, 계획 0045. 맞아요면 그 줄이 `VERIFIED`·`UNVERIFIED`로 바뀜, 틀렸어요·안 답함은 그대로 남음) |
 | reason | text | 미인증 사유. 다시 찍기(`RETAKE_REQUIRED`)면 그 이유: `UNSUPPORTED_CONSOLE`·비움(못 읽음). 그만두고 미인증으로 저장하면 마지막 시도가 읽을 수 없는 계기판일 때만 그 이유로. 맞아요 뒤 오차 초과는 `MISMATCH`(다시 찍기 없음, 계획 0045) |
 | comparison | jsonb | 대조 표(항목·계기판·센서·차이·통과) |
 | photo_hashes | text[] (GIN) | 올린 사진의 SHA-256. 다른 기록에 같은 사진을 다시 쓰면 못 읽은 것으로 봄, 같은 묶음 재전송은 횟수 안 셈 |
 | confirmed | boolean | 읽은 값 확인(계획 0045): 비움 = 안 답함·확인 없는 시도, `true` = 맞아요, `false` = 틀렸어요(읽은 값과 함께 남아 실제 오독률을 봄). 틀렸어요는 다시 찍기 횟수에 안 셈 |
+| server_distance_m, server_duration_s | int | `DEVICE`만: 서버가 같은 사진을 뒤에서 다시 읽은 값(둘 다 읽었을 때만) |
+| server_check | text (부분 인덱스 `PENDING`) | `DEVICE`만: `PENDING`(검증 줄에 있음)·`MATCH`·`DIFF`(인증 완료였으면 기록을 미인증 `SERVER_MISMATCH`로 바꾸고 성장 되돌림)·`UNREADABLE`(서버가 못 읽음, 그대로 둠)·`UNCHECKED`(엔진 없음·밀림·줄 꽉 참·서버가 다시 뜸). `app/core/device_check.py` |
+| device_attempts | jsonb | `DEVICE`·`SKIP`: 그 전 폰 시도들(시도마다 폰 값 또는 비움, `WRONG`·`UNREADABLE`·`UNSUPPORTED`). 폰 OCR 정확도를 봄(4차 멘토링 "세 값 기록": 폰 값·서버 값·사용자 답) |
+| app_version, model_version | text | `DEVICE`: 앱 버전, 폰 읽기 엔진·모델 버전 |
 
 **run_ghosts** — **③ 고스트 선택은 기록과 분리**: "이 러닝에서 어떤 기록을 고스트로 썼나"
 | 칸 | 형식 | 설명 |
@@ -270,7 +274,7 @@ R = 읽기, W = 쓰기. (노션 API 명세 42개)
 | GET /v1/runs/{runId} | R runs, run_samples, run_companions, run_ghosts |
 | PATCH /v1/runs/{runId} | W runs.shared |
 | GET /v1/runs/{runId}/ghost | R runs, run_samples |
-| POST /v1/runs/{runId}/verification/photo·skip | W verifications, runs · run_rewards, user_progress(잠금), user_impacts, R weekly_goals (성장 반영, 계획 0048. 마감으로 닫는 목록 조회도 같음) |
+| POST /v1/runs/{runId}/verification/device·photo·skip (device는 뒤 검증도 같은 표를 씀) | W verifications, runs · run_rewards, user_progress(잠금), user_impacts, R weekly_goals (성장 반영, 계획 0048. 마감으로 닫는 목록 조회도 같음) |
 | GET /v1/runs/{runId}/rewards | R run_rewards, impacts |
 | GET /v1/users/me/progress | R user_progress, impacts, user_impacts |
 | PUT /v1/users/me/impact | W user_progress · R user_impacts |

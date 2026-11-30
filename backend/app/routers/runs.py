@@ -22,7 +22,7 @@ from .. import stub_data as d
 from ..core import cursor as cursors
 from ..core.config import settings
 from ..core.errors import invalid as _invalid
-from ..core.run_access import ACTIVE, DISCARDED, PENDING, UNVERIFIED, VERIFIED, close_expired
+from ..core.run_access import ACTIVE, DISCARDED, PENDING, UNVERIFIED, VERIFIED, close_expired, sensor_official
 from ..core.run_access import my_run as _my_run
 from ..core.envelope import Envelope, error_responses, ok
 from ..core.errors import ApiError, ErrorCode
@@ -421,9 +421,7 @@ def finish_run(runId: str, body: RunFinishRequest, request: Request, user: User 
     run.ended_at = body.ended_at
     run.sensor_distance_m = body.sensor.distance_m
     run.sensor_duration_s = body.sensor.duration_s
-    run.official_source = "SENSOR"
-    run.official_distance_m = body.sensor.distance_m
-    run.official_duration_s = body.sensor.duration_s
+    sensor_official(run)
     run.verification_deadline = deadline_on_finish(body.ended_at, datetime.now(timezone.utc), body.sent_at)
     _save_companions(db, run)
     db.commit()

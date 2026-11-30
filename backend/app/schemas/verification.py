@@ -22,6 +22,7 @@ class UnverifiedReason(str, Enum):
     TIMEOUT = "TIMEOUT"  # 촬영 제한 시간 초과
     RETAKE_GIVEN_UP = "RETAKE_GIVEN_UP"
     USER_REJECTED = "USER_REJECTED"  # 다시 찍기 이유만: 읽은 값이 틀렸다고 함(계획 0045, 다시 찍기 횟수 안 씀)
+    SERVER_MISMATCH = "SERVER_MISMATCH"  # 폰이 읽어 인증 완료였는데 서버가 같은 사진을 다르게 읽음(ADR-0016, 뒤에서 바뀜)
 
 
 class ComparisonRow(CamelModel):
@@ -50,8 +51,40 @@ class SkipReason(str, Enum):
     RETAKE_GIVEN_UP = "RETAKE_GIVEN_UP"
 
 
+class AttemptAnswer(str, Enum):
+    """맞아요 전 폰 시도 한 번의 끝(ADR-0016): 폰이 읽었으면 사용자 답(틀렸어요), 못 읽었으면 폰 읽기 결과.
+    맞아요는 시도 내역이 아니라 그 요청 자체(device의 distanceM·durationS)."""
+    WRONG = "WRONG"              # 틀렸어요 → 다시 찍기
+    UNREADABLE = "UNREADABLE"    # 폰이 못 읽음 → 다시 찍기
+    UNSUPPORTED = "UNSUPPORTED"  # 폰이 읽을 수 없는 계기판으로 판단
+
+
+MAX_ATTEMPTS = 20   # 시도 내역 상한(다시 찍기 3번 + 틀렸어요는 마감까지라 넉넉히)
+MAX_DEVICE_DISTANCE_M = 200_000
+MAX_DEVICE_DURATION_S = 24 * 3600
+
+
+class DeviceAttempt(CamelModel):
+    distance_m: Optional[int] = Field(default=None, ge=0, le=MAX_DEVICE_DISTANCE_M, description="폰이 읽은 거리(못 읽었으면 null)")
+    duration_s: Optional[int] = Field(default=None, ge=0, le=MAX_DEVICE_DURATION_S, description="폰이 읽은 시간(못 읽었으면 null)")
+    answer: AttemptAnswer
+
+
+class DeviceRead(CamelModel):
+    """`POST …/verification/device`의 `read` 칸(JSON 글자). 폰이 읽고 사용자가 "맞아요"를 누른 값."""
+    distance_m: int = Field(ge=1, le=MAX_DEVICE_DISTANCE_M, description="폰이 읽은 계기판 거리(m)")
+    duration_s: int = Field(ge=1, le=MAX_DEVICE_DURATION_S, description="폰이 읽은 계기판 시간(초)")
+    attempts: list[DeviceAttempt] = Field(default_factory=list, max_length=MAX_ATTEMPTS,
+                                          description="이번 기록에서 이 요청 전 시도들(못 읽음·틀렸어요), 오래된 것부터")
+    app_version: Optional[str] = Field(default=None, max_length=32)
+    model_version: Optional[str] = Field(default=None, max_length=64, description="폰 읽기 엔진·모델 버전")
+
+
 class SkipRequest(CamelModel):
     reason: SkipReason
+    attempts: list[DeviceAttempt] = Field(default_factory=list, max_length=MAX_ATTEMPTS,
+                                          description="폰이 읽는 앱(ADR-0016): 이번 기록의 시도들. 포기(RETAKE_GIVEN_UP)에서 "
+                                                      "마지막 시도가 UNSUPPORTED면 미인증 이유가 UNSUPPORTED_CONSOLE")
 
 
 class ConfirmRequest(CamelModel):

@@ -1,0 +1,66 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/runs/01JC0ZA4R7N2X5EXAMPLERUN00/verification/device",
+    "auth": "Bearer {accessToken}",
+    "body": "(multipart: photos=계기판 사진 JPEG 브래킷 3장, read={\"distanceM\": 3150, \"durationS\": 1180, \"attempts\": [{\"answer\": \"UNREADABLE\"}], \"appVersion\": \"0.9.0\", \"modelVersion\": \"yolox7seg-1\"})"
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "status": "VERIFIED",
+        "reason": null,
+        "attemptId": null,
+        "console": {
+          "distanceM": 3150,
+          "durationS": 1180
+        },
+        "sensor": {
+          "distanceM": 3050,
+          "durationS": 1150
+        },
+        "comparison": [
+          {
+            "item": "distance",
+            "console": 3150.0,
+            "sensor": 3050.0,
+            "diffRatio": 0.0317,
+            "ok": true
+          },
+          {
+            "item": "duration",
+            "console": 1180.0,
+            "sensor": 1150.0,
+            "diffRatio": 0.0254,
+            "ok": true
+          }
+        ],
+        "retakeDeadline": null,
+        "retakesLeft": null,
+        "rewards": {
+          "xpBeforeM": 3150,
+          "xpAfterM": 6300,
+          "levelBefore": 2,
+          "levelAfter": 2,
+          "leveledUp": false,
+          "outfitStageAfter": 2,
+          "nextLevelRemainingM": 3700,
+          "impactsUnlocked": [],
+          "weeklyGoal": {
+            "counted": true,
+            "doneCount": 0,
+            "targetCount": null
+          }
+        }
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/runs/01JC0ZA4R7N2X5EXAMPLERUN00/verification/device",
+      "requestId": "req_example"
+    }
+  }
+}
