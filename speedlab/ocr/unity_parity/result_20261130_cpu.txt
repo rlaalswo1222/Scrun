@@ -1,0 +1,36 @@
+backend=CPU
+console_0000 000 det in=[1,3,608,832] maxdiff=4.157E-05 meandiff=3.36E-08 threshold0.3_flips=0/505856 (0.0000%) ms=3748
+console_0000 001 rec in=[6,3,48,320] maxdiff=9.358E-06 meandiff=1.025E-10 ctc_same=6/6 ms=87
+console_0000 002 rec in=[2,3,48,320] maxdiff=3.04E-06 meandiff=4.971E-11 ctc_same=2/2 ms=30
+console_0000 003 yolox in=[1,3,160,320] maxdiff=0.0001526 meandiff=8.859E-07 boxes>=0.4: server=26 flips=0 ms=11
+console_0000 004 yolox in=[1,3,160,320] maxdiff=7.629E-05 meandiff=8.072E-07 boxes>=0.4: server=26 flips=0 ms=12
+console_0000 005 yolox in=[1,3,160,320] maxdiff=7.629E-05 meandiff=4.912E-07 boxes>=0.4: server=54 flips=0 ms=11
+console_0000 006 yolox in=[1,3,160,320] maxdiff=0.000206 meandiff=1.013E-06 boxes>=0.4: server=38 flips=0 ms=8
+console_0001 000 det in=[1,3,288,960] maxdiff=3.29E-05 meandiff=3.185E-08 threshold0.3_flips=0/276480 (0.0000%) ms=26
+console_0001 001 rec in=[6,3,48,320] maxdiff=1.836E-05 meandiff=1.512E-10 ctc_same=6/6 ms=67
+console_0001 002 rec in=[2,3,48,320] maxdiff=9.179E-06 meandiff=1.258E-10 ctc_same=2/2 ms=32
+console_0001 003 yolox in=[1,3,160,320] maxdiff=0.0001068 meandiff=6.487E-07 boxes>=0.4: server=32 flips=0 ms=13
+console_0001 004 yolox in=[1,3,160,320] maxdiff=0.0001221 meandiff=6.402E-07 boxes>=0.4: server=39 flips=0 ms=9
+console_0001 005 yolox in=[1,3,160,320] maxdiff=7.248E-05 meandiff=8.497E-07 boxes>=0.4: server=25 flips=0 ms=10
+console_0001 006 yolox in=[1,3,160,320] maxdiff=8.392E-05 meandiff=5.177E-07 boxes>=0.4: server=55 flips=0 ms=14
+console_0002 000 det in=[1,3,512,960] maxdiff=3.847E-05 meandiff=3.412E-08 threshold0.3_flips=0/491520 (0.0000%) ms=46
+console_0002 001 rec in=[6,3,48,320] maxdiff=1.314E-05 meandiff=9.028E-11 ctc_same=6/6 ms=58
+console_0002 002 rec in=[6,3,48,320] maxdiff=4.292E-06 meandiff=5.332E-11 ctc_same=6/6 ms=62
+console_0002 003 yolox in=[1,3,160,320] maxdiff=6.866E-05 meandiff=5.774E-07 boxes>=0.4: server=40 flips=0 ms=9
+console_0002 004 yolox in=[1,3,160,320] maxdiff=7.629E-05 meandiff=6.51E-07 boxes>=0.4: server=34 flips=0 ms=8
+console_0002 005 yolox in=[1,3,160,320] maxdiff=7.248E-05 meandiff=6.912E-07 boxes>=0.4: server=36 flips=0 ms=5
+console_0002 006 yolox in=[1,3,160,320] maxdiff=0.0001068 meandiff=7.262E-07 boxes>=0.4: server=39 flips=0 ms=14
+console_0002 007 yolox in=[1,3,160,320] maxdiff=0.0001144 meandiff=9.261E-07 boxes>=0.4: server=23 flips=0 ms=12
+console_0002 008 yolox in=[1,3,160,320] maxdiff=7.629E-05 meandiff=7.233E-07 boxes>=0.4: server=25 flips=0 ms=5
+console_synth_sample 000 det in=[1,3,512,960] maxdiff=3.076E-05 meandiff=3.284E-08 threshold0.3_flips=0/491520 (0.0000%) ms=45
+console_synth_sample 001 rec in=[6,3,48,320] maxdiff=5.007E-06 meandiff=5.194E-11 ctc_same=6/6 ms=61
+console_synth_sample 002 rec in=[6,3,48,320] maxdiff=6.893E-05 meandiff=1.169E-10 ctc_same=6/6 ms=66
+console_synth_sample 003 yolox in=[1,3,160,320] maxdiff=0.0001526 meandiff=1.105E-06 boxes>=0.4: server=24 flips=0 ms=8
+console_synth_sample 004 yolox in=[1,3,160,320] maxdiff=9.918E-05 meandiff=9.765E-07 boxes>=0.4: server=24 flips=0 ms=8
+console_synth_sample 005 yolox in=[1,3,160,320] maxdiff=7.248E-05 meandiff=5.555E-07 boxes>=0.4: server=33 flips=0 ms=7
+console_synth_sample 006 yolox in=[1,3,160,320] maxdiff=0.0001297 meandiff=7.411E-07 boxes>=0.4: server=40 flips=0 ms=13
+console_synth_sample 007 yolox in=[1,3,160,320] maxdiff=9.918E-05 meandiff=8.843E-07 boxes>=0.4: server=32 flips=0 ms=7
+console_synth_sample 008 yolox in=[1,3,160,320] maxdiff=9.918E-05 meandiff=6.931E-07 boxes>=0.4: server=41 flips=0 ms=6
+time det: first=3748ms median=46ms n=4
+time rec: first=87ms median=62ms n=8
+time yolox: first=11ms median=9ms n=20

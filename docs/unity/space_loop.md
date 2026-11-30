@@ -21,6 +21,13 @@
 - 아직 안 잰 것: 메모리 4GB 폰(앱이 Low 단계로 잡음, 렌더 배율 0.7·블룸 끔), 30분 이상 연속 달리기 발열, 앱 HUD·실시간 연결이 함께 돌 때
 - 더 줄여야 하면 먼저 하늘: `SpaceSky`의 별·성운 계산을 Low 단계에서 끄거나 하늘을 큐브맵으로 구워 두기
 
+## 화질 설정 (11/30, 계획 0088 1단계)
+상준 "전반적인 해상도 개선". 아이폰 15 가로 크기로 찍어 비교하니(`art/review_1130/res_compare_crops.png`, 저장소 밖) 렌더 배율 0.8–0.85, 길 텍스처 비등방 필터 꺼짐, 해 그림자 1024 한 단이 흐림의 원인이었다.
+- `ScrunQuality` Medium(일반 폰) 렌더 배율 0.85 → **1.0**. 위 실측에서 60fps로 풀어도 15곳 모두 60fps였고, 하나씩 끄기에서 렌더 배율·그림자는 GPU 차이가 거의 없었다. 그래서 30fps에서 화소 1.38배는 감당한다고 봤다(1.0 실측은 아직)
+- 해 그림자: Medium 2048·두 단(`Mobile_RPAsset` 부드러운 그림자 켬, 단 나눔 0.25 = 앞 10m), Low 1024·한 단·딱딱하게(장면의 해를 Hard로 바꿨다가 맵을 나가면 되돌림)
+- 길 텍스처 `SL_RoadPanels` 비등방 8(Mobile 단계는 텍스처별 설정이라 길만 켬)
+- 확인할 것: 아이폰 15에서 측정 빌드 다시(Medium 1.0), 30분 연속 발열, 4GB 폰(Low)
+
 ## 구름 위 고리 행성 (11/22, #123 리뷰 "토성처럼 보임")
 - ADR-0013 "실제 행성을 본뜨지 않는다(토성 모양 금지)"에 걸림: 베이지 줄무늬 몸통 + 반지름 1.35–2.2배의 넓은 여러 겹 고리가 토성과 같은 비율·색이었음
 - 재질만 바꿈(장면·메시 그대로): 몸통 `SLP_Z0_Sky_Planet`은 정점 색 줄무늬 대신 살구·크림 색 소용돌이(앱 UI의 구름 위 행성 `PlanetSky`와 같은 색 계열), 고리 `SLP_Z0_Sky_Planet_Ring`은 반지름 1.62–1.8배의 가늘고 빛나는 시안 선 하나(로고 C의 궤도 링과 같은 문법, 블룸으로 빛남)
@@ -31,7 +38,7 @@
 - 구간별 삼각형(내보낸 지오메트리): 구름 위 15.4만, 화성 19.6만, 숲 29.4만, 얼음 14.4만, 달 10.0만
 - Unity `Assets/Scrun/SpaceLoop/`: 모델·재질·길 텍스처·중심선 JSON(5m 간격, Unity = (-x, z, -y))
 - 셰이더: 지형·바위·건물은 기존 `Scrun/Stylized`(꼭짓점 색, 해 산란 안개), 새로 `Scrun/VertexEmissive`(LED·결정·행성), `Scrun/VertexGlowAlpha`(오로라·은하수·고리), `Scrun/SpaceSky`(하늘 그라데이션·해·별)
-- 스크립트: `SpaceLoopAtmosphere`(내 러너 거리로 구간 하늘·해·주변광·안개를 경계 100m에서 섞음), `SpaceLoopStreamer`(지금 구간 ± 150m만 켬, 구간 입자 켜고 끔), `FloatMotion`(떠 있는 바위·드론·생물), `SpaceLoopDevKeys`(1~5 구간 이동, [ ] ±100m)
+- 스크립트: `SpaceLoopAtmosphere`(내 러너 거리로 구간 하늘·해·주변광·안개를 경계 100m에서 섞음, 11/30부터 경계별 `edges`는 아래 "구간 경계 링 터널"), `SpaceLoopStreamer`(지금 구간 ± 150m만 켬, 구간 입자 켜고 끔, 11/30부터 구간별 켜고 끄는 거리), `FloatMotion`(떠 있는 바위·드론·생물), `SpaceLoopDevKeys`(1~5 구간 이동, [ ] ±100m)
 - 장면: `Scenes/SpaceLoop.unity`(5구간 전체, 기존 `SplineTrack`·`RunnerController`·`FollowCamera`·`FakeSpeedSource` 사용), `Scenes/SpaceLoop_Mars.unity`(화성만)
 - 후처리 `SpaceLoop/SL_PostProfile.asset`: 블룸, Neutral 톤매핑, 대비 +10·채도 +8, Lift/Gain(어두운 곳 약간 차갑게, 밝은 곳 따뜻하게), 비네트 0.28
 
@@ -114,6 +121,22 @@
 - 2순위(촘촘함, 9종 9장): 화성 중간 바위·돌무더기, 숲 통나무·그루터기·꽃 덤불(시험), 얼음 절벽 두 번째 모양, 저장 탱크, 조명탑, 바닥 해치
 - 요청하지 않는 것: 구름(Blender 부피 구름 렌더 → 카드), 고사리(Poly Haven), 크레이터·크레바스(지형). 이건 Claude가 할 일로 요청서 끝에 적음(승인 후 진행)
 - 상태: 요청서 작성까지. 에셋은 아직 안 받음
+
+## 구간 경계 링 터널 (11/28–30, 상준 #166, 리뷰 민재)
+- 경계 5곳(0·600·1200·1800·2400m)에 궤도 링 7개 터널(`Experiments/MapBoundary/SpaceLoopBoundaryTunnel`): 링·빛 띠·밝은 반투명 판·출구 빛. 메쉬는 실행·편집 때 만들고 장면엔 설정만 저장. 터널 하나 그리기 약 5번
+- 다음 구간 지형은 터널 안(경계 15m 앞)에서만 켬: `SpaceLoopStreamer`의 구간별 `enterPad`(켜는 거리, 구간 입자도 같이), `fxExitPad`·`rootExitPad`(끄는 거리). 비어 있으면 예전처럼 지금 구간 ± 150m
+- 하늘·안개·빛 섞기: `SpaceLoopAtmosphere`의 경계별 `edges`(경계 ± 150m). 비어 있으면 예전처럼 경계 ± blend(100m)
+- 섞임 띠 `SpaceLoopBandFx`: 0m 쪽 구름 덩이, 1800m 눈 더미, 2280–2385m 오로라 옅게. 앞 구간 마지막 150m의 다음 구간 닮은 Kit 소품은 편집기(`BoundaryTunnelTools`)가 `Boundary_*/Dressing`에 고정으로 놓음
+- **경계 묶음 켜고 끄기**(리뷰 반영): `Boundary_*`는 장면 최상위라 스트리머가 끄지 않음 → 터널 컴포넌트가 실행 중 러너가 경계 앞 220m ~ 뒤 150m일 때만 터널 메쉬·꾸미기·BandFx를 켬(ADR-0013 "지금 구간 + 이웃만")
+- 저장은 메뉴 "Apply Hybrid All 5 And Save" 또는 배치 `BT_MODE=savehybrid`. 옛 안을 저장하던 "Apply 600 / Apply All 5 And Save"·`save600`·`saveall`은 합친 안의 섞임 값을 덮어써서 뺌(옛 안 코드 `Specs`·`SpecA`는 비교용으로 남음)
+- 남은 것: **아이폰 15 프레임·그리기 호출 실측**(측정 빌드 메뉴 Scrun → Space Loop → iOS 성능 측정 빌드), 1780m 숲 나무 줄기가 터널 안으로 들어와 보임, 일부 출구의 짙은 바위
+
+## 구간 꾸미기·움직이는 연출·행성 (11/30, 상준 #167·계획 0088, 리뷰 민재)
+- 구간 모델 아래 `Dress_Z1`–`Z4`(Kit 소품, 길에서 떨어진 빈 곳), 숲 밤 실루엣용 발광 복사본 `Kit_*_Glow`. 편집기 `Experiments/MapDress/Editor/ZoneDressTools`(배치 `BT_MODE=dress`·`savedress`)
+- 얼음 벽 지층 무늬(`SL_IceStrata`), 달 크레이터 30개(`SpaceLoopCraters`, 실행 때 땅을 팜), 행성 표면 지도 6장(`ScrunPlanet` 셰이더가 표면 지도를 씀)
+- 움직이는 연출 `SpaceLoopMover` 37개(구간 묶음 아래라 그 구간이 꺼지면 같이 멈춤). Loop(경로 왕복·회전·흔들림)와 Trigger(러너가 그 거리를 지나면 한 번: 로켓 이륙·착륙선 등)
+- 행성은 ADR-0013대로 실제 행성을 본뜨지 않음(리뷰에서 지구 색 행성·목성 붉은 점을 고침). 표면 지도는 JPG
+- 남은 것: 아이폰 실측, 달 구간 처음 켜질 때 크레이터 파는 순간, 자세한 진행은 계획 0088
 
 ## 다음
 1. 아이폰 빌드로 fps·그리기 호출 실측(목표: 그리기 호출 300 이하, 기존 기준)

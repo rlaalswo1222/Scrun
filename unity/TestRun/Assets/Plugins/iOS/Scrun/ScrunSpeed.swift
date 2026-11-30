@@ -11,8 +11,9 @@ final class ScrunSpeed {
     static let shared = ScrunSpeed()
 
     static let slotVersion = 1.0
-    // 0–10은 계획 0024 약속, 11–15는 계획 0060(달리기 방식 실험)에서 덧붙임. C#은 11칸이면 옛 약속으로 읽는다
-    static let slotCount = 16
+    // 0–10은 계획 0024 약속, 11–15는 계획 0060(달리기 방식 실험), 16–21은 계획 0090(개발 빌드 속도 기록)에서 덧붙임.
+    // C#은 11칸이면 옛 약속, 16칸이면 0060까지로 읽는다
+    static let slotCount = 22
     // 흐름 판정(계획 0020, 숫자는 가설이고 아이폰에서 고침)
     static let phoneOkPerSec = 80, airOkPerSec = 20, lostAfterS = 2.0
 
@@ -181,6 +182,9 @@ final class ScrunSpeed {
         for i in 0..<k { out[i] = 0 }
         put(0, Self.slotVersion)
         put(2, .nan)
+        // 덧붙인 값 칸(11–14, 16–21)은 꺼져 있으면 0이 아니라 "없음"(다시 측정으로 껐다 켤 때 0 km/h가 기록에 섞이지 않게)
+        for i in [11, 12, 13, 14, 16, 17, 18, 19, 20, 21] { put(i, .nan) }
+        put(15, Double(method))
         if running {
             let now = Self.uptime
             lock.lock()
@@ -218,6 +222,13 @@ final class ScrunSpeed {
             put(13, moving ? (s?.kmhFix ?? .nan) : .nan)
             put(14, s?.flMs ?? .nan)
             put(15, Double(s?.method ?? method)) // 2번 칸 속도를 계산한 방식(바꾼 직후 0.5초는 이전 방식)
+            // 계획 0090: 속도 기록(CSV)용 재료. 폰만 쓴 속도는 달리기일 때만, 나머지는 없으면 NaN
+            put(16, s?.kmhPhone ?? .nan)
+            put(17, s?.imp ?? .nan)
+            put(18, s?.amp ?? .nan)
+            put(19, s?.lowgMs ?? .nan)
+            put(20, s?.kmhStride ?? .nan)
+            put(21, s?.bias ?? .nan)
         }
         return k
     }

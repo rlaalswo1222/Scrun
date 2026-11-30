@@ -2204,6 +2204,142 @@
         }
       }
     },
+    "/v1/runs/{runId}/verification/device": {
+      "post": {
+        "tags": [
+          "Verification"
+        ],
+        "summary": "폰이 읽은 계기판 값으로 인증",
+        "description": "ADR-0016 · 계획 0089, 화면 E-04에서 E-09. **폰이 계기판을 읽고** 사용자가 맞아요를 누른 뒤, 그 사진(브래킷 1–3장, JPEG, 한 장 4 MB 이하)을 multipart `photos`로, 폰이 읽은 값을 글자 칸 `read`(JSON: distanceM·durationS·attempts·appVersion·modelVersion)로 한 요청에 보낸다. 서버는 OCR을 기다리지 않고 그 값으로 바로 센서 대조(VERIFIED 또는 UNVERIFIED·MISMATCH) + 성장 반영을 해 응답한다. 못 읽음·틀렸어요·다시 찍기 횟수는 폰이 다루고(서버가 대신 읽지 않음), 포기는 POST …/verification/skip에 attempts와 같이. **서버 검증**: 응답 뒤 서버가 같은 사진을 다시 읽어, 거리·시간을 둘 다 읽었고 폰 값과 다르면 기록을 UNVERIFIED(SERVER_MISMATCH)로 바꾸고 그 기록이 더한 경험치·인증 횟수를 뺀다(레벨·러닝복이 내려갈 수 있음). 같거나 서버가 못 읽으면 그대로. 앱은 기록 목록·상세로만 알게 된다. 검증이 밀려도 이 요청은 503이 아니다. 읽은 값이 말이 안 되면(평균 30 km/h 초과·0) VALIDATION_ERROR. 다른 기록에 쓴 사진이 섞이면 RETAKE_REQUIRED(다시 찍기). 마감(종료를 받은 뒤 10분, 요청이 도착한 때 기준)이 지나면 VERIFICATION_CLOSED. 사진은 메모리에서만 읽고 버림(해시만 남김).\n\n값 확인(CONFIRM_REQUIRED)·못 읽음(RETAKE_REQUIRED)·미인증(UNVERIFIED)은 오류가 아니라 200 + status. 이미 정해진 기록에 다시 보내면 처음 결과를 그대로 돌려준다(응답을 못 받은 앱의 재시도).",
+        "operationId": "verify_device_v1_runs__runId__verification_device_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Runid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_VerificationResult_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHORIZED, TOKEN_EXPIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "SIGNUP_REQUIRED, FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RUN_NOT_FOUND",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "RUN_NOT_FINISHED, VERIFICATION_CLOSED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "SERVICE_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "photos",
+                  "read"
+                ],
+                "properties": {
+                  "photos": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    },
+                    "description": "폰이 읽은 그 사진(JPEG) 1–3장"
+                  },
+                  "read": {
+                    "type": "string",
+                    "description": "JSON. 예: {\"distanceM\":3120,\"durationS\":1080,\"attempts\":[{\"answer\":\"UNREADABLE\"}],\"appVersion\":\"0.9.0\",\"modelVersion\":\"yolox7seg-1\"}"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/runs/{runId}/verification/skip": {
       "post": {
         "tags": [
@@ -3215,6 +3351,16 @@
         ],
         "title": "Agreement"
       },
+      "AttemptAnswer": {
+        "type": "string",
+        "enum": [
+          "WRONG",
+          "UNREADABLE",
+          "UNSUPPORTED"
+        ],
+        "title": "AttemptAnswer",
+        "description": "맞아요 전 폰 시도 한 번의 끝(ADR-0016): 폰이 읽었으면 사용자 답(틀렸어요), 못 읽었으면 폰 읽기 결과.\n맞아요는 시도 내역이 아니라 그 요청 자체(device의 distanceM·durationS)."
+      },
       "Calibration": {
         "properties": {
           "points": {
@@ -3579,6 +3725,46 @@
           "items"
         ],
         "title": "CursorPage[RunSummary]"
+      },
+      "DeviceAttempt": {
+        "properties": {
+          "distanceM": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 200000.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Distancem",
+            "description": "폰이 읽은 거리(못 읽었으면 null)"
+          },
+          "durationS": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 86400.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Durations",
+            "description": "폰이 읽은 시간(못 읽었으면 null)"
+          },
+          "answer": {
+            "$ref": "#/components/schemas/AttemptAnswer"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "title": "DeviceAttempt"
       },
       "Envelope_ActiveRun_": {
         "properties": {
@@ -5935,6 +6121,15 @@
         "properties": {
           "reason": {
             "$ref": "#/components/schemas/SkipReason"
+          },
+          "attempts": {
+            "items": {
+              "$ref": "#/components/schemas/DeviceAttempt"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Attempts",
+            "description": "폰이 읽는 앱(ADR-0016): 이번 기록의 시도들. 포기(RETAKE_GIVEN_UP)에서 마지막 시도가 UNSUPPORTED면 미인증 이유가 UNSUPPORTED_CONSOLE"
           }
         },
         "type": "object",
@@ -6344,7 +6539,8 @@
           "SKIPPED",
           "TIMEOUT",
           "RETAKE_GIVEN_UP",
-          "USER_REJECTED"
+          "USER_REJECTED",
+          "SERVER_MISMATCH"
         ],
         "title": "UnverifiedReason"
       },

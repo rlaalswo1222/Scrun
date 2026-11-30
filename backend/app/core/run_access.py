@@ -19,6 +19,18 @@ VERIFIED, UNVERIFIED = "VERIFIED", "UNVERIFIED"
 TIMEOUT = "TIMEOUT"
 
 
+def sensor_official(run: Run) -> None:
+    """공식 값을 센서 값으로(종료 때, 그리고 미인증으로 바뀔 때. 인증 완료만 계기판 값)."""
+    run.official_source = "SENSOR"
+    run.official_distance_m, run.official_duration_s = run.sensor_distance_m, run.sensor_duration_s
+
+
+def unverify(run: Run, reason: str) -> None:
+    """정해진 기록을 미인증으로 바꿈(서버 검증, ADR-0016). 성장 되돌리기는 부른 쪽(growth.revoke)."""
+    run.status, run.unverified_reason = UNVERIFIED, reason
+    sensor_official(run)
+
+
 def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 

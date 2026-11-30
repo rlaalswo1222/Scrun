@@ -1,6 +1,7 @@
 """성장(계획 0048, BL-32·34·30): 기록이 정해질 때 경험치·레벨·러닝복 단계·인증 횟수·주간 목표를 한 번만 반영한다.
 
-- 경험치 = 인증 완료 기록의 공식 거리(계기판 값) 누적, 줄지 않음. 미인증은 경험치·횟수에 안 씀(BL-32 ④)
+- 경험치 = 인증 완료 기록의 공식 거리(계기판 값) 누적, 줄지 않음. 미인증은 경험치·횟수에 안 씀(BL-32 ④).
+  예외 하나: 폰이 읽어 인증한 기록을 서버 검증이 미인증으로 바꾸면 그 기록 몫을 뺌(revoke, ADR-0016)
 - 레벨 = 넘은 임계값 수 + 1(config.GrowthPolicy.level_m), 러닝복 단계 = min(레벨, 6)(BL-34)
 - 정해지는 모든 곳(사진·확인·건너뛰기·마감으로 닫힘)이 같은 트랜잭션에서 settle()을 부른다. run_rewards 한 줄이
   "이미 반영함" 표시라 같은 기록은 두 번 안 더함. user_progress는 사용자마다 잠가서 동시 판정에도 전후 값이 맞음
@@ -101,6 +102,23 @@ def settle(db: Session, run: Run) -> Optional[RunReward]:
     db.add(reward)
     db.flush()
     return reward
+
+
+def revoke(db: Session, run: Run) -> Optional[RunReward]:
+    """서버 검증으로 인증 완료 → 미인증이 된 기록(ADR-0016). "경험치는 줄지 않음"의 유일한 예외: 이 기록이 더한 경험치·인증 횟수를
+    빼고 레벨·러닝복을 다시 계산(내려갈 수 있음), 반영 줄은 지금 값으로 다시(미인증 = 전후 같음). 주간 목표 칸은 인증 완료만
+    세므로 저절로 빠짐. 임팩트 해금은 되돌리지 않음(목록이 아직 비어 있음 — 생기면 다시 정함).
+    부르기 전에 run.status를 UNVERIFIED로 바꿔 둔다. 커밋은 부른 쪽."""
+    done = db.get(RunReward, run.id)
+    if done is not None and done.status == VERIFIED:
+        p = locked_progress(db, run.user_id)
+        p.xp_m = max(0, p.xp_m - (done.xp_after_m - done.xp_before_m))
+        p.verified_count = max(0, p.verified_count - 1)
+        p.level = level_of(p.xp_m)
+        p.outfit_stage = outfit_of(p.level)
+        db.delete(done)
+        db.flush()
+    return settle(db, run)
 
 
 def settle_ids(db: Session, run_ids) -> None:

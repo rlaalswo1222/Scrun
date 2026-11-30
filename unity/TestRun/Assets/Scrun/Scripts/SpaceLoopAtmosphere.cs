@@ -43,6 +43,19 @@ namespace Scrun
         [SerializeField] float previewDistance = 900f;   // 러너가 없을 때(에디터) 기준 거리
         public Zone[] zones = DefaultZones();
 
+        // 경계 문턱(11/28 궤도 링 터널 시안): 이 구간으로 들어가는 경계를 터널 안(center ± half)에서 바꾸고,
+        // 그 앞 preStart부터는 다음 구간을 preAmount만큼만 미리 섞음. 없으면 예전처럼 경계 ± blend
+        [System.Serializable]
+        public class Edge
+        {
+            public int zone = 1;              // 들어가는 구간(0 구름 … 4 달)
+            public float center = 590f;       // 바꾸는 가운데(맵 위 거리)
+            public float half = 12f;
+            public float preStart = 550f;
+            [Range(0, 0.6f)] public float preAmount = 0.25f;
+        }
+        public Edge[] edges = new Edge[0];
+
         static readonly int FogColor = Shader.PropertyToID("_ScrunFogColor");
         static readonly int FogSunColor = Shader.PropertyToID("_ScrunFogSunColor");
         static readonly int FogParams = Shader.PropertyToID("_ScrunFogParams");
@@ -58,14 +71,30 @@ namespace Scrun
 
         void LateUpdate() => Apply();
 
+        // 구간 zone의 시작 경계를 x에서 얼마나 넘었나(0 → 1)
+        float Into(int zone, float x)
+        {
+            float a = zone * zoneLength;
+            if (edges != null)
+                foreach (var e in edges)
+                {
+                    if (e == null || e.zone != zone) continue;
+                    float lo = e.center - e.half;
+                    if (x < lo) return e.preAmount * Mathf.SmoothStep(0, 1, Mathf.Clamp01((x - e.preStart) / Mathf.Max(1f, lo - e.preStart)));
+                    return e.preAmount + (1 - e.preAmount) * Mathf.SmoothStep(0, 1, Mathf.Clamp01((x - lo) / Mathf.Max(0.01f, 2 * e.half)));
+                }
+            return Mathf.SmoothStep(0, 1, Mathf.Clamp01((x - (a - blend)) / (2 * blend)));
+        }
+
         float Weight(int i, float s, float lap)
         {
-            float a = i * zoneLength, b = a + zoneLength, best = 0;
+            float best = 0;
+            int n = zones.Length, next = (i + 1) % n;
             foreach (float off in new[] { -lap, 0f, lap })
             {
                 float x = s + off;
-                float win = Mathf.SmoothStep(0, 1, Mathf.Clamp01((x - (a - blend)) / (2 * blend)));
-                float wout = 1 - Mathf.SmoothStep(0, 1, Mathf.Clamp01((x - (b - blend)) / (2 * blend)));
+                float win = Into(i, x);
+                float wout = 1 - Into(next, i + 1 == n ? x - lap : x);
                 best = Mathf.Max(best, Mathf.Min(win, wout));
             }
             return best;
@@ -77,7 +106,7 @@ namespace Scrun
             var track = runner ? runner.Track : null;
             float lap = zones.Length * zoneLength;
             // 편집 모드에서는 러너가 아직 움직이지 않으므로(거리 0) 미리보기 거리를 쓴다
-            float s = runner && Application.isPlaying ? runner.Distance : previewDistance;
+            float s = runner && Application.isPlaying ? runner.TrackDistance : previewDistance;
             s = Mathf.Repeat(s, lap);
             var w = new float[zones.Length];
             float tot = 0;

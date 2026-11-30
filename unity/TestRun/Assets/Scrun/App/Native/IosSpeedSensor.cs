@@ -24,16 +24,18 @@ namespace Scrun.App
     public sealed class IosSpeedSensor : SpeedSensorBase, ISpeedSensorDiagnostics, ISpeedMethodSwitch
     {
         // scrun_speed_read 칸(순서 고정, Swift ScrunSpeed.swift와 짝). 0–10은 꼭 있어야 하고(계획 0024),
-        // 11–15는 계획 0060에서 덧붙인 달리기 방식 칸(있으면 읽음)
+        // 11–15는 계획 0060에서 덧붙인 달리기 방식 칸, 16–21은 계획 0090 속도 기록 칸(있으면 읽음)
         public const int SlotVersion = 1;
         public const int SlotCount = 11;
         public const int SlotCountMethods = 16;
+        public const int SlotCountTrace = 22;
         const int IVersion = 0, ITime = 1, ISpeed = 2, IGait = 3, ICadence = 4, ISteps = 5, IAir = 6,
                   IPhoneFlow = 7, IAirFlow = 8, IPhoneRate = 9, IAirRate = 10,
-                  IBase = 11, IBlend = 12, IFix = 13, IFlight = 14, IMethod = 15;
+                  IBase = 11, IBlend = 12, IFix = 13, IFlight = 14, IMethod = 15,
+                  IPhoneKmh = 16, IImpact = 17, IAmp = 18, ILowg = 19, IStride = 20, IBias = 21;
 
         readonly ISpeedNativeApi api;
-        readonly double[] slots = new double[SlotCountMethods];
+        readonly double[] slots = new double[SlotCountTrace];
         bool layoutWarned;
 
         public IosSpeedSensor(ISpeedNativeApi api) => this.api = api ?? throw new ArgumentNullException(nameof(api));
@@ -90,6 +92,7 @@ namespace Scrun.App
             airPods = Flow(slots[IAirFlow]);
             PhoneSamplesPerSec = (int)slots[IPhoneRate];
             AirPodsSamplesPerSec = (int)slots[IAirRate];
+            bool trace = n >= SlotCountTrace;
             Methods = n < SlotCountMethods ? default : new SpeedMethodReading
             {
                 Has = true,
@@ -98,8 +101,17 @@ namespace Scrun.App
                 FixKmh = (float)slots[IFix],
                 FlightMs = (float)slots[IFlight],
                 InUse = Enum.IsDefined(typeof(SpeedMethod), (int)slots[IMethod]) ? (SpeedMethod)(int)slots[IMethod] : SpeedMethod.Base,
+                HasTrace = trace,
+                PhoneKmh = Slot(trace, IPhoneKmh),
+                Impact = Slot(trace, IImpact),
+                AirPodsAmp = Slot(trace, IAmp),
+                LowgMs = Slot(trace, ILowg),
+                StrideKmh = Slot(trace, IStride),
+                Bias = Slot(trace, IBias),
             };
         }
+
+        float Slot(bool has, int i) => has ? (float)slots[i] : float.NaN;
 
         static SensorFlow Flow(double v) =>
             Enum.IsDefined(typeof(SensorFlow), (int)v) ? (SensorFlow)(int)v : SensorFlow.Lost;

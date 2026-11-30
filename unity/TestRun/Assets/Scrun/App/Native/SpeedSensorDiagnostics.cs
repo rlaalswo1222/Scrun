@@ -16,5 +16,14 @@ namespace Scrun.App
         public float BaseKmh, BlendKmh, FixKmh;
         public float FlightMs;      // 최근 6초 에어팟 공중 시간 중앙값
         public SpeedMethod InUse;   // Swift가 지금 쓰는 방식
+
+        // 계획 0090 속도 기록용(칸 16–21). Swift가 옛 16칸이면 HasTrace = false
+        public bool HasTrace;
+        public float PhoneKmh;      // 폰만 쓴 속도(달리기일 때, 에어팟 섞기 전)
+        public float Impact;        // 폰 충격
+        public float AirPodsAmp;    // 에어팟 흔들림 폭
+        public float LowgMs;        // 에어팟 0.5 g 아래 시간
+        public float StrideKmh;     // 보폭 속도(섞기 전)
+        public float Bias;          // 치우침 고치기 값
     }
 }

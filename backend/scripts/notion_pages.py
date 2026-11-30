@@ -167,7 +167,7 @@ def build_page(spec: Spec, method: str, path: str, call, client: TestClient, rea
     elif path not in PUBLIC and (method, path) not in real:
         headers.append("Authorization: Bearer {accessToken}" if path not in SIGNUP_OK
                        else "Authorization: Bearer {accessToken 또는 signupToken}")
-    if call and call[2] == "PHOTO":
+    if call and call[2] in ("PHOTO", "DEVICE"):
         headers[0] = "Content-Type: multipart/form-data"
     parts.append("## Request Header\n\n" + _code("plaintext", "\n".join(headers)))
 
