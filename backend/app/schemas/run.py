@@ -73,6 +73,9 @@ class RunSummary(CamelModel):
     avg_pace_s_per_km: Optional[int] = None
     verification: Verification
     shared: bool = Field(description="친구 피드 공유 여부")
+    verification_deadline: Optional[UtcDatetime] = Field(
+        default=None, description="인증 대기(PENDING)일 때 계기판 인증 마감(서버가 종료를 받은 뒤 10분). 폰이 읽는 동안(ADR-0016) "
+        "서버에 묻지 않고도 남은 시간을 보이려고. 그 밖에는 null")
 
 
 class CompanionKind(str, Enum):

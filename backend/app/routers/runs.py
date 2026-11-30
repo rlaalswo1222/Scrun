@@ -84,7 +84,8 @@ def _pace(distance_m: int, duration_s: int) -> Optional[int]:
 def _summary(run: Run, course_name: str, distance_m: int, duration_s: int, verification: str) -> dict:
     return {"runId": run.id, "startedAt": run.started_at, "courseId": run.course_id, "courseName": course_name,
             "distanceM": distance_m, "durationS": duration_s, "avgPaceSPerKm": _pace(distance_m, duration_s),
-            "verification": verification, "shared": run.shared}
+            "verification": verification, "shared": run.shared,
+            "verificationDeadline": run.verification_deadline if verification == PENDING else None}
 
 
 def _finished_query(user: User):
