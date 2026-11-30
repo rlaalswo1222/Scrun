@@ -38,6 +38,15 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "profile") { Debug.Log("[경계 배치] " + Profile()); return; }
             if (mode == "res") { KeepQuality(() => Debug.Log("[경계 배치] " + ResCompare())); return; }
             if (mode == "lap") { KeepQuality(() => Debug.Log("[경계 배치] " + Lap())); return; }
+            if (mode == "meshparts") { Debug.Log("[경계 배치] " + MeshParts(Env("BT_ASSET", "V3_rocket"))); return; }
+            if (mode == "movsaved") { KeepQuality(() => Debug.Log("[경계 배치] " + MoverSavedCheck())); return; }
+            if (mode == "movers") { KeepQuality(() => Debug.Log("[경계 배치] " + MoverClips())); return; }
+            if (mode == "savemovers")
+            {
+                string l = ZoneDressTools.BuildMovers();
+                var sc = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(sc);
+                Debug.Log("[경계 배치] " + (EditorSceneManager.SaveScene(sc) ? "저장함 " : "저장 실패 ") + sc.path + " : " + l); return;
+            }
             if (mode == "craters2") { KeepQuality(() => Debug.Log("[경계 배치] " + Craters2())); return; }
             if (mode == "lapsaved") { KeepQuality(() => { var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve(); Debug.Log("[경계 배치] 저장 장면 크레이터 " + (cr ? cr.craters.Count + "개 파인 꼭짓점 " + cr.Touched : "없음")); Debug.Log("[경계 배치] " + Lap()); if (cr) cr.Restore(); }); return; }
             if (mode == "lapfx") { KeepQuality(() => { Debug.Log("[경계 배치] " + ZoneDressTools.PreviewAll(true)); Debug.Log("[경계 배치] " + Lap()); var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Restore(); ZoneDressTools.IceWallPreview(false); ZoneDressTools.MoonGroundPreview(false); ZoneDressTools.PlanetsPreview(false); }); return; }
@@ -308,6 +317,81 @@ namespace Scrun.Experiments.EditorTools
             Render(r.cam, 1278, 589, Path.Combine(dir, "ice_c.png"));
             ZoneDressTools.IceWallPreview(false);
             return info;
+        }
+
+        // Kit 메쉬가 몇 덩어리(서로 이어진 삼각형 무리)로 되어 있는지: 로켓에서 발사탑을 뗄 수 있는지 보려고(11/30)
+        static string MeshParts(string asset)
+        {
+            var go = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/" + asset + "/" + asset + ".fbx");
+            var mf = go.GetComponentInChildren<MeshFilter>(); var m = mf.sharedMesh;
+            var v = m.vertices; var tri = m.triangles; int n = v.Length;
+            // 같은 자리 꼭짓점 합치기(UV 이음매로 갈라진 것) 후 삼각형으로 이어진 무리
+            var key = new System.Collections.Generic.Dictionary<Vector3Int, int>(); var rep = new int[n];
+            for (int i = 0; i < n; i++) { var k = Vector3Int.RoundToInt(v[i] * 1000f); if (!key.TryGetValue(k, out int r0)) { key[k] = i; r0 = i; } rep[i] = r0; }
+            var par = new int[n]; for (int i = 0; i < n; i++) par[i] = i;
+            int F(int x) { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+            void U(int a, int b) { a = F(a); b = F(b); if (a != b) par[a] = b; }
+            for (int i = 0; i < tri.Length; i += 3) { U(rep[tri[i]], rep[tri[i + 1]]); U(rep[tri[i]], rep[tri[i + 2]]); }
+            var groups = new System.Collections.Generic.Dictionary<int, Bounds>(); var cnt = new System.Collections.Generic.Dictionary<int, int>();
+            for (int i = 0; i < n; i++) { int g = F(rep[i]); if (!groups.ContainsKey(g)) { groups[g] = new Bounds(v[i], Vector3.zero); cnt[g] = 0; } var b = groups[g]; b.Encapsulate(v[i]); groups[g] = b; cnt[g]++; }
+            var list = new System.Collections.Generic.List<(int g, Bounds b, int c)>(); foreach (var kv in groups) list.Add((kv.Key, kv.Value, cnt[kv.Key]));
+            list.Sort((a, b) => b.c.CompareTo(a.c));
+            string log = asset + " 꼭짓점 " + n + ", 덩어리 " + list.Count + ", 메쉬 경계 " + m.bounds.size.ToString("F2") + " : ";
+            for (int i = 0; i < Mathf.Min(12, list.Count); i++) log += "[" + list[i].c + " 중심" + list[i].b.center.ToString("F2") + " 크기" + list[i].b.size.ToString("F2") + "] ";
+            return log;
+        }
+
+        // 저장된 장면의 움직임 그대로(다시 만들지 않고) 몇 장: 달 이륙·화성 착륙·얼음 무너짐 한가운데
+        static string MoverSavedCheck()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/movers_saved")); Directory.CreateDirectory(dir);
+            var movers = Object.FindObjectsByType<SpaceLoopMover>(FindObjectsInactive.Include);
+            var r = Setup(12f); float fps = 12f, v = 12f / 3.6f * r.runner.WorldScale; string log = "저장된 움직임 " + movers.Length + "개 / ";
+            var shots = new (string n, float s0, float sec)[] { ("mars", 690f, 4f), ("ice", 2150f, 7.5f), ("moon", 2490f, 11f) };
+            foreach (var c in shots)
+            {
+                foreach (var m in movers) { m.ResetMover(); if (m.kind == SpaceLoopMover.Kind.Loop) m.Tick(45f, c.s0); }
+                Pose(r, c.s0, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                int n = Mathf.CeilToInt(c.sec * fps);
+                for (int i = 0; i < n; i++) { float s = c.s0 + v * i / fps, dt = i == 0 ? 0f : 1f / fps; Pose(r, s, dt); foreach (var m in movers) if (m && m.gameObject.activeInHierarchy) m.Tick(dt, s); }
+                Render(r.cam, 960, 443, Path.Combine(dir, c.n + ".png"));
+            }
+            return log;
+        }
+
+        // 움직이는 연출 장면별 짧은 영상(11/30): 러너가 12 km/h × 배율로 달리며 초당 12장, 움직이는 것은 Tick을 직접 부름
+        //  → art/review_1130/movers/<장면>/f_####.png (크레이터도 실행처럼 파서)
+        static string MoverClips()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            string log = ZoneDressTools.BuildMovers() + " / ";
+            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve();
+            var r = Setup(12f); float fps = 12f, v = 12f / 3.6f * r.runner.WorldScale;
+            var clips = new (string n, float s0, float sec)[] {
+                ("0_cloud_drones", 80f, 12f), ("0_cloud_airship", 215f, 8f), ("1_mars_landing", 690f, 11f), ("2_forest_jelly", 1460f, 12f),
+                ("3_ice_rover", 2060f, 8f), ("3_ice_calving", 2150f, 12f), ("4_moon_launch", 2490f, 20f), ("4_moon_lander", 2830f, 12f) };
+            var only = Env("BT_CLIPS", "");
+            foreach (var c in clips)
+            {
+                if (only.Length > 0 && !only.Contains(c.n)) continue;
+                var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/movers", c.n)); Directory.CreateDirectory(dir);
+                foreach (var f in Directory.GetFiles(dir, "f_*.png")) File.Delete(f);
+                var movers = Object.FindObjectsByType<SpaceLoopMover>(FindObjectsInactive.Include);
+                foreach (var m in movers) { m.ResetMover(); if (m.kind == SpaceLoopMover.Kind.Loop) m.Tick(45f, c.s0); }   // 왕복하는 것은 45초 앞서 돌려 둠(경로 가운데쯤)
+                Pose(r, c.s0, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                int n = Mathf.CeilToInt(c.sec * fps);
+                for (int i = 0; i < n; i++)
+                {
+                    float s = c.s0 + v * i / fps, dt = i == 0 ? 0f : 1f / fps;
+                    Pose(r, s, dt);
+                    foreach (var m in movers) if (m && m.gameObject.activeInHierarchy) m.Tick(dt, s);
+                    Render(r.cam, 960, 443, Path.Combine(dir, "f_" + i.ToString("0000") + ".png"));
+                }
+                log += c.n + " " + n + "장 / ";
+            }
+            if (cr) cr.Restore();
+            return log;
         }
 
         // 크레이터 2차 비교(11/30 "달리는 화면에서 더 잘 보이게"): 저장된 크레이터(파서) / 새로 정한 크레이터(파서), 2460–2940m 60m마다, 폰 품질

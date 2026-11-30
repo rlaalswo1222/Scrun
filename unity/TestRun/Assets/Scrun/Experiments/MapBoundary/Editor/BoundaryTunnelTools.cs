@@ -543,6 +543,16 @@ namespace Scrun.Experiments.EditorTools
                     m.SetColor("_EmissionColor", e * (map ? 3f : 0.9f));
                 }
             }
+            else if (mode == "GlowFull")
+            {
+                // 몸 전체가 은은하게 빛남(밤 숲 해파리가 어두운 실루엣으로만 보였음): 발광 그림 빼고 청록 발광
+                if (m.HasProperty("_EmissionColor"))
+                {
+                    m.EnableKeyword("_EMISSION"); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                    if (m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", null);
+                    m.SetColor("_EmissionColor", new Color(0.35f, 0.85f, 1.0f) * 1.6f);
+                }
+            }
             else if (mode == "Frost")
             {
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", new Color(0.82f, 0.92f, 1.0f));   // 잎·줄기 그림 × 옅은 하늘색 = 서리

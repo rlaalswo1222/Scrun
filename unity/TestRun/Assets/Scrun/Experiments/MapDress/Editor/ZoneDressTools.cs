@@ -194,6 +194,248 @@ namespace Scrun.Experiments.EditorTools
             return "얼음 벽 재질 저장(" + IceMat + ")";
         }
 
+        // ---------- 움직이는 연출(11/30 상준 "움직이는 연출부터") ----------
+        // 구간마다 작은 움직임 + 큰 장면 하나. Kit 모델에 SpaceLoopMover를 붙여 구간 뿌리 아래 Movers_Z?에(구간과 같이 켜지고 꺼짐)
+        //  구름: 길 위를 가로지르는 비행선(왕복), 러너를 앞질러 날아가는 드론 셋(100m)
+        //  화성: 건너편 가장자리 기지에 내려앉는 화물 로켓(700m에서 시작), 협곡 바닥 탐사차(왕복)
+        //  숲: 호수 해파리 무리가 물에서 떠오름(1470m), 해파리·발광 바위 숨쉬기
+        //  얼음: 눈밭 탐사차(왕복), 연구 기지 위를 도는 드론
+        //  달: 길 오른쪽 발사대 로켓 이륙(2510m에서 시작, 260m 앞), 착륙장에 내려앉는 착륙선(2830m), 접시 안테나 회전, 탐사차(왕복)
+        public static string BuildMovers()
+        {
+            var track = Object.FindAnyObjectByType<SplineTrack>(); if (!track) return "코스 없음";
+            float lap = track.LapLength; int n = 0;
+            for (int z = 0; z <= 4; z++) { var zr = ZoneRoot(z); var old = zr ? zr.Find("Movers_Z" + z) : null; if (old) Object.DestroyImmediate(old.gameObject); }
+            Transform Root(int z) { var zr = ZoneRoot(z); var t = new GameObject("Movers_Z" + z).transform; t.SetParent(zr, false); return t; }
+            Vector3 P(int z, float s, float d, float h, bool ground = true)
+            {
+                s = Mathf.Repeat(s, lap); var p = track.GetPoint(s) + track.GetRight(s) * d;
+                if (ground && BoundaryTunnelTools.GroundY(z, p, out float gy)) p.y = gy;
+                return p + Vector3.up * h;
+            }
+            GameObject Kit(string a, Transform parent, Vector3 pos, float yaw, float sc, string mode)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/" + a + "/" + a + ".fbx");
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+                go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f)); go.transform.localScale = Vector3.one * sc;
+                BoundaryTunnelTools.KitMaterial(go, a, mode);
+                var b = BoundaryTunnelTools.Bounds(go); go.transform.position += Vector3.up * (pos.y - b.min.y);   // 밑면을 pos 높이에
+                n++; return go;
+            }
+            SpaceLoopMover M(GameObject go) { var m = go.AddComponent<SpaceLoopMover>(); return m; }
+            List<Vector3> Along(int z, float s0, float s1, float d, float h, float step, bool ground)
+            { var l = new List<Vector3>(); for (float s = s0; s <= s1 + 0.01f; s += step) l.Add(P(z, s, d, h, ground)); return l; }
+            List<Vector3> Circle(Vector3 c, float r, int k) { var l = new List<Vector3>(); for (int i = 0; i <= k; i++) { float a = i / (float)k * Mathf.PI * 2f; l.Add(c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r)); } return l; }
+            float Ht(GameObject go) => BoundaryTunnelTools.Bounds(go).size.y;
+
+            // --- 구름 0–600 ---
+            var r0 = Root(0);
+            {
+                var a = Kit("SKY05_airship", r0, P(0, 260, -260, 30, false), 0f, 1.0f, "White");
+                var m = M(a); m.kind = SpaceLoopMover.Kind.Loop; m.speed = 6f; m.pingPong = true; m.bob = 1.5f; m.bobPeriod = 9f;
+                m.path = new List<Vector3> { P(0, 250, -280, 34, false), P(0, 270, 0, 38, false), P(0, 300, 280, 34, false) };
+                for (int i = 0; i < 3; i++)
+                {
+                    var dr = Kit("V5_drone", r0, P(0, 102, -4f + 4f * i, 5f, false), 0f, 3f, null);
+                    var md = M(dr); md.kind = SpaceLoopMover.Kind.Trigger; md.triggerAt = 100f; md.duration = 11f; md.startDelay = i * 0.5f; md.ease = SpaceLoopMover.Ease.InOut; md.bob = 0.4f; md.bobPeriod = 2.5f; md.phase = i;
+                    var path = new List<Vector3>();
+                    for (float s = 102f; s <= 300f; s += 12f) { float f = (s - 102f) / 198f; path.Add(P(0, s, (-4f + 4f * i) * (1f - f) + (i - 1) * 25f * f * f, 5f + 22f * f * f, false)); }
+                    md.path = path;
+                }
+            }
+            // --- 화성 600–1200 ---
+            var r1 = Root(1);
+            {
+                // 협곡 바닥(길 오른쪽 70m, 62m 아래)에 내려앉는 화물 로켓: 길보다 70m 위에서 10초, 끝으로 갈수록 느리게
+                // (건너편 가장자리 212m에 두니 안개·거리 때문에 안 보였음, 11/30)
+                // 발사대·탑은 바닥에 서 있고, 몸체만 내려와 탑 옆 자리에 앉음
+                var pad = P(1, 830, 70, 0); var prot = Quaternion.Euler(0f, 200f, 0f);
+                var padGo = KitPart("V3_rocket", r1, false, pad, prot, 1.5f);
+                var pb = BoundaryTunnelTools.Bounds(padGo); padGo.transform.position += Vector3.up * (pad.y - pb.min.y); n++;
+                var rest = padGo.transform.position;
+                var rk = KitPart("V3_rocket", r1, true, rest + Vector3.up * 132f, prot, 1.5f); n++;
+                var m = M(rk); m.kind = SpaceLoopMover.Kind.Trigger; m.triggerAt = 700f; m.duration = 10f; m.ease = SpaceLoopMover.Ease.Out; m.upright = true; m.hideBefore = true;
+                m.path = new List<Vector3> { rest + Vector3.up * 132f, rest }; m.flame = Flame(rk, 1.0f);
+                // 0단계(로켓이 내려오기 전): 하늘 위에 떠 있지 않게 시작 위치에 둠, 끝나면 패드 위에 서 있음
+                var rv = Kit("V1_rover", r1, P(1, 700, 78, 0), 0f, 1.6f, "MarsRed");
+                var mr = M(rv); mr.kind = SpaceLoopMover.Kind.Loop; mr.speed = 5f; mr.pingPong = true; mr.path = Along(1, 700, 1000, 78, 0f, 10f, true);
+            }
+            // --- 숲 1200–1800 ---
+            var r2 = Root(2);
+            {
+                var rnd = new System.Random(1470);
+                for (int i = 0; i < 6; i++)
+                {
+                    float s = 1520f + i * 9f + (float)rnd.NextDouble() * 6f, d = 24f + (float)rnd.NextDouble() * 22f;
+                    var j = Kit("S1_jellyfish", r2, P(2, s, d, -9f, false), (float)rnd.NextDouble() * 360f, 1.4f + (float)rnd.NextDouble() * 0.8f, "GlowFull");   // 물(높이 −1) 아래에서 시작, 몸 전체가 빛남
+                    var m = M(j); m.kind = SpaceLoopMover.Kind.Trigger; m.triggerAt = 1470f; m.duration = 9f; m.startDelay = i * 0.7f; m.ease = SpaceLoopMover.Ease.Out; m.faceAlong = false;
+                    m.path = new List<Vector3> { j.transform.position, j.transform.position + Vector3.up * (15f + (float)rnd.NextDouble() * 6f) };
+                    m.bob = 0.8f; m.bobPeriod = 5f + i; m.phase = i * 1.3f; m.pulse = 0.5f; m.pulsePeriod = 3f + i * 0.4f;
+                }
+                // 꾸미기에 있던 해파리·발광 바위·버섯도 숨쉬기
+                var dz = ZoneRoot(2) ? ZoneRoot(2).Find("Dress_Z2") : null;
+                if (dz) foreach (Transform c in dz)
+                {
+                    if (!(c.name.StartsWith("S1_jellyfish") || c.name.StartsWith("FOR05") || c.name.StartsWith("F2_"))) continue;
+                    var m = c.GetComponent<SpaceLoopMover>() ?? c.gameObject.AddComponent<SpaceLoopMover>();
+                    m.kind = SpaceLoopMover.Kind.Loop; m.path = new List<Vector3>(); m.pulse = 0.4f; m.pulsePeriod = 4f; m.phase = c.GetSiblingIndex() * 0.7f;
+                    if (c.name.StartsWith("S1_jellyfish")) { m.bob = 1.0f; m.bobPeriod = 7f; }
+                }
+            }
+            // --- 얼음 1800–2400 ---
+            var r3 = Root(3);
+            {
+                var rv = Kit("V1_rover", r3, P(3, 2080, 45, 0), 0f, 1.8f, null);   // 85m는 거의 안 보였음
+                var m = M(rv); m.kind = SpaceLoopMover.Kind.Loop; m.speed = 4f; m.pingPong = true; m.path = Along(3, 2080, 2250, 45, 0f, 10f, true);
+                // 큰 장면: 2230m 길 오른쪽 얼음 절벽 조각이 러너가 60m 앞에 오면 길 쪽으로 넘어지며 크레바스(길 오른쪽 10–20m, 48m 아래)로 무너져 내림
+                {
+                    float sc0 = 2230f; var fwd = track.GetForward(sc0); var right = track.GetRight(sc0);
+                    // 34m·0.42배는 크레바스 둑 뒤로 떨어져 "사라지는" 것처럼만 보였음 → 26m·0.6배, 난간 바로 옆 크레바스로 넘어지며 떨어짐
+                    var basep = P(3, sc0, 27f, 0f);
+                    var ch = Kit("ICE01_ice_cliff", r3, basep, Quaternion.LookRotation(fwd, Vector3.up).eulerAngles.y, 0.6f, null);
+                    var mc = M(ch); mc.kind = SpaceLoopMover.Kind.Trigger; mc.triggerAt = 2165f; mc.duration = 6.5f; mc.startDelay = 0.8f; mc.ease = SpaceLoopMover.Ease.In; mc.faceAlong = false; mc.hideAfter = true;
+                    var p0 = ch.transform.position;
+                    mc.path = new List<Vector3> { p0, p0 - right * 4f + Vector3.up * 0.3f, p0 - right * 9f + Vector3.down * 8f, p0 - right * 12f + Vector3.down * 60f };
+                    mc.tumbleAxis = Vector3.forward; mc.tumbleDeg = 80f;
+                }
+                var c = P(3, 2125, 64, 14f);
+                for (int i = 0; i < 2; i++)
+                {
+                    var dr = Kit("V5_drone", r3, c, 0f, 3f, null);
+                    var md = M(dr); md.kind = SpaceLoopMover.Kind.Loop; md.speed = 5f; md.pingPong = false; md.path = Circle(c + Vector3.up * i * 3f, 12f + i * 5f, 24); md.bob = 0.5f; md.bobPeriod = 3f;
+                }
+            }
+            // --- 달 2400–3000 ---
+            var r4 = Root(4);
+            {
+                // 발사대 로켓: 2770m 길 오른쪽 50m. 러너가 2600m(170m 앞)에 오면 16초 동안 300m 위로(점점 빠르게, 조금 기울며)
+                // 발사대·탑은 그대로 서 있고 몸체만 이륙(로켓 모델이 한 메쉬라 처음엔 탑째 날아갔음)
+                var pad = P(4, 2770, 50, 0); var prot = Quaternion.Euler(0f, 160f, 0f);
+                var padGo = KitPart("V3_rocket", r4, false, pad, prot, 1.6f);
+                var pb = BoundaryTunnelTools.Bounds(padGo); padGo.transform.position += Vector3.up * (pad.y - pb.min.y); n++;
+                var rk = KitPart("V3_rocket", r4, true, padGo.transform.position, prot, 1.6f); n++;
+                var m = M(rk); m.kind = SpaceLoopMover.Kind.Trigger; m.triggerAt = 2510f; m.duration = 14f; m.startDelay = 1f;   // 2600m(170m 앞)에서 시작하니 빨라질 때 화면 위로 잘려서, 260m 앞에서 이륙 m.ease = SpaceLoopMover.Ease.In; m.upright = true; m.tilt = 10f; m.hideAfter = true;
+                m.path = new List<Vector3> { rk.transform.position, rk.transform.position + Vector3.up * 120f + track.GetForward(2770) * 10f, rk.transform.position + Vector3.up * 320f + track.GetForward(2770) * 60f };
+                m.flame = Flame(rk, 1.2f);
+                // 착륙선: 2925m 길 왼쪽 32m(착륙장과 길 사이) 위 45m에서 10초(62m에 두니 카메라 시야 끝이라 안 보였음)
+                var lpad = P(4, 2925, -32, 0);   // 러너보다 85m 앞에서 시작해 화면 가운데 쪽에 오래 보이게
+                var ld = Kit("V2_lander", r4, lpad + Vector3.up * 45f, 30f, 1.3f, null);
+                var ml = M(ld); ml.kind = SpaceLoopMover.Kind.Trigger; ml.triggerAt = 2840f; ml.duration = 10f; ml.ease = SpaceLoopMover.Ease.Out; ml.upright = false; ml.faceAlong = false; ml.hideBefore = true;
+                ml.path = new List<Vector3> { lpad + Vector3.up * 45f, lpad }; ml.flame = Flame(ld, 0.7f);
+                var rv = Kit("V1_rover", r4, P(4, 2600, 32, 0), 0f, 1.1f, null);
+                var mr = M(rv); mr.kind = SpaceLoopMover.Kind.Loop; mr.speed = 3f; mr.pingPong = true; mr.path = Along(4, 2600, 2700, 32, 0f, 8f, true);
+                var dz = ZoneRoot(4) ? ZoneRoot(4).Find("Dress_Z4") : null;
+                if (dz) foreach (Transform c in dz)
+                    if (c.name.StartsWith("B6_dish")) { var md = c.GetComponent<SpaceLoopMover>() ?? c.gameObject.AddComponent<SpaceLoopMover>(); md.kind = SpaceLoopMover.Kind.Loop; md.path = new List<Vector3>(); md.spin = 6f; }
+            }
+            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            return "움직임 " + n + "개";
+        }
+
+        // Kit 로켓(V3_rocket)은 몸체 + 발사탑 + 받침대가 한 메쉬라(조각 451개) 그대로 움직이면 탑째 날아감(11/30).
+        // 이어진 삼각형 무리 중 가장 큰 것(몸체 원통, 키 37m) 둘레 4.5m 안·폭 7m 아래·받침대 위(y 4.5 넘음)인 무리 = 몸체, 나머지 = 발사대·탑
+        // FBX 좌표계 그대로 두 메쉬로 나눠 에셋으로 저장(장면이 참조) → 같은 자리에 두면 원래 모습과 같음
+        static Mesh PartMesh(string asset, bool body)
+        {
+            string dir = "Assets/Scrun/Experiments/MapDress/Meshes/", path = dir + asset + (body ? "_body" : "_pad") + ".asset";
+            var cached = AssetDatabase.LoadAssetAtPath<Mesh>(path); if (cached) return cached;
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/" + asset + "/" + asset + ".fbx");
+            var src = prefab.GetComponentInChildren<MeshFilter>().sharedMesh;
+            var v = src.vertices; int n = v.Length;
+            var key = new Dictionary<Vector3Int, int>(); var rep = new int[n];
+            for (int i = 0; i < n; i++) { var k = Vector3Int.RoundToInt(v[i] * 1000f); if (!key.TryGetValue(k, out int r0)) { key[k] = i; r0 = i; } rep[i] = r0; }
+            var par = new int[n]; for (int i = 0; i < n; i++) par[i] = i;
+            int F(int x) { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; }
+            var all = new List<int>(); for (int sm = 0; sm < src.subMeshCount; sm++) all.AddRange(src.GetTriangles(sm));
+            for (int i = 0; i < all.Count; i += 3) { int a = F(rep[all[i]]), b = F(rep[all[i + 1]]), c = F(rep[all[i + 2]]); if (a != b) par[a] = b; b = F(b); if (F(c) != b) par[F(c)] = b; }
+            var gb = new Dictionary<int, Bounds>(); var gc = new Dictionary<int, int>();
+            for (int i = 0; i < n; i++) { int g = F(rep[i]); if (!gb.ContainsKey(g)) { gb[g] = new Bounds(v[i], Vector3.zero); gc[g] = 0; } var bb = gb[g]; bb.Encapsulate(v[i]); gb[g] = bb; gc[g]++; }
+            int main = -1; foreach (var kv in gc) if (main < 0 || kv.Value > gc[main]) main = kv.Key;
+            var axis = new Vector2(gb[main].center.x, gb[main].center.z);
+            var isBody = new HashSet<int>();
+            foreach (var kv in gb)
+            {
+                var b = kv.Value; var c2 = new Vector2(b.center.x, b.center.z);
+                if (Vector2.Distance(c2, axis) < 4.5f && b.size.x < 7f && b.size.z < 7f && b.center.y > 4.5f) isBody.Add(kv.Key);
+            }
+            var map = new Dictionary<int, int>(); var nv = new List<Vector3>(); var nn = new List<Vector3>(); var nt = new List<Vector4>(); var nu = new List<Vector2>(); var ncol = new List<Color>();
+            var sn = src.normals; var st = src.tangents; var su = src.uv; var sc = src.colors;
+            var m = new Mesh { name = asset + (body ? "_body" : "_pad") };
+            var subs = new List<List<int>>();
+            for (int sm = 0; sm < src.subMeshCount; sm++)
+            {
+                var tl = new List<int>(); var tri = src.GetTriangles(sm);
+                for (int i = 0; i < tri.Length; i += 3)
+                {
+                    if (isBody.Contains(F(rep[tri[i]])) != body) continue;
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int o = tri[i + k];
+                        if (!map.TryGetValue(o, out int ni)) { ni = nv.Count; map[o] = ni; nv.Add(v[o]); if (sn.Length == n) nn.Add(sn[o]); if (st.Length == n) nt.Add(st[o]); if (su.Length == n) nu.Add(su[o]); if (sc.Length == n) ncol.Add(sc[o]); }
+                        tl.Add(ni);
+                    }
+                }
+                subs.Add(tl);
+            }
+            if (nv.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.SetVertices(nv); if (nn.Count == nv.Count) m.SetNormals(nn); if (nt.Count == nv.Count) m.SetTangents(nt); if (nu.Count == nv.Count) m.SetUVs(0, nu); if (ncol.Count == nv.Count) m.SetColors(ncol);
+            m.subMeshCount = subs.Count; for (int i = 0; i < subs.Count; i++) m.SetTriangles(subs[i], i);
+            m.RecalculateBounds();
+            System.IO.Directory.CreateDirectory(dir); AssetDatabase.Refresh(); AssetDatabase.CreateAsset(m, path);
+            return m;
+        }
+
+        // Kit을 놓고 LOD0 메쉬만 몸체/발사대 메쉬로 바꿈(LOD1 이하·LODGroup은 뺌)
+        static GameObject KitPart(string asset, Transform parent, bool body, Vector3 pos, Quaternion rot, float sc)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/" + asset + "/" + asset + ".fbx");
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab, parent);
+            go.name = asset + (body ? "_body" : "_pad");
+            go.transform.SetPositionAndRotation(pos, rot); go.transform.localScale = Vector3.one * sc;
+            var lg = go.GetComponentInChildren<LODGroup>(); if (lg) Object.DestroyImmediate(lg);
+            bool first = true;
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (first) { mf.sharedMesh = PartMesh(asset, body); first = false; }
+                else mf.gameObject.SetActive(false);
+            }
+            BoundaryTunnelTools.KitMaterial(go, asset, null);
+            return go;
+        }
+
+        // 로켓·착륙선 불꽃: 아래로 갈수록 투명해지는 빛 원뿔(입자 아님), 맵 SL_Shaft(정점 색·알파 빛). 메쉬는 에셋으로 저장(장면이 참조)
+        static Transform Flame(GameObject host, float size)
+        {
+            const string path = "Assets/Scrun/Experiments/MapDress/Meshes/Flame.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (!mesh)
+            {
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)); AssetDatabase.Refresh();
+                mesh = new Mesh { name = "Flame" };
+                var v = new List<Vector3>(); var c = new List<Color>(); var t = new List<int>(); int seg = 12;
+                for (int ring = 0; ring <= 4; ring++)
+                {
+                    float f = ring / 4f, rad = Mathf.Lerp(0.5f, 0.05f, f * f), y = -f;
+                    var col = Color.Lerp(new Color(1f, 0.95f, 0.8f, 0.95f), new Color(1f, 0.45f, 0.12f, 0f), f);
+                    for (int i = 0; i < seg; i++) { float a = i / (float)seg * Mathf.PI * 2f; v.Add(new Vector3(Mathf.Cos(a) * rad, y, Mathf.Sin(a) * rad)); c.Add(col); }
+                }
+                for (int ring = 0; ring < 4; ring++) for (int i = 0; i < seg; i++)
+                { int i0 = ring * seg + i, i1 = ring * seg + (i + 1) % seg; t.AddRange(new[] { i0, i1, i0 + seg, i1, i1 + seg, i0 + seg }); }
+                mesh.SetVertices(v); mesh.SetColors(c); mesh.SetTriangles(t, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+                AssetDatabase.CreateAsset(mesh, path);
+            }
+            var b = BoundaryTunnelTools.Bounds(host);
+            var go = new GameObject("Flame"); go.transform.SetParent(host.transform, true);
+            go.transform.position = new Vector3(b.center.x, b.min.y + 0.2f, b.center.z); go.transform.rotation = Quaternion.identity;
+            float w = Mathf.Min(b.size.x, b.size.z) * 0.3f * size, h = b.size.y * 0.85f * size;   // 0.45·0.55는 넓은 빛 기둥처럼 보였음
+            var ls = host.transform.lossyScale; go.transform.localScale = new Vector3(w / ls.x, h / ls.y, w / ls.z);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Scrun/SpaceLoop/Materials/SL_Shaft.mat");
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            go.SetActive(false);
+            return go.transform;
+        }
+
         // ---------- 배경 행성 표면 지도(11/30 상준 "배경 행성도 퀄리티") ----------
         // 행성은 정점 색(화소가 적어 얼룩무늬)이나 수식 띠뿐이었음 → 2048x1024 표면 지도(파이썬으로 그림, 지어낸 무늬)를 Scrun/Planet의 _UseTex로 입힘
         public static readonly (string mat, string tex, float detail, float spin)[] PlanetMaps =
