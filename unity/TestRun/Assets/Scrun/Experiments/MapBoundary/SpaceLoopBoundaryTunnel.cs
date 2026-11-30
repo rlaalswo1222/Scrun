@@ -54,7 +54,32 @@ namespace Scrun
         }
 
         void OnDisable() => Clear();
-        void LateUpdate() => UpdateGlow();
+
+        void LateUpdate()
+        {
+            UpdateGlow();
+            if (Application.isPlaying) UpdateNear();
+        }
+
+        // 리뷰(#166, 민재): 경계 묶음은 장면 최상위라 SpaceLoopStreamer가 끄지 않음(ADR-0013 "지금 구간 + 이웃만 켬").
+        // 실행 중에는 러너가 이 경계 앞 NearBefore m ~ 뒤 NearAfter m 안일 때만 터널 메쉬·꾸미기(Dressing)·BandFx를 켬.
+        // 꾸미기·섞임 띠는 경계 앞 150m, 소품은 경계 뒤 70m까지 있어 그보다 넉넉히. 편집 중에는 항상 켜 둠
+        const float NearBefore = 220f, NearAfter = 150f;
+        bool? nearShown;
+
+        void UpdateNear()
+        {
+            if (!runner || !track) return;
+            float lap = track.LapLength;
+            float mid = (startDistance + EndDistance) * 0.5f;
+            float delta = Mathf.Repeat(runner.TrackDistance - mid + lap * 0.5f, lap) - lap * 0.5f;   // 경계 가운데 기준(0/3000m 이음 포함)
+            bool near = delta > -NearBefore && delta < NearAfter;
+            if (nearShown == near) return;
+            nearShown = near;
+            if (built) built.SetActive(near);
+            foreach (Transform child in transform)
+                if (child.gameObject != built) child.gameObject.SetActive(near);
+        }
 
         class MB
         {
@@ -64,6 +89,7 @@ namespace Scrun
         }
 
         const float LightK = 0.32f;
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");   // 매 프레임 부르므로 문자열 대신 ID
         public int DrawCalls => built ? built.GetComponentsInChildren<MeshRenderer>().Length : 0;
 
         public void Build()
@@ -109,9 +135,9 @@ namespace Scrun
             if (d < glowFadeStart - lap * 0.5f) d += lap;   // 0m 경계(2975–3005m)는 결승선을 넘으면 0으로 돌아감
             float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(glowFadeStart, glowFadeEnd, d));
             var c = Color.Lerp(lightOut, Color.white, 0.35f) * 1.4f; c.a = 0.97f * a;   // 1보다 큰 색 → 블룸으로 번짐
-            glowInst.SetColor("_BaseColor", c);
+            glowInst.SetColor(BaseColorId, c);
             var h = Color.Lerp(lightOut, Color.white, 0.2f); h.a = 0.45f * a;
-            haloInst.SetColor("_BaseColor", h);
+            haloInst.SetColor(BaseColorId, h);
         }
 
         public void Clear()

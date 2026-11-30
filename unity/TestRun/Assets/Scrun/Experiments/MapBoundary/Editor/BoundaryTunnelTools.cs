@@ -89,10 +89,8 @@ namespace Scrun.Experiments.EditorTools
         public static void PreviewAllMenu() { foreach (var s in Specs) Debug.Log("[경계] " + Preview(s.name)); }
         [MenuItem("Scrun/Experiments/Map Boundary/Remove All 5 (no save)")]
         public static void RemoveAllMenu() { foreach (var s in Specs) Debug.Log("[경계] " + Remove(s.name)); }
-        [MenuItem("Scrun/Experiments/Map Boundary/Apply 600 And Save")]
-        public static void Apply600Menu() { Debug.Log("[경계] " + ApplyAndSave(new[] { "0600" })); }
-        [MenuItem("Scrun/Experiments/Map Boundary/Apply All 5 And Save")]
-        public static void ApplyAllMenu() { Debug.Log("[경계] " + ApplyAndSave(new[] { "0000", "0600", "1200", "1800", "2400" })); }
+        // 리뷰(#166, 민재): 옛 안(Specs)을 저장하는 "Apply 600 / Apply All 5 And Save" 메뉴는 뺌 — 누르면 저장된 합친 안의
+        // ±150m 섞임(edges)이 옛 값(경계 −10m ±12, 50m 앞 25%)으로 조용히 덮임. 지금 장면은 Hybrid로 저장함
 
         [MenuItem("Scrun/Experiments/Map Boundary/Preview Hybrid All 5 (no save)")]
         public static void PreviewHybridMenu() { foreach (var h in Hybrids) Debug.Log("[경계] " + PreviewH(h.name)); }
