@@ -31,7 +31,7 @@
 - 구간별 삼각형(내보낸 지오메트리): 구름 위 15.4만, 화성 19.6만, 숲 29.4만, 얼음 14.4만, 달 10.0만
 - Unity `Assets/Scrun/SpaceLoop/`: 모델·재질·길 텍스처·중심선 JSON(5m 간격, Unity = (-x, z, -y))
 - 셰이더: 지형·바위·건물은 기존 `Scrun/Stylized`(꼭짓점 색, 해 산란 안개), 새로 `Scrun/VertexEmissive`(LED·결정·행성), `Scrun/VertexGlowAlpha`(오로라·은하수·고리), `Scrun/SpaceSky`(하늘 그라데이션·해·별)
-- 스크립트: `SpaceLoopAtmosphere`(내 러너 거리로 구간 하늘·해·주변광·안개를 경계 100m에서 섞음), `SpaceLoopStreamer`(지금 구간 ± 150m만 켬, 구간 입자 켜고 끔), `FloatMotion`(떠 있는 바위·드론·생물), `SpaceLoopDevKeys`(1~5 구간 이동, [ ] ±100m)
+- 스크립트: `SpaceLoopAtmosphere`(내 러너 거리로 구간 하늘·해·주변광·안개를 경계 100m에서 섞음, 11/30부터 경계별 `edges`는 아래 "구간 경계 링 터널"), `SpaceLoopStreamer`(지금 구간 ± 150m만 켬, 구간 입자 켜고 끔, 11/30부터 구간별 켜고 끄는 거리), `FloatMotion`(떠 있는 바위·드론·생물), `SpaceLoopDevKeys`(1~5 구간 이동, [ ] ±100m)
 - 장면: `Scenes/SpaceLoop.unity`(5구간 전체, 기존 `SplineTrack`·`RunnerController`·`FollowCamera`·`FakeSpeedSource` 사용), `Scenes/SpaceLoop_Mars.unity`(화성만)
 - 후처리 `SpaceLoop/SL_PostProfile.asset`: 블룸, Neutral 톤매핑, 대비 +10·채도 +8, Lift/Gain(어두운 곳 약간 차갑게, 밝은 곳 따뜻하게), 비네트 0.28
 
@@ -114,6 +114,15 @@
 - 2순위(촘촘함, 9종 9장): 화성 중간 바위·돌무더기, 숲 통나무·그루터기·꽃 덤불(시험), 얼음 절벽 두 번째 모양, 저장 탱크, 조명탑, 바닥 해치
 - 요청하지 않는 것: 구름(Blender 부피 구름 렌더 → 카드), 고사리(Poly Haven), 크레이터·크레바스(지형). 이건 Claude가 할 일로 요청서 끝에 적음(승인 후 진행)
 - 상태: 요청서 작성까지. 에셋은 아직 안 받음
+
+## 구간 경계 링 터널 (11/28–30, 상준 #166, 리뷰 민재)
+- 경계 5곳(0·600·1200·1800·2400m)에 궤도 링 7개 터널(`Experiments/MapBoundary/SpaceLoopBoundaryTunnel`): 링·빛 띠·밝은 반투명 판·출구 빛. 메쉬는 실행·편집 때 만들고 장면엔 설정만 저장. 터널 하나 그리기 약 5번
+- 다음 구간 지형은 터널 안(경계 15m 앞)에서만 켬: `SpaceLoopStreamer`의 구간별 `enterPad`(켜는 거리, 구간 입자도 같이), `fxExitPad`·`rootExitPad`(끄는 거리). 비어 있으면 예전처럼 지금 구간 ± 150m
+- 하늘·안개·빛 섞기: `SpaceLoopAtmosphere`의 경계별 `edges`(경계 ± 150m). 비어 있으면 예전처럼 경계 ± blend(100m)
+- 섞임 띠 `SpaceLoopBandFx`: 0m 쪽 구름 덩이, 1800m 눈 더미, 2280–2385m 오로라 옅게. 앞 구간 마지막 150m의 다음 구간 닮은 Kit 소품은 편집기(`BoundaryTunnelTools`)가 `Boundary_*/Dressing`에 고정으로 놓음
+- **경계 묶음 켜고 끄기**(리뷰 반영): `Boundary_*`는 장면 최상위라 스트리머가 끄지 않음 → 터널 컴포넌트가 실행 중 러너가 경계 앞 220m ~ 뒤 150m일 때만 터널 메쉬·꾸미기·BandFx를 켬(ADR-0013 "지금 구간 + 이웃만")
+- 저장은 메뉴 "Apply Hybrid All 5 And Save" 또는 배치 `BT_MODE=savehybrid`. 옛 안을 저장하던 "Apply 600 / Apply All 5 And Save"·`save600`·`saveall`은 합친 안의 섞임 값을 덮어써서 뺌(옛 안 코드 `Specs`·`SpecA`는 비교용으로 남음)
+- 남은 것: **아이폰 15 프레임·그리기 호출 실측**(측정 빌드 메뉴 Scrun → Space Loop → iOS 성능 측정 빌드), 1780m 숲 나무 줄기가 터널 안으로 들어와 보임, 일부 출구의 짙은 바위
 
 ## 다음
 1. 아이폰 빌드로 fps·그리기 호출 실측(목표: 그리기 호출 300 이하, 기존 기준)
