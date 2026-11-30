@@ -6,9 +6,9 @@ using UnityEngine;
 namespace Scrun.Experiments.EditorTools
 {
     // 경계 터널을 지금 / 터널 + 꾸미기 두 판으로 찍음(11/28 상준 "영상이나 화면으로 비교"). 에디터를 띄우지 않고 배치로:
-    // BT_MODE=save600|still|video BT_NAMES=1200,1800 … Unity -batchmode -projectPath … -executeMethod Scrun.Experiments.EditorTools.BoundaryTunnelBatch.Run -quit
+    // BT_MODE=savehybrid|still|video BT_NAMES=1200,1800 … Unity -batchmode -projectPath … -executeMethod Scrun.Experiments.EditorTools.BoundaryTunnelBatch.Run -quit
     // 재생 대신 장면마다 러너를 옮기고(맵 위 거리), 달리기 동작을 Animator.Update로 진행, 스킨 메쉬를 구워 그림(배치에서는 스킨 메쉬가 안 그려짐).
-    // 카메라는 FollowCamera와 같은 계산(부드럽게 따라가기는 뺌). save600만 장면을 저장하고, still·video는 찍은 뒤 그 경계를 빼고 저장하지 않음
+    // 카메라는 FollowCamera와 같은 계산(부드럽게 따라가기는 뺌). savehybrid만 장면을 저장하고, still·video는 찍은 뒤 그 경계를 빼고 저장하지 않음
     public static class BoundaryTunnelBatch
     {
         const float Fps = 24f;
@@ -19,10 +19,9 @@ namespace Scrun.Experiments.EditorTools
         {
             var mode = Env("BT_MODE", "still");
             EditorSceneManager.OpenScene("Assets/Scrun/Scenes/SpaceLoop.unity");
-            if (mode == "save600") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyAndSave(new[] { "0600" })); return; }
             if (mode == "savehybrid") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyHybridAndSave(Env("BT_NAMES", "0000,0600,1200,1800,2400").Split(','))); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
-            if (mode == "saveall") { Debug.Log("[경계 배치] " + BoundaryTunnelTools.ApplyAndSave(new[] { "0000", "0600", "1200", "1800", "2400" })); return; }
+            // save600·saveall(옛 안 저장)은 뺌: 합친 안의 섞임 값을 덮어씀(리뷰 #166). 저장은 savehybrid
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
             if (mode == "diag") { Debug.Log("[경계 배치] " + Diag()); return; }
             if (mode == "hybrid") { foreach (var nm in Env("BT_NAMES", "0600,1200,1800,2400,0000").Split(',')) Debug.Log("[경계 배치] " + HybridShots(nm, Env("BT_VIDEO", "0") == "1")); return; }
