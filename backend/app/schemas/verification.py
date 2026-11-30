@@ -1,7 +1,7 @@
 from enum import Enum
 from typing import Optional
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from ..core.model import CamelModel, UtcDatetime
 from .common import RunStats
@@ -57,7 +57,11 @@ class AttemptAnswer(str, Enum):
     UNSUPPORTED = "UNSUPPORTED"  # 폰이 읽을 수 없는 계기판으로 판단
 
 
-MAX_ATTEMPTS = 20   # 시도 내역 상한(다시 찍기 3번 + 틀렸어요는 마감까지라 넉넉히)
+MAX_ATTEMPTS = 20   # 남기는 시도 내역 상한. 틀렸어요는 횟수를 안 세 마감까지 늘 수 있음 → 넘으면 거절하지 않고 최근 것만(리뷰 11/30)
+
+
+def _recent(v):
+    return v[-MAX_ATTEMPTS:] if isinstance(v, list) else v
 MAX_DEVICE_DISTANCE_M = 200_000
 MAX_DEVICE_DURATION_S = 24 * 3600
 
@@ -72,15 +76,19 @@ class DeviceRead(CamelModel):
     """`POST …/verification/device`의 `read` 칸(JSON 글자). 폰이 읽고 사용자가 "맞아요"를 누른 값."""
     distance_m: int = Field(ge=1, le=MAX_DEVICE_DISTANCE_M, description="폰이 읽은 계기판 거리(m)")
     duration_s: int = Field(ge=1, le=MAX_DEVICE_DURATION_S, description="폰이 읽은 계기판 시간(초)")
-    attempts: list[DeviceAttempt] = Field(default_factory=list, max_length=MAX_ATTEMPTS,
-                                          description="이번 기록에서 이 요청 전 시도들(못 읽음·틀렸어요), 오래된 것부터")
+    attempts: list[DeviceAttempt] = Field(default_factory=list,
+                                          description=f"이번 기록에서 이 요청 전 시도들(못 읽음·틀렸어요), 오래된 것부터. {MAX_ATTEMPTS}개가 넘으면 최근 것만 남김")
     app_version: Optional[str] = Field(default=None, max_length=32)
     model_version: Optional[str] = Field(default=None, max_length=128, description="폰 읽기 엔진·모델 버전(앱: 패키지 버전 + 세 모델 파일 이름)")
+
+    _attempts = field_validator("attempts", mode="before")(lambda v: _recent(v))
 
 
 class SkipRequest(CamelModel):
     reason: SkipReason
-    attempts: list[DeviceAttempt] = Field(default_factory=list, max_length=MAX_ATTEMPTS,
+    attempts: list[DeviceAttempt] = Field(default_factory=list,
                                           description="폰이 읽는 앱(ADR-0016): 이번 기록의 시도들. 포기(RETAKE_GIVEN_UP)에서 "
-                                                      "마지막 시도가 UNSUPPORTED면 미인증 이유가 UNSUPPORTED_CONSOLE")
+                                                      f"마지막 시도가 UNSUPPORTED면 미인증 이유가 UNSUPPORTED_CONSOLE. {MAX_ATTEMPTS}개가 넘으면 최근 것만")
+
+    _attempts = field_validator("attempts", mode="before")(lambda v: _recent(v))
 

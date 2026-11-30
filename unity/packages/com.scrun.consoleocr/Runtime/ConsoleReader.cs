@@ -124,7 +124,15 @@ namespace Scrun.ConsoleOcr
                     res.Photos.Add(null);
                     continue;
                 }
-                var r = ReadPhoto(img);
+                PhotoRead r;
+                try
+                {
+                    r = ReadPhoto(img);
+                }
+                catch (Exception e) when (!(e is ObjectDisposedException))
+                {
+                    r = new PhotoRead { Status = ReadStatus.UNREADABLE, Why = "읽기 오류: " + e.Message, Stats = new ReadStats() };
+                }
                 res.Photos.Add(r);
                 if (r.Status == ReadStatus.READ && i + 1 < photos.Count)
                 {

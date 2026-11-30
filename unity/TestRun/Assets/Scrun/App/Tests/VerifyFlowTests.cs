@@ -347,6 +347,25 @@ namespace Scrun.App.Tests
         }
 
         [Test]
+        public void Leaving_after_wrong_answers_is_given_up_and_sends_recent_20_attempts()
+        {
+            // 틀렸어요는 횟수를 안 세 끝없이 늘 수 있음 → 서버 상한(20)을 넘지 않게 최근 것만, 안내에서 나가도 그만둔 것(리뷰 11/30)
+            var f = AtRead();
+            for (int i = 0; i < 25; i++)
+            {
+                Assert.IsTrue(f.AnswerRead(false));
+                if (i < 24) PhoneSaid(Read(3000 + i, 1040), f);
+            }
+            Assert.AreEqual(25, f.Attempts.Count);
+            Assert.AreEqual(VerifyFlow.MaxSentAttempts, f.RecentAttempts.Count);
+            Assert.AreEqual(3000 + 23, f.RecentAttempts.Last().DistanceM, "가장 최근 것이 끝에");
+            f.Back();
+            Assert.AreEqual(VerifyStep.ConfirmLeave, f.Step);
+            Assert.IsTrue(f.SaveUnverified());
+            Assert.AreEqual("RETAKE_GIVEN_UP", f.SavingReason);
+        }
+
+        [Test]
         public void Back_on_guide_asks_before_leaving_unverified()
         {
             var f = new VerifyFlow(Deadline);

@@ -321,7 +321,7 @@ namespace Scrun.App
             Render();
             try
             {
-                flow.Answer(await Api.Runs.SaveUnverifiedAsync(runId, flow.SavingReason, flow.Attempts));
+                flow.Answer(await Api.Runs.SaveUnverifiedAsync(runId, flow.SavingReason, flow.RecentAttempts));
             }
             catch (ApiException e)
             {

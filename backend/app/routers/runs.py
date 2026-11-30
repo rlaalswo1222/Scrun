@@ -22,7 +22,8 @@ from .. import stub_data as d
 from ..core import cursor as cursors
 from ..core.config import settings
 from ..core.errors import invalid as _invalid
-from ..core.run_access import ACTIVE, DISCARDED, PENDING, UNVERIFIED, VERIFIED, close_expired, sensor_official
+from ..core.run_access import (ACTIVE, DISCARDED, PENDING, UNVERIFIED, VERIFIED, close_expired, sensor_official,
+                               verification_deadline)
 from ..core.run_access import my_run as _my_run
 from ..core.envelope import Envelope, error_responses, ok
 from ..core.errors import ApiError, ErrorCode
@@ -85,7 +86,7 @@ def _summary(run: Run, course_name: str, distance_m: int, duration_s: int, verif
     return {"runId": run.id, "startedAt": run.started_at, "courseId": run.course_id, "courseName": course_name,
             "distanceM": distance_m, "durationS": duration_s, "avgPaceSPerKm": _pace(distance_m, duration_s),
             "verification": verification, "shared": run.shared,
-            "verificationDeadline": run.verification_deadline if verification == PENDING else None}
+            "verificationDeadline": verification_deadline(run) if verification == PENDING else None}
 
 
 def _finished_query(user: User):

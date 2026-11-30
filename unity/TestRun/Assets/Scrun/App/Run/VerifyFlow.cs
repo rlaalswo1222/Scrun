@@ -60,6 +60,11 @@ namespace Scrun.App
         readonly List<DeviceAttempt> attempts = new List<DeviceAttempt>();
         public IReadOnlyList<DeviceAttempt> Attempts => attempts;
 
+        // 서버로 보내는 시도 내역: 최근 MaxSentAttempts개(서버 MAX_ATTEMPTS와 같게, 틀렸어요는 횟수를 안 세 끝없이 늘 수 있음)
+        public const int MaxSentAttempts = 20;
+        public List<DeviceAttempt> RecentAttempts =>
+            attempts.GetRange(Math.Max(0, attempts.Count - MaxSentAttempts), Math.Min(attempts.Count, MaxSentAttempts));
+
         int failures;   // 못 읽은 시도 수(틀렸어요는 안 셈, 계획 0045)
 
         // 남은 다시 찍기(E-07·09 "다시 촬영 (남은 n번)"). 첫 실패 뒤 MaxRetakes, 다 쓰면 0(서버 옛 흐름과 같은 수)
@@ -199,7 +204,7 @@ namespace Scrun.App
         {
             DistanceM = Read.DistanceM.Value,
             DurationS = Read.DurationS.Value,
-            Attempts = new List<DeviceAttempt>(attempts),
+            Attempts = RecentAttempts,
             AppVersion = appVersion,
             ModelVersion = modelVersion,
         };
@@ -253,7 +258,9 @@ namespace Scrun.App
         public bool SaveUnverified()
         {
             string reason;
-            if (IsRetakeScreen || Step == VerifyStep.NoCamera && attempts.Count > 0) reason = "RETAKE_GIVEN_UP";
+            // 폰 시도가 있으면(틀렸어요·못 읽음 뒤 안내 화면에서 나가기 포함) 그만둔 것(RETAKE_GIVEN_UP, 시도 내역을 남김, 리뷰)
+            if (IsRetakeScreen || (Step == VerifyStep.NoCamera || Step == VerifyStep.ConfirmLeave) && attempts.Count > 0)
+                reason = "RETAKE_GIVEN_UP";
             else if (Step == VerifyStep.TimeOver) reason = "TIMEOUT";
             else if (Step == VerifyStep.NoCamera || Step == VerifyStep.ConfirmLeave) reason = "SKIPPED";
             else return false;

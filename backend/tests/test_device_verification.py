@@ -235,3 +235,16 @@ def test_close_lost_marks_pending_unchecked(db_client, me, db, test_db):
     db.commit()
     assert device_check.close_lost(test_db.Session) == 1
     assert checked(db, run_id).server_check == "UNCHECKED"
+
+
+def test_many_attempts_keep_only_the_recent_ones(db_client, me, db):
+    """틀렸어요는 횟수를 안 세 끝없이 늘 수 있음 → 거절하지 않고 최근 20개만(거절하면 앱이 갇힘, 리뷰 11/30)."""
+    run_id = finished(db_client, me)
+    attempts = [{"distanceM": 1000 + i, "durationS": 900, "answer": "WRONG"} for i in range(25)]
+    assert data(device(db_client, me, run_id, "d3000_t1000.jpg", attempts=attempts))["status"] == "VERIFIED"
+    v = checked(db, run_id)
+    assert len(v.device_attempts) == 20 and v.device_attempts[-1]["distanceM"] == 1024
+    other = finished(db_client, me, cid="c2")
+    r = db_client.post(f"/v1/runs/{other}/verification/skip", headers=me,
+                       json={"reason": "RETAKE_GIVEN_UP", "attempts": [{"answer": "UNREADABLE"}] * 30})
+    assert data(r)["reason"] == "RETAKE_GIVEN_UP"
