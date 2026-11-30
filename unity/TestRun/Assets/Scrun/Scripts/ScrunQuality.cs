@@ -6,8 +6,8 @@ using UnityEngine.Rendering.Universal;
 namespace Scrun
 {
     // 기기 성능에 맞춘 품질 단계(섬은 장면에 있음, 우주 루프는 SpaceLoopAppSetup이 불러올 때 붙임). 휴대폰은 러닝머신 거치대 위에서 오래 켜 두므로 발열·배터리를 우선한다.
-    //  High(PC): 제한 없음, MSAA 4x / Medium(일반 폰): 30fps, 렌더 배율 1.0, 그림자 40m(해 그림자 2048·두 단·부드럽게), 식생 거리 60%, 풀 50%, MSAA 4x
-    //  Low(저사양 폰): 30fps, 렌더 배율 0.7, 그림자 25m(해 그림자 1024·한 단·딱딱하게, 식생 그림자 없음), 식생 거리 45%, 풀 30%, 블룸 끔, MSAA 2x
+    //  High(PC): 제한 없음, MSAA 4x, 그림자 해상도·단 수는 PC URP 에셋 그대로 / Medium(일반 폰): 30fps, 렌더 배율 1.0, 그림자 40m(해 그림자 2048·두 단·부드럽게), 식생 거리 55%, 풀 45%, MSAA 4x
+    //  Low(저사양 폰): 30fps, 렌더 배율 0.7, 그림자 25m(해 그림자 1024·한 단·딱딱하게, 식생 그림자 없음), 식생 거리 42%, 풀 30%, 블룸 끔, MSAA 2x
     //  Medium 렌더 배율 0.85 → 1.0(11/30 계획 0088): 아이폰 15 실측(11/21, 0.85·30fps)이 60fps로 풀어도 15곳 모두 60fps라 화소 1.38배를 받을 여유가 있다고 봄(1.0은 아직 실측 전).
     //  달리는 중 느려지면 LowerOneStep으로 Low(0.7)
     // URP 에셋 값은 실행 중 바꾸면 에디터에선 에셋 파일이 바뀌므로, 에셋 변경은 실제 기기(플레이어)에서만 한다.
@@ -165,8 +165,11 @@ namespace Scrun
                 urp.renderScale = scale;
                 urp.shadowDistance = shadow;
                 urp.msaaSampleCount = tier == Tier.Low ? 2 : 4;
-                urp.mainLightShadowmapResolution = tier == Tier.Low ? 1024 : 2048;   // 길·난간 그림자 가장자리 계단(1024 한 단일 때)
-                urp.shadowCascadeCount = tier == Tier.Low ? 1 : 2;
+                if (tier != Tier.High)   // 리뷰(#168): PC는 PC URP 에셋(4단) 그대로. 폰 단계만 정함
+                {
+                    urp.mainLightShadowmapResolution = tier == Tier.Low ? 1024 : 2048;   // 길·난간 그림자 가장자리 계단(1024 한 단일 때)
+                    urp.shadowCascadeCount = tier == Tier.Low ? 1 : 2;
+                }
             }
             if (tier == Tier.Low && postVolume && postVolume.profile.TryGet<Bloom>(out var bloom) && bloom.active)
             {
