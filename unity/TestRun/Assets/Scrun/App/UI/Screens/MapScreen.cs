@@ -95,6 +95,8 @@ namespace Scrun.App
 
         // 이 맵에서 끝낸 달리기의 서버 기록 ID(D-22 "계기판 촬영하기" → 상세 화면이 인증 화면에 넘김, 지환 E-02). 서버에 못 보냈으면 null
         public string FinishedRunId { get; private set; }
+        // 그 기록의 계기판 인증 마감(종료 응답, 인증 화면이 남은 시간·E-10에 씀, 계획 0089)
+        public DateTime? FinishedDeadline { get; private set; }
 
         // D-22 "촬영 없이 마무리"를 서버에 알리는 중(결과 화면 E-14가 끝난 뒤 불러와 "인증 대기"로 보이지 않게, 계획 0051)
         public Task SkipTask { get; private set; }
@@ -745,13 +747,18 @@ namespace Scrun.App
             runUpload?.Cancel();
             ShowEnd(v => v.ShowDone(session.DistanceM(RunLink.PlayerDistanceM)));
             FinishedRunId = null;
+            FinishedDeadline = null;
             var s = session;
             RunSaveState state;
             try
             {
                 var summary = await uploader.FinishAsync(CancellationToken.None); // 맵을 나가도 끝까지(못 보내면 기기에 남김)
                 state = summary != null ? RunSaveState.Saved : PendingRunStore.Default.Has(s.ClientRunId) ? RunSaveState.KeptLocal : RunSaveState.Failed;
-                if (summary != null) FinishedRunId = summary.RunId;
+                if (summary != null)
+                {
+                    FinishedRunId = summary.RunId;
+                    FinishedDeadline = summary.VerificationDeadline;
+                }
             }
             catch (Exception e)
             {

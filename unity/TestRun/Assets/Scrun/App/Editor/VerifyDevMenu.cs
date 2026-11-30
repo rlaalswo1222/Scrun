@@ -11,7 +11,7 @@ namespace Scrun.App.Editor
     // Play 중이 아니면 앱 씬을 열어 Play하고, 앱이 뜨면 이어서 연다.
     // 서버에 짧은 끝난 기록을 만든다: 로그인(Fake Native 카카오 토큰) → 첫 코스 입장(보정이 없으면 예시 보정을 올림)
     // → 4분 50초 전 시작 → 지금 종료(1 km · 4:40, 서버는 기기 시계 5분 어긋남까지 받음) → 인증 화면.
-    // 결과는 Fake Native 창 "서버 가짜 OCR"로 고른다
+    // 결과는 Fake Native 창 "폰·서버 가짜 읽기"로 고른다
     static class VerifyDevMenu
     {
         const string Menu = "Scrun/개발/계기판 인증 화면 열기";
@@ -112,13 +112,13 @@ namespace Scrun.App.Editor
                     StartedAt = now.AddSeconds(-290),
                 });
                 var sensor = new RunStatsBody { DistanceM = 1000, DurationS = 280 };
-                await Api.Runs.FinishAsync(started.RunId, new RunFinishBody { EndedAt = now, Sensor = sensor });
-                Debug.Log($"[인증] 기록 {started.RunId} (센서 1.00 km · 4:40) → 인증 화면. 결과는 Fake Native 창 '서버 가짜 OCR'");
+                var finished = await Api.Runs.FinishAsync(started.RunId, new RunFinishBody { EndedAt = now, Sensor = sensor });
+                Debug.Log($"[인증] 기록 {started.RunId} (센서 1.00 km · 4:40) → 인증 화면. 결과는 Fake Native 창 '폰·서버 가짜 읽기'");
                 AppRoot.Nav.Push(new VerifyScreen(started.RunId, sensor, _ =>
                 {
                     if (AppRoot.Nav.Current is VerifyScreen) AppRoot.Nav.Pop();
                     Debug.Log("[인증] 끝");
-                }));
+                }, finished.VerificationDeadline));
             }
             catch (Exception e)
             {

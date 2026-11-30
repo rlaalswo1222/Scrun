@@ -9,8 +9,9 @@ namespace Scrun.App
     // 카메라(E-03)가 남긴 브래킷 사진 → 서버에 올릴 JPEG(계획 0038).
     // 원본은 4032×3024 세 장이 6.6–8.0 MB(0033 실측)라 서버 상한(한 장 4 MB)·올리는 시간을 위해 긴 변 2048로 줄인다.
     // 아이폰은 Swift가 픽셀을 세우고(EXIF 방향 반영) 이미 2048로 줄여 쓴다(CameraShootOptions.MaxSide) → 여기선 헤더로 크기만 보고 그대로 보냄.
-    // 큰 사진(Swift가 세우기에 실패해 원본을 쓴 경우 등)만 여기서 줄인다(메인 스레드 디코딩, EXIF 방향은 잃음).
-    // 가이드 영역만 자르는 것은 Swift가 가이드 위치를 알려 주면(민재 0033 후속) — 지금은 전체를 줄임
+    // 큰 사진(Swift가 세우기에 실패해 원본을 쓴 경우 등)만 여기서 줄인다(메인 스레드 디코딩, EXIF 방향은 잃음 — 다시 쓴 JPEG엔
+    // 방향 태그가 없어 서버·폰이 같은 픽셀을 읽음). 가이드 안만 자르기는 Swift가 함(계획 0055).
+    // 폰 읽기(계획 0089)도 여기서 만든 바이트를 그대로 읽는다: 서버가 같은 바이트를 뒤에서 다시 읽어 대조하므로
     public static class VerifyPhotos
     {
         public const int MaxSide = 2048;
@@ -43,7 +44,7 @@ namespace Scrun.App
             return idx.ConvertAll(i => shot[i]);
         }
 
-        // 파일 이름. 에디터에서는 로컬 서버 가짜 OCR(파일 이름으로 값을 정함)이 고른 결과를 내게 붙인다 — 진짜 서버는 이름을 보지 않음
+        // 파일 이름. 에디터에서는 폰 가짜 읽기(FakePhoneReader)·로컬 서버 가짜 OCR(둘 다 파일 이름으로 값을 정함)이 고른 결과를 내게 붙인다 — 진짜 읽기는 이름을 보지 않음
         public static string FileName(int index, float bias, RunStatsBody sensor, FakeOcrResult? fakeOcr)
         {
             string name = "console_" + index + "_ev" + bias.ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture);

@@ -173,7 +173,8 @@ namespace Scrun.App
         }
     }
 
-    // 에디터 가짜 카메라 사진을 로컬 서버 가짜 OCR이 어떻게 읽을지(E-06·07·08·09를 에디터에서 보기)
+    // 에디터 가짜 카메라 사진을 폰 가짜 읽기(FakePhoneReader)·로컬 서버 가짜 OCR이 어떻게 읽을지(E-06·07·08·09를 에디터에서 보기).
+    // 사진 파일 이름에 값을 적어 둘 다 같은 값을 읽음
     public enum FakeOcrResult { Match, Mismatch, Unreadable, Unsupported }
 
     [Serializable] // 창이 JsonUtility로 EditorPrefs에 저장(이게 빠지면 설정이 저장되지 않음)
@@ -193,8 +194,10 @@ namespace Scrun.App
         // 계기판 카메라(FakeCamera, 계획 0033)
         public CameraOutcome cameraResult = CameraOutcome.Taken; // E-03에서 사용자가 한 일(권한 거부는 카메라 권한 상태로)
         public float cameraDelaySec = 1.5f; // 화면을 보고 셔터를 누르기까지
-        // 로컬 서버 가짜 OCR(OCR_ENGINE=fake)이 읽을 값: 앱이 사진 파일 이름으로 알려 줌(계획 0038, 에디터에서만)
+        // 폰 가짜 읽기·로컬 서버 가짜 OCR(OCR_ENGINE=fake)이 읽을 값: 앱이 사진 파일 이름으로 알려 줌(계획 0038·0089, 에디터에서만)
         public FakeOcrResult cameraOcr = FakeOcrResult.Match;
+        // 에디터에서도 진짜 폰 읽기(모델 셋)를 돌림. 가짜 카메라 사진은 진짜 계기판이 아니라 보통 "못 읽음"(시간·화면 끊김 보기용)
+        public bool cameraRealReader;
 
         // 속도 센서(FakeSpeedSensor)
         public bool phoneData = true;       // 폰 가속도가 들어옴. 끄면 2초 뒤 끊김

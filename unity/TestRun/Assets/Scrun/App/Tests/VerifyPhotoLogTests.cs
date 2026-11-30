@@ -48,31 +48,40 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void RecordsAnswersAndConfirmation()
+        public void RecordsPhoneReadConfirmationAndServerAnswer()   // 계획 0089: 폰 값·맞아요·서버 답
         {
             var log = VerifyPhotoLog.Begin("run1", Parts(), Evs, null, T0, root, enabled: true);
-            log.Answer(new VerificationResult
-            {
-                Status = "CONFIRM_REQUIRED",
-                Console = new RunStatsBody { DistanceM = 130, DurationS = 60 },
-                AttemptId = "a1",
-            }, T0.AddSeconds(4));
+            log.Phone(new PhoneRead { Status = PhoneReadStatus.Read, DistanceM = 130, DurationS = 60, Seconds = 1.5, MainMaxSeconds = 0.012, PhotosRead = 2 },
+                      "consoleocr-0.2.0+a+b+c");
             log.Confirm(true);
-            log.Answer(new VerificationResult { Status = "VERIFIED" }, T0.AddSeconds(6));
+            log.Answer(new VerificationResult { Status = "VERIFIED", Console = new RunStatsBody { DistanceM = 130, DurationS = 60 } }, T0.AddSeconds(6));
             var m = Meta(log);
-            StringAssert.Contains("\"confirmed\": true", m);            // "맞아요" → 읽은 130 m·60초가 정답
+            StringAssert.Contains("\"confirmed\": true", m);            // "맞아요" → 폰이 읽은 130 m·60초가 정답
+            StringAssert.Contains("\"status\": \"READ\"", m);
             StringAssert.Contains("\"distance_m\": 130", m);
-            StringAssert.Contains("\"status\": \"CONFIRM_REQUIRED\"", m);
+            StringAssert.Contains("\"main_max_ms\": 12", m);
+            StringAssert.Contains("\"photos_read\": 2", m);
+            StringAssert.Contains("\"model_version\": \"consoleocr-0.2.0+a+b+c\"", m);
             StringAssert.Contains("\"status\": \"VERIFIED\"", m);
             StringAssert.Contains("\"sensor\": null", m);
+        }
+
+        [Test]
+        public void RecordsUnreadablePhoneRead()   // 못 읽은 사진도 남김(채점에 가장 필요)
+        {
+            var log = VerifyPhotoLog.Begin("run1", Parts(), Evs, null, T0, root, enabled: true);
+            log.Phone(new PhoneRead { Status = PhoneReadStatus.Unreadable, PhotosRead = 3 }, "v");
+            var m = Meta(log);
+            StringAssert.Contains("\"status\": \"UNREADABLE\"", m);
+            StringAssert.Contains("\"confirmed\": null", m);
         }
 
         [Test]
         public void RecordsSendFailure()
         {
             var log = VerifyPhotoLog.Begin("run1", Parts(), Evs, null, T0, root, enabled: true);
-            log.Failed("Unavailable: OCR_TIMEOUT", T0.AddSeconds(15));
-            StringAssert.Contains("\"error\": \"Unavailable: OCR_TIMEOUT\"", Meta(log));
+            log.Failed("보내기 Network: 연결 안 됨", T0.AddSeconds(15));
+            StringAssert.Contains("\"error\": \"보내기 Network: 연결 안 됨\"", Meta(log));
         }
 
         [Test]

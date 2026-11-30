@@ -282,31 +282,26 @@ namespace Scrun.App
         public Task SkipVerificationAsync(string runId) =>
             c.PostAsync<object>($"/v1/runs/{Uri.EscapeDataString(runId)}/verification/skip", new { reason = "SKIPPED" }, AuthMode.User);
 
-        // ---- 계기판 인증(계획 0038) ----
-        public const int PhotoUploadTimeoutSeconds = 60; // 사진 세 장 + 서버 OCR(시간 제한 15초)
+        // ---- 계기판 인증(계획 0038, 폰이 읽음 ADR-0016·계획 0089) ----
+        public const int PhotoUploadTimeoutSeconds = 60; // 사진 세 장 올리기(서버는 OCR을 기다리지 않고 답함, 느린 LTE 여유)
 
-        // E-04 "이 사진으로 인증" → E-05. 브래킷 사진(1–3장, JPEG)을 photos로
-        public async Task<VerificationResult> VerifyPhotoAsync(string runId, IReadOnlyList<MultipartBody.FilePart> photos)
+        // E-05b "맞아요" → 폰이 읽은 그 사진(1–3장, JPEG)을 photos로, 폰이 읽은 값·시도 내역을 read(JSON 글자 칸)로 한 요청에.
+        // 서버는 그 값으로 바로 센서 대조 → VERIFIED·UNVERIFIED(MISMATCH), 다른 기록에 쓴 사진이면 RETAKE_REQUIRED. 사진은 뒤에서 다시 읽어 검증
+        public async Task<VerificationResult> VerifyDeviceAsync(string runId, IReadOnlyList<MultipartBody.FilePart> photos, DeviceReadBody read)
         {
-            var body = MultipartBody.Files("photos", photos);
-            var r = await c.PostMultipartAsync<VerificationResult>($"/v1/runs/{Uri.EscapeDataString(runId)}/verification/photo",
+            var body = MultipartBody.Files("photos", photos,
+                                           new[] { new KeyValuePair<string, string>("read", ApiClient.ToJson(read)) });
+            var r = await c.PostMultipartAsync<VerificationResult>($"/v1/runs/{Uri.EscapeDataString(runId)}/verification/device",
                                                                    body, AuthMode.User, PhotoUploadTimeoutSeconds);
             return r ?? throw new ApiException(ApiFailure.BadResponse, "인증 응답이 비었습니다.");
         }
 
-        // 읽은 값 확인(E-05b, 계획 0045): correct = 맞아요(지금 판정)·틀렸어요(다시 찍기, 횟수 안 씀)
-        public async Task<VerificationResult> ConfirmReadAsync(string runId, string attemptId, bool correct)
-        {
-            var r = await c.PostAsync<VerificationResult>($"/v1/runs/{Uri.EscapeDataString(runId)}/verification/confirm",
-                                                          new { attemptId, correct }, AuthMode.User);
-            return r ?? throw new ApiException(ApiFailure.BadResponse, "인증 응답이 비었습니다.");
-        }
-
-        // 미인증으로 저장: SKIPPED(촬영 없이·카메라 권한 없음)·TIMEOUT(E-10)·RETAKE_GIVEN_UP(E-07·08·09에서 그만둠)
-        public async Task<VerificationResult> SaveUnverifiedAsync(string runId, string reason)
+        // 미인증으로 저장: SKIPPED(촬영 없이·카메라 권한 없음)·TIMEOUT(E-10)·RETAKE_GIVEN_UP(E-07·09에서 그만둠·다시 찍기를 다 씀).
+        // attempts: 이번 기록의 폰 시도(포기에서 마지막이 UNSUPPORTED면 서버가 UNSUPPORTED_CONSOLE로 저장)
+        public async Task<VerificationResult> SaveUnverifiedAsync(string runId, string reason, IReadOnlyList<DeviceAttempt> attempts = null)
         {
             var r = await c.PostAsync<VerificationResult>($"/v1/runs/{Uri.EscapeDataString(runId)}/verification/skip",
-                                                          new { reason }, AuthMode.User);
+                                                          new { reason, attempts = attempts ?? Array.Empty<DeviceAttempt>() }, AuthMode.User);
             return r ?? throw new ApiException(ApiFailure.BadResponse, "인증 응답이 비었습니다.");
         }
     }
