@@ -22,7 +22,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1] / "TestRun" / "Assets" / "Scrun" / "SpaceLoop"
 MANIFEST = Path(__file__).with_name("spaceloop_manifest.txt")
-ZIP_URL = "https://github.com/rlaalswo1222/Scrun/releases/download/spaceloop-assets-v1/spaceloop_assets_v1.zip"
+ZIP_URL = "https://github.com/rlaalswo1222/Scrun/releases/download/spaceloop-assets-v2/spaceloop_assets_v2.zip"
 UA = {"User-Agent": "ScrunDev/1.0"}
 # .gitignore와 같은 규칙: 저장소 밖에서 받는 파일
 PATTERNS = ("Kit/**/*.fbx", "Kit/**/*.png", "Kit/**/*.jpg", "Models/*.fbx", "Models/*.asset")
