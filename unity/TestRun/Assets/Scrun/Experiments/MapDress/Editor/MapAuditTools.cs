@@ -16,7 +16,7 @@ namespace Scrun.Experiments.EditorTools
 
         public class Item
         {
-            public string path, asset, support, note; public float s, d, z, minGap, medGap, p30, height, under, voidFrac; public Vector3 bottom; public GameObject go; public bool intended;
+            public string path, asset, support, note; public float s, d, z, minGap, medGap, p30, height, under, voidFrac, noneFrac; public Vector3 bottom; public GameObject go; public bool intended;
         }
 
         static string PathOf(Transform t) { string p = t.name; for (var q = t.parent; q; q = q.parent) p = q.name + "/" + p; return p; }
@@ -74,6 +74,19 @@ namespace Scrun.Experiments.EditorTools
                 Physics.SyncTransforms();
             }
 
+            // 세션을 연 뒤에 새로 놓은 물체도 받침·검사 대상으로(배치 도구가 하나씩 놓으면서 씀)
+            public void Add(GameObject go)
+            {
+                if (!kits.Contains(go)) kits.Add(go);
+                foreach (var mr in go.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (!mr.enabled || NonSupport(mr)) continue;
+                    var mf = mr.GetComponent<MeshFilter>(); if (!mf || !mf.sharedMesh || mr.GetComponent<Collider>()) continue;
+                    var mc = mr.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; added.Add(mc); owner[mc] = go;
+                }
+                Physics.SyncTransforms();
+            }
+
             public void Dispose()
             {
                 foreach (var mc in added) if (mc) Object.DestroyImmediate(mc);
@@ -100,6 +113,15 @@ namespace Scrun.Experiments.EditorTools
                 if (!float.IsNaN(best)) { y = best; return true; }
                 if (!float.IsNaN(lowAbove)) { y = lowAbove; name = "(묻힘)"; return true; }
                 y = p.y; return false;
+            }
+
+            // 카메라에서 물체의 점까지 가리는 것 없이 보이는지(처음 맞은 것이 그 물체)
+            public bool SeenFrom(Vector3 cam, Vector3 target, GameObject go)
+            {
+                var dir = target - cam; float dist = dir.magnitude; if (dist < 0.5f) return true;
+                if (!Physics.Raycast(cam, dir / dist, out var h, dist + 0.5f)) return true;
+                if (owner.TryGetValue(h.collider, out var ow) && ow == go) return true;
+                return h.distance > dist - 0.6f;   // 물체 바로 앞 면은 물체 것으로 침
             }
 
             // 받침 물체(바위섬 등)의 윗면에서 가장 평평하고 높은 곳: 테두리 상자 위로 0.4m 격자 광선, 그 물체에 맞은 높이 − 주변 높낮이 차
@@ -142,17 +164,18 @@ namespace Scrun.Experiments.EditorTools
                 float band = Mathf.Max(0.15f, 0.04f * it.height);
                 var bottom = ws.Where(v => v.y < minY + band).ToList();
                 if (bottom.Count > 80) { var sel = new List<Vector3>(); for (int i = 0; i < 80; i++) sel.Add(bottom[i * bottom.Count / 80]); bottom = sel; }
-                var gaps = new List<float>(); var sup = new Dictionary<string, int>(); int voids = 0;
+                var gaps = new List<float>(); var sup = new Dictionary<string, int>(); int voids = 0, nones = 0;
                 foreach (var v in bottom)
                 {
                     // 바로 아래에 아무것도 없으면(골짜기 끝·허공) 빈 곳으로 셈
                     bool below = false;
                     foreach (var h in Physics.RaycastAll(new Ray(v + Vector3.up * 0.05f, Vector3.down), 400f)) { if (owner.TryGetValue(h.collider, out var ow) && ow == go) continue; if (noWater && IsWater(h.collider)) continue; below = true; break; }
                     if (!below) voids++;
-                    if (!Support(v, go, out float y, out string bn)) { gaps.Add(99f); continue; }
+                    if (!Support(v, go, out float y, out string bn)) { gaps.Add(99f); nones++; continue; }
                     gaps.Add(v.y - y); sup[bn] = sup.TryGetValue(bn, out var c0) ? c0 + 1 : 1;
                 }
-                it.voidFrac = voids / (float)bottom.Count;
+                it.voidFrac = voids / (float)bottom.Count;   // 바로 아래가 빔(묻힌 바닥도 여기 듦)
+                it.noneFrac = nones / (float)bottom.Count;   // 위아래 어디에도 면이 없음(진짜 허공)
                 gaps.Sort(); it.minGap = gaps[0]; it.medGap = gaps[gaps.Count / 2]; it.p30 = gaps[(int)(gaps.Count * 0.3f)];
                 it.under = gaps.Count(g => g > 0.3f) / (float)gaps.Count;
                 it.support = sup.Count > 0 ? sup.OrderByDescending(kv => kv.Value).First().Key : "(아래 없음)";

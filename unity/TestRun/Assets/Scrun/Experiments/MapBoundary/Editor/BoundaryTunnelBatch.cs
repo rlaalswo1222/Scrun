@@ -76,6 +76,41 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "saveground") { Debug.Log("[경계 배치] " + GroundFixTools.ApplyAndSave()); return; }
             if (mode == "rockdbg") { Debug.Log("[경계 배치] " + GroundFixTools.DebugRock(Env("BT_NAME", "FOR05_mossy_rock_a_1690"))); return; }
             if (mode == "groundview") { KeepQuality(() => { QualitySettings.SetQualityLevel(0, true); var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/groundfix")); var r = Setup(12f); var lk = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include); var spots = Env("BT_SPOTS", "1350,1530,1655,1900,2280,2700").Split(','); for (int pass = 0; pass < 2; pass++) { if (pass == 1) GroundFixTools.Preview(out _); Pose(r, float.Parse(spots[0]), 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png")); foreach (var x in spots) { float s = float.Parse(x); Pose(r, s, 0.11f); LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "view_now_" : "view_fix_") + ((int)s).ToString("0000") + ".png")); } } GroundFixTools.Remove(); Shader.SetGlobalFloat("_ScrunReflectOn", 0f); Debug.Log("[경계 배치] 달리는 화면 전후 → " + dir); }); return; }
+            if (mode == "placecheck")
+            {
+                // 광선 방식 배치 도구 확인(12/01): 꾸미기(구간 0–4)·경계 꾸미기(5곳)를 메모리에서 다시 놓고 전수 검사. 저장 안 함
+                string plog = "";
+                for (int z = 0; z <= 4; z++) plog += ZoneDressTools.Preview(z) + " / ";
+                foreach (var h in BoundaryTunnelTools.Hybrids) plog += h.name + " " + BoundaryTunnelTools.PreviewH(h.name).Split('→')[^1] + " / ";
+                var items = MapAuditTools.Run(out string alog);
+                int dressN = 0, bad = 0; var sbp = new System.Text.StringBuilder();
+                foreach (var it in items)
+                {
+                    if (!(it.path.Contains("/Dress_Z") || it.path.Contains("/Dressing/"))) continue;
+                    dressN++; var note = MapAuditTools.Classify(it);
+                    if (note == "뜸" || note == "반쯤 뜸") { bad++; it.note = note; sbp.Append(MapAuditTools.Line(it) + "\n"); }
+                }
+                var dirp = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/audit")); Directory.CreateDirectory(dirp);
+                File.WriteAllText(Path.Combine(dirp, "placecheck.txt"), plog + "\n꾸미기 물체 " + dressN + "개 중 뜸·반쯤 뜸 " + bad + "\n" + sbp);
+                Debug.Log("[경계 배치] " + plog + " → 꾸미기 물체 " + dressN + "개 중 뜸·반쯤 뜸 " + bad);
+                return;
+            }
+            if (mode == "visaudit") { KeepQuality(() => Debug.Log("[경계 배치] " + VisAudit())); return; }
+            if (mode == "spotfix") { KeepQuality(() => Debug.Log("[경계 배치] " + SpotFix(false))); return; }
+            if (mode == "savespots") { Debug.Log("[경계 배치] " + SpotFix(true)); return; }
+            if (mode == "onespot") { KeepQuality(() => Debug.Log("[경계 배치] " + OneSpot(false))); return; }
+            if (mode == "saveonespot") { Debug.Log("[경계 배치] " + OneSpot(true)); return; }
+            if (mode == "hidekit")
+            {
+                // 어울리지 않는 Kit 물체 숨기기(12/01 상준 "숲 오두막, 오히려 없는 게 나을 정도로 뜬금없음"). 지우지 않고 꺼서 되돌릴 수 있게.
+                //  BT_NAME(정확한 이름), BT_UNDER(부모 이름, 기본 SL_Kit), BT_SAVE=1이면 저장
+                string nm = Env("BT_NAME", "FOR06_glass_cabin"), under = Env("BT_UNDER", "SL_Kit"); int n = 0; string where = "";
+                foreach (var x in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+                    if (x.name == nm && x.parent && x.parent.name == under && x.gameObject.activeSelf) { x.gameObject.SetActive(false); n++; MapCleanupTools.Locate(x.position, out float hs, out float hd, out _); where += (int)hs + "m 옆 " + hd.ToString("+0;-0") + "m "; }
+                string res = nm + " " + n + "개 숨김(" + where + ")";
+                if (Env("BT_SAVE", "0") == "1") { var sc = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(sc); res = (EditorSceneManager.SaveScene(sc) ? "저장함 " : "저장 실패 ") + res; }
+                Debug.Log("[경계 배치] " + res); return;
+            }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
             // save600·saveall(옛 안 저장)은 뺌: 합친 안의 섞임 값을 덮어씀(리뷰 #166). 저장은 savehybrid
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
@@ -501,6 +536,290 @@ namespace Scrun.Experiments.EditorTools
                 }
                 if (pass == 1) GroundFixTools.Remove();
             }
+            return log + " → " + dir;
+        }
+
+        // 길에서 보이는가 검사(12/01 상준 "오두막이 저렇게 숨겨져 있으면, 에셋을 적절한 위치에 두는 것도 중요").
+        //  러너 따라가는 카메라를 10m마다 놓고(물체 250m 앞부터 20m 지날 때까지), 물체가 화면에서 차지하는 높이 비율 × 가려지지 않은 점 비율.
+        //  가장 잘 보일 때 값(peak)과 잘 보이는 장면 수(높이 3% 넘고 절반 넘게 안 가려짐) → art/review_1201/audit/visibility.txt
+        static readonly string[] Heroes = { "cabin", "habitat", "hangar", "dome", "station", "corridor", "rover", "lander", "dish", "antenna", "telescope", "rocket", "MARS06", "arch", "ice_cave", "canopy_tree", "giant_tree", "overhang", "SKY01", "SKY03", "MOON01" };
+        static string VisAudit()
+        {
+            var r = Setup(12f); var t = r.track; var cam = r.cam;
+            var rows = new System.Collections.Generic.List<(string line, bool hero, float peak, int good)>();
+            using (var ses = new MapAuditTools.Session())
+            {
+                foreach (var go in ses.kits)
+                {
+                    var it = ses.Measure(go); if (it == null || it.intended) continue;
+                    var rs = go.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds);
+                    var pts = new System.Collections.Generic.List<Vector3> { b.center, b.center + Vector3.up * b.extents.y * 0.6f };
+                    foreach (var sx in new[] { -0.6f, 0.6f }) foreach (var sz in new[] { -0.6f, 0.6f }) pts.Add(b.center + new Vector3(b.extents.x * sx, 0f, b.extents.z * sz));
+                    float peak = 0f; int good = 0; float bestS = -1f;
+                    for (float s = it.s - 250f; s <= it.s + 20f; s += 10f)
+                    {
+                        float sm = Mathf.Repeat(s, t.LapLength);
+                        var p = t.GetPoint(Mathf.Repeat(sm - r.dist, t.LapLength)) + Vector3.up * r.hgt;
+                        var at = t.GetPoint(Mathf.Repeat(sm + r.ahead, t.LapLength)) + Vector3.up * r.lookH;
+                        cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(at - p, Vector3.up));
+                        var vc = cam.WorldToViewportPoint(b.center); if (vc.z <= 0f || vc.x < -0.1f || vc.x > 1.1f || vc.y < -0.1f || vc.y > 1.1f) continue;
+                        var top = cam.WorldToViewportPoint(new Vector3(b.center.x, b.max.y, b.center.z)); var bot = cam.WorldToViewportPoint(new Vector3(b.center.x, b.min.y, b.center.z));
+                        float h = Mathf.Clamp01(Mathf.Abs(top.y - bot.y));
+                        int seen = 0; foreach (var q in pts) if (ses.SeenFrom(p, q, go)) seen++;
+                        float vis = h * seen / pts.Count;
+                        if (vis > peak) { peak = vis; bestS = sm; }
+                        if (h > 0.03f && seen * 2 > pts.Count) good++;
+                    }
+                    bool hero = System.Array.Exists(Heroes, k => go.name.Contains(k));
+                    rows.Add(((hero ? "★ " : "  ") + "최대 " + (peak * 100f).ToString("0.0") + "% 잘 보임 " + good + "장 | s" + it.s.ToString("0000") + " d" + it.d.ToString("+0;-0") + " 높이 " + it.height.ToString("0") + "m" + (bestS >= 0 ? " (가장 잘 보이는 곳 " + (int)bestS + "m)" : "") + " | " + it.path, hero, peak, good));
+                }
+            }
+            rows.Sort((a, c) => a.peak.CompareTo(c.peak));
+            var sb = new System.Text.StringBuilder("길에서 보이는가(러너 카메라 10m마다, 화면 높이 비율 × 안 가려진 비율). ★ = 건물·탈것·랜드마크\n\n[★ 잘 안 보이는 것]\n");
+            foreach (var rw in rows) if (rw.hero && (rw.peak < 0.03f || rw.good < 2)) sb.Append(rw.line + "\n");
+            sb.Append("\n[★ 전체]\n"); foreach (var rw in rows) if (rw.hero) sb.Append(rw.line + "\n");
+            sb.Append("\n[그 밖에 거의 안 보이는 것(최대 1% 미만)]\n"); foreach (var rw in rows) if (!rw.hero && rw.peak < 0.01f) sb.Append(rw.line + "\n");
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/audit")); Directory.CreateDirectory(dir);
+            File.WriteAllText(Path.Combine(dir, "visibility.txt"), sb.ToString());
+            int heroes = rows.FindAll(x => x.hero).Count, hidden = rows.FindAll(x => x.hero && (x.peak < 0.03f || x.good < 2)).Count, tiny = rows.FindAll(x => !x.hero && x.peak < 0.01f).Count;
+            return "물체 " + rows.Count + "개, 건물·탈것·랜드마크 " + heroes + "개 중 잘 안 보임 " + hidden + ", 그 밖에 거의 안 보임 " + tiny + " → " + dir;
+        }
+
+        // 숨은 건물·탈것 자리 옮기기(12/01 상준 "에셋을 적절한 위치에 두는 것도 중요"): 길에서 잘 안 보이는(최대 화면 높이 6% 미만) 건물·탈것을
+        //  근처(앞뒤 60m, 양옆 12–90m)에서 평평하고, 물·크레바스·길이 아니고, 다른 물체와 안 겹치고, 길에서 오래 잘 보이는 자리로 옮겨 땅에 앉힘.
+        //  save=false: 전·후 사진(art/review_1201/spots/), true: 장면 저장. 랜드마크 조각·연결 통로는 뺌
+        static float VisScore(MapAuditTools.Session ses, Rig r, GameObject go, Bounds b, float s0, out float peak, out float bestS)
+        {
+            var t = r.track; var cam = r.cam; peak = 0f; bestS = -1f; float sum = 0f;
+            var pts = new System.Collections.Generic.List<Vector3> { b.center, b.center + Vector3.up * b.extents.y * 0.6f };
+            foreach (var sx in new[] { -0.6f, 0.6f }) foreach (var sz in new[] { -0.6f, 0.6f }) pts.Add(b.center + new Vector3(b.extents.x * sx, 0f, b.extents.z * sz));
+            for (float s = s0 - 250f; s <= s0 + 20f; s += 10f)
+            {
+                float sm = Mathf.Repeat(s, t.LapLength);
+                var p = t.GetPoint(Mathf.Repeat(sm - r.dist, t.LapLength)) + Vector3.up * r.hgt;
+                var at = t.GetPoint(Mathf.Repeat(sm + r.ahead, t.LapLength)) + Vector3.up * r.lookH;
+                cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(at - p, Vector3.up));
+                var vc = cam.WorldToViewportPoint(b.center); if (vc.z <= 0f || vc.x < 0f || vc.x > 1f || vc.y < 0f || vc.y > 1f) continue;
+                var top = cam.WorldToViewportPoint(new Vector3(b.center.x, b.max.y, b.center.z)); var bot = cam.WorldToViewportPoint(new Vector3(b.center.x, b.min.y, b.center.z));
+                float h = Mathf.Clamp01(Mathf.Abs(top.y - bot.y)); int seen = 0; foreach (var q in pts) if (ses.SeenFrom(p, q, go)) seen++;
+                float vis = h * seen / pts.Count; sum += Mathf.Min(vis, 0.12f);   // 너무 가까워 커지는 한 장보다 오래 보이는 쪽
+                if (vis > peak) { peak = vis; bestS = sm; }
+            }
+            return sum;
+        }
+
+        static readonly System.Collections.Generic.List<(Transform t, Vector3 pos)> spotMoved = new System.Collections.Generic.List<(Transform, Vector3)>();
+        static readonly System.Collections.Generic.List<GameObject> spotHidden = new System.Collections.Generic.List<GameObject>();
+        static string SpotFix(bool save)
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/spots")); Directory.CreateDirectory(dir);
+            if (!save) foreach (var f in Directory.GetFiles(dir, "*.png")) File.Delete(f);
+            var r = Setup(12f); var t = r.track; string log = ""; spotMoved.Clear(); spotHidden.Clear();
+            var views = new System.Collections.Generic.List<(string n, float sOld, float sNew)>();
+            using (var ses = GroundPlace.Begin())
+            {
+                var targets = new System.Collections.Generic.List<(GameObject go, MapAuditTools.Item it, float peak)>();
+                foreach (var go in ses.kits)
+                {
+                    if (!System.Array.Exists(Heroes, k => go.name.Contains(k))) continue;
+                    var it = ses.Measure(go); if (it == null || it.intended) continue;
+                    var path = it.path; if (path.Contains("/Landmarks_") || path.Contains("/Movers_") || go.name.Contains("corridor") || path.StartsWith("Zone_Z0_") || path.StartsWith("Boundary_0000") || path.StartsWith("Boundary_0600")) continue;
+                    if (go.name.Contains("giant_tree") || go.name.Contains("canopy_tree")) continue;   // 숲 나무는 서로 가리는 게 자연스러움(1차에 호숫가로 건너가 이상했음)
+                    var rs = go.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds);
+                    VisScore(ses, r, go, b, it.s, out float pk, out _);
+                    bool asked = go.name == "FOR06_glass_cabin";   // 상준이 짚은 숲속 오두막(1480m, 나무에 가림)
+                    if (pk < 0.03f || asked) targets.Add((go, it, pk));
+                }
+                // 같은 에셋이 근처(60m)에 잘 보이게 있으면 숨은 쪽은 옮기지 않고 숨김(화성 협곡 바닥 아치 900m ↔ 잘 보이는 아치 905m)
+                var peaks = new System.Collections.Generic.Dictionary<GameObject, float>();
+                foreach (var go in ses.kits)
+                {
+                    if (!System.Array.Exists(Heroes, k => go.name.Contains(k))) continue;
+                    var it = ses.Measure(go); if (it == null) continue;
+                    var rs = go.GetComponentsInChildren<Renderer>(); var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds);
+                    VisScore(ses, r, go, b, it.s, out float pk, out _); peaks[go] = pk;
+                }
+                // 다른 물체와 겹침: 바닥 위 상자(조금 줄임)가 땅·물·크레바스 겉면 말고 다른 것에 닿으면 겹침
+                bool Overlaps(GameObject go, Bounds bb)
+                {
+                    var c = bb.center + Vector3.up * 0.6f; var e = bb.extents * 0.9f; e.y = Mathf.Max(0.2f, e.y - 0.6f);
+                    foreach (var col in Physics.OverlapBox(c, e))
+                    {
+                        if (col.transform.IsChildOf(go.transform)) continue;
+                        string n = col.name; if (n.StartsWith("SL_Ground") || n.StartsWith("SL_Lake") || n.StartsWith("CrevasseSkin") || n.StartsWith("SL_FarRidge")) continue;
+                        return true;
+                    }
+                    return false;
+                }
+                foreach (var (go, it0, pk0) in targets)
+                {
+                    string asset = it0.asset; GameObject twin = null;
+                    foreach (var kv in peaks) if (kv.Key != go && kv.Value >= 0.06f && kv.Key.name.StartsWith(asset) && Vector3.Distance(kv.Key.transform.position, go.transform.position) < 60f) twin = kv.Key;
+                    if (twin) { spotHidden.Add(go); go.SetActive(false); log += go.name + " " + (int)it0.s + "m: 근처 " + twin.name + "가 잘 보여 숨김; "; continue; }
+                    var start = go.transform.position; var rs = go.GetComponentsInChildren<Renderer>();
+                    Bounds B() { var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds); return b; }
+                    var b0 = B(); float base0 = VisScore(ses, r, go, b0, it0.s, out _, out float bs0);
+                    float minD = 14f + 1.2f * Mathf.Max(b0.extents.x, b0.extents.z);   // 큰 건 길에서 더 떨어지게(1차: 격납고·접시가 길 옆 12m에 붙었음)
+                    float bestScore = base0 * 1.3f + 0.01f; Vector3 bestPos = start; float bestSNew = bs0;
+                    for (float ds = -60f; ds <= 60f; ds += 6f)
+                        for (float dd = minD; dd <= 90f; dd += 6f)
+                            foreach (var side in new[] { -1f, 1f })
+                            {
+                                float s = Mathf.Repeat(it0.s + ds, t.LapLength); var rp = t.GetPoint(s) + t.GetRight(s) * (side * dd);
+                                if (s > 1800f && s < 2425f && side > 0f && dd < 26f) continue;   // 크레바스
+                                if (!ses.Support(rp + Vector3.up * 3f, go, out float gy, out string gn) || gn.StartsWith("SL_Lake")) continue;
+                                go.transform.position = start + new Vector3(rp.x - it0.bottom.x, gy - it0.bottom.y, rp.z - it0.bottom.z); Physics.SyncTransforms();
+                                var m = ses.Measure(go); if (m == null || m.noneFrac > 0.2f || m.medGap - m.minGap > Mathf.Max(0.8f, 0.2f * m.height)) continue;
+                                var bb = B(); if (Overlaps(go, bb)) continue;
+                                float sc = VisScore(ses, r, go, bb, s, out _, out float bsN) - 0.002f * Mathf.Abs(ds);
+                                if (sc > bestScore) { bestScore = sc; bestPos = go.transform.position; bestSNew = bsN; }
+                            }
+                    go.transform.position = bestPos; Physics.SyncTransforms();
+                    if (bestPos == start) { log += go.name + " 더 나은 자리 없음; "; continue; }
+                    GroundPlace.Snap(ses, go);
+                    spotMoved.Add((go.transform, start));
+                    var mi = ses.Measure(go);
+                    log += go.name + " " + (int)it0.s + "m d" + it0.d.ToString("+0;-0") + " → " + (int)mi.s + "m d" + mi.d.ToString("+0;-0") + " (보임 " + base0.ToString("0.00") + "→" + bestScore.ToString("0.00") + "); ";
+                    views.Add((go.name, bs0 >= 0 ? bs0 : it0.s - 60f, bestSNew >= 0 ? bestSNew : mi.s - 60f));
+                }
+            }
+            if (save)
+            {
+                // 재는 동안 카메라·러너를 옮기고 러너 모습을 굳힌 물체(Baked_)를 만들어서, 그대로 저장하면 그것까지 들어감(12/01 첫 저장에서 겪음)
+                //  → 옮길 자리만 적어 두고 장면을 새로 열어 그 물체들에만 적용해 저장
+                // SL_Kit 아래에는 이름이 같은 물체가 여럿이라 형제 순번까지 붙여 하나만 고름
+                string Path0(Transform x) { string p = x.name + "#" + x.GetSiblingIndex(); for (var q = x.parent; q; q = q.parent) p = q.name + "#" + q.GetSiblingIndex() + "/" + p; return p; }
+                var moves = new System.Collections.Generic.List<(string path, Vector3 pos, Quaternion rot)>(); var hides = new System.Collections.Generic.List<string>();
+                foreach (var (tr, _) in spotMoved) if (tr) moves.Add((Path0(tr), tr.position, tr.rotation));
+                foreach (var g in spotHidden) if (g) hides.Add(Path0(g.transform));
+                spotMoved.Clear(); spotHidden.Clear(); rig = null;
+                var path = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path;
+                var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(path, UnityEditor.SceneManagement.OpenSceneMode.Single);
+                var all = Object.FindObjectsByType<Transform>(FindObjectsInactive.Include); int applied = 0;
+                foreach (var x in all)
+                {
+                    string px = Path0(x);
+                    foreach (var mv in moves) if (mv.path == px) { x.SetPositionAndRotation(mv.pos, mv.rot); applied++; }
+                    if (hides.Contains(px)) { x.gameObject.SetActive(false); applied++; }
+                }
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                return (UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene) ? "저장함(새로 연 장면에 " + applied + "개 적용) " : "저장 실패 ") + log;
+            }
+            // 전·후: 새 자리를 가장 잘 보는 길 위치에서(전 = 원래 자리에 있을 때 같은 화면)
+            if (views.Count > 0) { Pose(r, views[0].sNew, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png")); }
+            var lk = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include);
+            for (int pass = 1; pass >= 0; pass--)
+            {
+                for (int i = 0; i < views.Count; i++) { Pose(r, views[i].sNew, 0.05f); LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 1 ? "a_" : "b_") + i.ToString("00") + "_" + views[i].n + ".png")); }
+                if (pass == 1) { foreach (var (tr, p) in spotMoved) if (tr) tr.position = p; foreach (var g in spotHidden) if (g) g.SetActive(true); Physics.SyncTransforms(); }
+            }
+            Shader.SetGlobalFloat("_ScrunReflectOn", 0f);
+            File.WriteAllText(Path.Combine(dir, "spots.txt"), log.Replace("; ", "\n"));
+            return "옮긴 것 " + views.Count + ": " + log + " → " + dir;
+        }
+
+        // 물체 하나를 넓은 범위에서 트인 자리로(12/01 상준 "숲 오두막 트인 곳으로 옮겨"). BT_SPOT_NAME(정확한 이름, SL_Kit 우선),
+        //  BT_SPOT_S0–S1 맵 거리, 양옆 BT_SPOT_DMIN–DMAX. 창 불빛(WindowLights)이 있으면 창이 길을 보게 돌림.
+        //  후보 5곳(서로 25m 넘게 떨어짐)을 각자 가장 잘 보이는 길 위치에서 찍음 → art/review_1201/onespot/. BT_SPOT_PICK으로 고름(기본 0 = 점수 1등)
+        static void FaceRoad(GameObject go, Vector3 pivot, SplineTrack t)
+        {
+            var wl = go.transform.Find("WindowLights"); if (!wl) return;
+            var mf = wl.GetComponent<MeshFilter>(); if (!mf || !mf.sharedMesh) return;
+            var nn = Vector3.zero; foreach (var nv in mf.sharedMesh.normals) nn += wl.TransformDirection(nv); nn.y = 0f; if (nn.sqrMagnitude < 1e-4f) return;
+            MapCleanupTools.Locate(pivot, out float s, out _, out _);
+            var rp = t.GetPoint(Mathf.Repeat(s + 25f, t.LapLength)) - pivot; rp.y = 0f;   // 조금 앞 길(달려오며 보이게)
+            go.transform.RotateAround(pivot, Vector3.up, Vector3.SignedAngle(nn, rp, Vector3.up));
+        }
+
+        static string OneSpot(bool save)
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/onespot")); Directory.CreateDirectory(dir);
+            if (!save) foreach (var f in Directory.GetFiles(dir, "*.png")) File.Delete(f);
+            string name = Env("BT_SPOT_NAME", "FOR06_glass_cabin"); float S0 = float.Parse(Env("BT_SPOT_S0", "1230")), S1 = float.Parse(Env("BT_SPOT_S1", "1780"));
+            float DMIN = float.Parse(Env("BT_SPOT_DMIN", "12")), DMAX = float.Parse(Env("BT_SPOT_DMAX", "70")); int pick = int.Parse(Env("BT_SPOT_PICK", "0"));
+            var r = Setup(12f); var t = r.track; string log = "";
+            var cands = new System.Collections.Generic.List<(Vector3 pos, Quaternion rot, float score, float sBest, float s, float d)>();
+            Vector3 startPos; Quaternion startRot; GameObject go = null; float baseScore, baseBest;
+            using (var ses = GroundPlace.Begin())
+            {
+                foreach (var k in ses.kits) if (k.name == name && (!go || k.transform.parent.name == "SL_Kit")) go = k;
+                if (!go) return "없음 " + name;
+                startPos = go.transform.position; startRot = go.transform.rotation;
+                var rs = go.GetComponentsInChildren<Renderer>();
+                Bounds B() { var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds); return b; }
+                var it0 = ses.Measure(go); baseScore = VisScore(ses, r, go, B(), it0.s, out _, out baseBest);
+                bool Overlaps(Bounds bb)
+                {
+                    var c = bb.center + Vector3.up * 0.6f; var e = bb.extents * 0.9f; e.y = Mathf.Max(0.2f, e.y - 0.6f);
+                    foreach (var col in Physics.OverlapBox(c, e)) { if (col.transform.IsChildOf(go.transform)) continue; string n = col.name; if (n.StartsWith("SL_Ground") || n.StartsWith("SL_Lake") || n.StartsWith("CrevasseSkin") || n.StartsWith("SL_FarRidge")) continue; return true; }
+                    return false;
+                }
+                float minD = Mathf.Max(DMIN, 10f + 1.2f * Mathf.Max(B().extents.x, B().extents.z));
+                for (float s = S0; s <= S1; s += 6f)
+                    for (float dd = minD; dd <= DMAX; dd += 5f)
+                        foreach (var side in new[] { -1f, 1f })
+                        {
+                            var rp = t.GetPoint(s) + t.GetRight(s) * (side * dd);
+                            if (!ses.Support(rp + Vector3.up * 3f, go, out float gy, out string gn) || gn.StartsWith("SL_Lake")) continue;
+                            go.transform.SetPositionAndRotation(startPos, startRot);
+                            var m0 = ses.Measure(go);
+                            go.transform.position += new Vector3(rp.x - m0.bottom.x, gy - m0.bottom.y, rp.z - m0.bottom.z); Physics.SyncTransforms();
+                            FaceRoad(go, rp, t); Physics.SyncTransforms();
+                            var m = ses.Measure(go); if (m == null || m.noneFrac > 0.2f || m.medGap - m.minGap > Mathf.Max(0.8f, 0.2f * m.height)) continue;
+                            var bb = B(); if (Overlaps(bb)) continue;
+                            float sc = VisScore(ses, r, go, bb, s, out _, out float bsN);
+                            cands.Add((go.transform.position, go.transform.rotation, sc, bsN, s, side * dd));
+                        }
+                cands.Sort((a, c) => c.score.CompareTo(a.score));
+                var top = new System.Collections.Generic.List<(Vector3 pos, Quaternion rot, float score, float sBest, float s, float d)>();
+                foreach (var c in cands) { bool far = true; foreach (var q in top) if (Vector3.Distance(q.pos, c.pos) < 25f) far = false; if (far) top.Add(c); if (top.Count >= 5) break; }
+                cands = top;
+                for (int i = 0; i < cands.Count; i++) log += "후보 " + i + ": " + (int)cands[i].s + "m 옆 " + cands[i].d.ToString("+0;-0") + "m 보임 " + cands[i].score.ToString("0.00") + "; ";
+                log = "지금 " + (int)it0.s + "m 옆 " + it0.d.ToString("+0;-0") + "m 보임 " + baseScore.ToString("0.00") + "; " + log;
+                if (cands.Count == 0) { go.transform.SetPositionAndRotation(startPos, startRot); return log + "후보 없음"; }
+                // 고른 후보에 놓고 땅에 맞춤
+                go.transform.SetPositionAndRotation(cands[Mathf.Min(pick, cands.Count - 1)].pos, cands[Mathf.Min(pick, cands.Count - 1)].rot); Physics.SyncTransforms();
+                // 후보 점수를 잴 때 이미 땅 높이·평평함을 봤으니 옆으로 옮기지 않고 높이만 맞춤(Snap의 평평한 자리 찾기가 오두막을 나무 뒤로 8m 옮겼음)
+                var mm = ses.Measure(go); go.transform.position -= Vector3.up * GroundPlace.Drop(go, mm); Physics.SyncTransforms();
+                var mf2 = ses.Measure(go); log += "고른 후보 " + pick + " 놓은 자리 " + (int)mf2.s + "m 옆 " + mf2.d.ToString("+0.0;-0.0") + "m 틈 " + mf2.minGap.ToString("0.00") + "/" + mf2.medGap.ToString("0.00") + "; ";
+            }
+            var finalPos = go.transform.position; var finalRot = go.transform.rotation;
+            if (save)
+            {
+                string Path0(Transform x) { string p = x.name + "#" + x.GetSiblingIndex(); for (var q = x.parent; q; q = q.parent) p = q.name + "#" + q.GetSiblingIndex() + "/" + p; return p; }
+                string gp = Path0(go.transform); rig = null;
+                var scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().path, UnityEditor.SceneManagement.OpenSceneMode.Single);
+                int applied = 0; foreach (var x in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include)) if (Path0(x) == gp) { x.SetPositionAndRotation(finalPos, finalRot); applied++; }
+                UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+                return (applied == 1 && UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene) ? "저장함(후보 " + pick + ") " : "저장 실패(" + applied + ") ") + log;
+            }
+            // 사진: 지금 자리(가장 잘 보이는 길 위치) + 후보마다
+            var lk = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include);
+            if (Env("BT_SPOT_VIEWS", "").Length > 0)
+            {
+                // 고른 후보로 놓은 상태에서 길 여러 곳 + 바로 옆
+                go.transform.SetPositionAndRotation(finalPos, finalRot);
+                foreach (var sv in Env("BT_SPOT_VIEWS", "").Split(',')) { float s = float.Parse(sv); Pose(r, s, 0.05f); LakeReflect(lk); LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, "pick" + pick + "_" + (int)s + ".png")); }
+                MapCleanupTools.Locate(finalPos, out float fs, out _, out _);
+                Pose(r, fs, 0f); var pp = t.GetPoint(Mathf.Repeat(fs - 12f, t.LapLength)) + Vector3.up * 2f; var rsF = go.GetComponentsInChildren<Renderer>(); var bF = rsF[0].bounds; foreach (var x in rsF) bF.Encapsulate(x.bounds);
+                r.cam.transform.SetPositionAndRotation(pp, Quaternion.LookRotation(bF.center - pp, Vector3.up)); Render(r.cam, 1278, 589, Path.Combine(dir, "pick" + pick + "_near.png"));
+                go.transform.SetPositionAndRotation(startPos, startRot); Shader.SetGlobalFloat("_ScrunReflectOn", 0f);
+                return log + " → 고른 후보 " + pick + " 사진";
+            }
+            Pose(r, baseBest >= 0 ? baseBest : 1440f, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+            go.transform.SetPositionAndRotation(startPos, startRot);
+            Pose(r, baseBest >= 0 ? baseBest : 1440f, 0.05f); LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, "now.png"));
+            for (int i = 0; i < cands.Count; i++)
+            {
+                go.transform.SetPositionAndRotation(cands[i].pos, cands[i].rot);
+                float sv = cands[i].sBest >= 0 ? cands[i].sBest : cands[i].s - 60f;
+                Pose(r, sv, 0.05f); LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, "c" + i + "_" + (int)sv + ".png"));
+            }
+            go.transform.SetPositionAndRotation(startPos, startRot);
+            Shader.SetGlobalFloat("_ScrunReflectOn", 0f);
+            File.WriteAllText(Path.Combine(dir, "candidates.txt"), log.Replace("; ", "\n"));
             return log + " → " + dir;
         }
 

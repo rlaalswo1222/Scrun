@@ -418,6 +418,8 @@ namespace Scrun.Experiments.EditorTools
             var parent = new GameObject("Dressing").transform; parent.SetParent(root, false);
             GameObject last = null; int n = 0;
             float lap = track.LapLength;
+            var ses = GroundPlace.Begin();   // 12/01: 땅·얹기를 실제 면 광선으로(GroundY·테두리 상자 꼭대기는 비탈·발판 난간에서 떴음)
+            try {
             foreach (var it in sp.dress)
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/" + it.a + "/" + it.a + ".fbx");
@@ -435,10 +437,15 @@ namespace Scrun.Experiments.EditorTools
                 // 길 옆 땅 소품(h 0)은 구간 땅 높이에(11/29: 숲·화성 땅이 길보다 높은 곳에서 묻혀 안 보였음)
                 if (!it.onTop && !topAlign && Mathf.Abs(it.h) < 0.01f && GroundY(Zone(s, lap), p, out float gy)) baseY = gy;
                 if (b.size.y > 0f) go.transform.position += Vector3.up * (topAlign ? baseY - b.max.y : baseY - b.min.y);
+                if (it.onTop && last) GroundPlace.OnTop(ses, go, last);
+                // 땅 소품: h ≤ 0은 땅에 맞춤(음수 h는 예전 GroundY 오차를 메우던 값이라 무시), h > 0은 일부러 띄운 것(해파리·비행선)
+                else if (!it.onTop && !topAlign && it.h <= 0.01f && !GroundPlace.Snap(ses, go)) { Object.DestroyImmediate(go); continue; }   // 크레바스·골 위
+                else ses.Add(go);
                 Recolor(go, sp, it.a);
                 if (!it.onTop) last = go;
                 n++;
             }
+            } finally { ses.Dispose(); }
             return n;
         }
 
