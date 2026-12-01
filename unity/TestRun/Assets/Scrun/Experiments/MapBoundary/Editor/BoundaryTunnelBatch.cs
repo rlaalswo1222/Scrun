@@ -38,6 +38,7 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "res") { KeepQuality(() => Debug.Log("[경계 배치] " + ResCompare())); return; }
             if (mode == "lap") { KeepQuality(() => Debug.Log("[경계 배치] " + Lap())); return; }
             if (mode == "meshparts") { Debug.Log("[경계 배치] " + MeshParts(Env("BT_ASSET", "V3_rocket"))); return; }
+            if (mode == "landspots") { KeepQuality(() => Debug.Log("[경계 배치] " + LandmarkSpots())); return; }
             if (mode == "movsaved") { KeepQuality(() => Debug.Log("[경계 배치] " + MoverSavedCheck())); return; }
             if (mode == "movers") { KeepQuality(() => Debug.Log("[경계 배치] " + MoverClips())); return; }
             if (mode == "savemovers")
@@ -49,6 +50,17 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "craters2") { KeepQuality(() => Debug.Log("[경계 배치] " + Craters2())); return; }
             if (mode == "lapsaved") { KeepQuality(() => { var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve(); Debug.Log("[경계 배치] 저장 장면 크레이터 " + (cr ? cr.craters.Count + "개 파인 꼭짓점 " + cr.Touched : "없음")); Debug.Log("[경계 배치] " + Lap()); if (cr) cr.Restore(); }); return; }
             if (mode == "lapfx") { KeepQuality(() => { Debug.Log("[경계 배치] " + ZoneDressTools.PreviewAll(true)); Debug.Log("[경계 배치] " + Lap()); var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Restore(); ZoneDressTools.IceWallPreview(false); ZoneDressTools.MoonGroundPreview(false); ZoneDressTools.PlanetsPreview(false); }); return; }
+            if (mode == "nomesa") { KeepQuality(() => Debug.Log("[경계 배치] " + NoMesaShots())); return; }
+            if (mode == "lmsurvey") { Debug.Log("[경계 배치] " + LandmarkTools.SetupKit() + LandmarkTools.Survey()); return; }
+            if (mode == "lmshots") { KeepQuality(() => Debug.Log("[경계 배치] " + LandmarkShots())); return; }
+            if (mode == "savelandmarks") { Debug.Log("[경계 배치] " + LandmarkTools.ApplyAndSave()); return; }
+            if (mode == "lmside") { KeepQuality(() => Debug.Log("[경계 배치] " + LandmarkSide())); return; }
+            if (mode == "lmvideo") { KeepQuality(() => Debug.Log("[경계 배치] " + LandmarkVideo())); return; }
+            if (mode == "lmground") { KeepQuality(() => Debug.Log("[경계 배치] " + LandmarkGround())); return; }
+            if (mode == "wallshots") { KeepQuality(() => Debug.Log("[경계 배치] " + WallShots())); return; }
+            if (mode == "savemarswall") { Debug.Log("[경계 배치] " + MarsWallTools.ApplyAndSave()); return; }
+            if (mode == "wallvideo") { KeepQuality(() => Debug.Log("[경계 배치] " + WallVideo())); return; }
+            if (mode == "lmwall") { Debug.Log("[경계 배치] " + WallDistance(float.Parse(Env("BT_S0", "620")), float.Parse(Env("BT_S1", "1180")))); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
             // save600·saveall(옛 안 저장)은 뺌: 합친 안의 섞임 값을 덮어씀(리뷰 #166). 저장은 savehybrid
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
@@ -144,6 +156,242 @@ namespace Scrun.Experiments.EditorTools
         }
 
         // 늘어나는 그리기: 터널(링·빛·판·출구 빛·번짐) + 꾸미기 렌더러·재질 칸 수(SRP 배처로 같은 셰이더끼리는 싸게 묶임)
+        // 600m 섞임 띠 메사 빼기 비교(11/30 상준 "메사 빼기"): 저장 장면 그대로 / 표에서 메사 뺀 것 → art/review_1130/nomesa/{now,nomesa}_s.png. 저장 안 함
+        static string NoMesaShots()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/nomesa")); Directory.CreateDirectory(dir);
+            var r = Setup(12f);
+            float[] spots = { 380f, 430f, 480f, 530f, 575f };
+            string log = "";
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += BoundaryTunnelTools.PreviewH("0600") + " / ";
+                int m = 0; var root = GameObject.Find("Boundary_0600");
+                if (root) foreach (Transform t in root.GetComponentsInChildren<Transform>(true)) if (t.name.StartsWith("MARS03_mesa") || t.name.StartsWith("MARS04_boulder")) m++;
+                log += (pass == 0 ? "저장 장면" : "뺀 것") + ": 0600 메사·바위 " + m + "개, " + DrawCalls("0600") + " / ";
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "now_" : "nomesa_") + ((int)s).ToString("0000") + ".png")); }
+            }
+            return log + dir;
+        }
+
+        // 랜드마크 비교(12/01): 저장 장면 그대로 / 랜드마크 놓은 것, 랜드마크마다 다가가는 4곳 → art/review_1201/landmarks/{now,lm}_<이름>_<s>.png. 저장 안 함
+        //  BT_LM=이름 일부(쉼표)로 몇 개만
+        static string LandmarkShots()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/landmarks")); Directory.CreateDirectory(dir);
+            var r = Setup(12f);
+            string only = Env("BT_LM", "");
+            var shots = new System.Collections.Generic.List<(string n, float s)>();
+            foreach (var it in LandmarkTools.Items)
+            {
+                if (only.Length > 0 && System.Array.TrueForAll(only.Split(','), o => !it.asset.Contains(o))) continue;
+                float[] rel = it.asset.StartsWith("MOON") ? new[] { -320f, -220f, -120f, -40f } : it.asset.StartsWith("FOR") ? new[] { -140f, -90f, -45f, -15f } : it.asset.StartsWith("MARS") ? new[] { -60f, -25f, 10f, 50f } : new[] { -110f, -55f, -25f, -8f };
+                foreach (var d in rel) shots.Add((it.asset, it.s + d));
+            }
+            string log = LandmarkTools.SetupKit() + " / ";
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += LandmarkTools.Preview() + " / " + LandmarkTools.Clearance() + " / ";
+                Pose(r, shots[0].s, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var sh in shots) { Pose(r, sh.s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "now_" : "lm_") + sh.n + "_" + ((int)sh.s).ToString("0000") + ".png")); }
+            }
+            LandmarkTools.Remove();
+            return log + dir;
+        }
+
+        // 랜드마크 달리는 영상(12/01 상준 "퀄리티 측면에서 어색하지 않은지 영상으로"): 폰 품질, 12 km/h 실제 빠르기, 초당 24장, 움직이는 연출·크레이터 포함
+        //  → art/review_1201/lmvideo/<장면>/f_####.png. 장면 저장 안 함
+        static string LandmarkVideo()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            string log = LandmarkTools.SetupKit() + LandmarkTools.Preview() + " / ";
+            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve();
+            var r = Setup(12f); float fps = float.Parse(Env("BT_FPS", "24")), v = 12f / 3.6f * r.runner.WorldScale;
+            var clips = new (string n, float s0, float s1)[] { ("1_sky_station", 250f, 372f), ("2_forest_tree", 1420f, 1540f), ("3_ice_wave", 2000f, 2092f), ("4_moon_telescope", 2490f, 2690f) };
+            var only = Env("BT_CLIPS", "");
+            foreach (var c in clips)
+            {
+                if (only.Length > 0 && !only.Contains(c.n)) continue;
+                var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/lmvideo", c.n)); Directory.CreateDirectory(dir);
+                foreach (var f in Directory.GetFiles(dir, "f_*.png")) File.Delete(f);
+                var movers = Object.FindObjectsByType<SpaceLoopMover>(FindObjectsInactive.Include);
+                foreach (var m in movers) { m.ResetMover(); if (m.kind == SpaceLoopMover.Kind.Loop) m.Tick(45f, c.s0); }
+                Pose(r, c.s0, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                int n = Mathf.CeilToInt((c.s1 - c.s0) / v * fps);
+                for (int i = 0; i < n; i++)
+                {
+                    float s = c.s0 + v * i / fps, dt = i == 0 ? 0f : 1f / fps;
+                    Pose(r, s, dt);
+                    foreach (var m in movers) if (m && m.gameObject.activeInHierarchy) m.Tick(dt, s);
+                    Render(r.cam, 960, 443, Path.Combine(dir, "f_" + i.ToString("0000") + ".png"));
+                }
+                log += c.n + " " + n + "장 / ";
+            }
+            if (cr) cr.Restore();
+            LandmarkTools.Remove();
+            return log + "속도 " + v.ToString("F2") + "m/s(세계 배율 " + r.runner.WorldScale + ")";
+        }
+
+        // 화성 벽 깎기 비교(12/01 상준 "화성 벽부터"): 저장 장면 그대로 / 골·버팀 바위 깎은 것, 달리는 화면 650–1150m 50m마다 + 벽 정면(길 오른쪽 가장자리에서 벽 쪽) 3곳
+        //  → art/review_1201/marswall/{now,wall}_<s>.png, face_{now,wall}_<s>.png. 저장 안 함
+        static string WallShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/marswall")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); var t = r.track; string log = "";
+            var spots = new System.Collections.Generic.List<float>(); for (float s = 650f; s <= 1150f; s += 50f) spots.Add(s);
+            float[] faces = { 790f, 930f, 1060f };
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += MarsWallTools.Preview() + " / ";
+                string tag = pass == 0 ? "now" : "wall";
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 960, 443, Path.Combine(dir, tag + "_" + ((int)s).ToString("0000") + ".png")); }
+                foreach (var s in faces)
+                {
+                    Pose(r, s, 0f);
+                    var p = t.GetPoint(s) + t.GetRight(s) * 5f + Vector3.up * 2.2f;
+                    var look = t.GetPoint(s + 25f) - t.GetRight(s + 25f) * 12f + Vector3.up * 14f;
+                    r.cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(look - p, Vector3.up));
+                    Render(r.cam, 960, 443, Path.Combine(dir, "face_" + tag + "_" + ((int)s).ToString("0000") + ".png"));
+                }
+            }
+            MarsWallTools.Remove();
+            return log + dir;
+        }
+
+        // 화성 벽 깎기 달리는 영상(12/01): 폰 품질, 12 km/h 실제 빠르기, 초당 24장, 움직이는 연출 포함 → art/review_1201/wallvideo/f_####.png. 저장 안 함
+        static string WallVideo()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            string log = MarsWallTools.Preview() + " / ";
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/wallvideo")); Directory.CreateDirectory(dir);
+            foreach (var f in Directory.GetFiles(dir, "f_*.png")) File.Delete(f);
+            var r = Setup(12f); float fps = 24f, v = 12f / 3.6f * r.runner.WorldScale;
+            float s0 = float.Parse(Env("BT_S0", "680")), s1 = float.Parse(Env("BT_S1", "1120"));
+            var movers = Object.FindObjectsByType<SpaceLoopMover>(FindObjectsInactive.Include);
+            foreach (var m in movers) { m.ResetMover(); if (m.kind == SpaceLoopMover.Kind.Loop) m.Tick(45f, s0); }
+            Pose(r, s0, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+            int n = Mathf.CeilToInt((s1 - s0) / v * fps);
+            for (int i = 0; i < n; i++)
+            {
+                float s = s0 + v * i / fps, dt = i == 0 ? 0f : 1f / fps;
+                Pose(r, s, dt);
+                foreach (var m in movers) if (m && m.gameObject.activeInHierarchy) m.Tick(dt, s);
+                Render(r.cam, 960, 443, Path.Combine(dir, "f_" + i.ToString("0000") + ".png"));
+            }
+            MarsWallTools.Remove();
+            return log + n + "장";
+        }
+
+        // 랜드마크 밑 땅·물(12/01 상준 "호숫가 나무가 떠 있음"): 자리 둘레 격자에서 위에서 아래로 쏴 맞은 것(구간 메쉬, 랜드마크 빼고)과 높이(길 기준),
+        //  그리고 놓은 랜드마크의 가장 낮은 점들 → 밑동 낮은 각도 사진 art/review_1201/landmarks/ground_<이름>_<a|b>.png
+        static string LandmarkGround()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/landmarks")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); var t = r.track; string only = Env("BT_LM", "FOR03");
+            string log = LandmarkTools.SetupKit() + LandmarkTools.Preview() + " / ";
+            foreach (var it in LandmarkTools.Items)
+            {
+                if (System.Array.TrueForAll(only.Split(','), o => !it.asset.Contains(o))) continue;
+                Pose(r, it.s, 0f);
+                float roadY = t.GetPoint(it.s).y;
+                var added = new System.Collections.Generic.List<MeshCollider>();
+                foreach (var mr in Object.FindObjectsByType<MeshRenderer>())
+                {
+                    if (!mr.enabled || !mr.gameObject.activeInHierarchy || mr.GetComponent<Collider>()) continue;
+                    var mf = mr.GetComponent<MeshFilter>(); if (!mf || !mf.sharedMesh) continue;
+                    var mc = mr.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; added.Add(mc);
+                }
+                Physics.SyncTransforms();
+                log += "\n[" + it.asset + "] 격자(행 = 길 방향 s, 열 = 옆 d), 값 = 맨 위 맞은 것 높이(길 기준)·이름 앞 글자, 랜드마크는 'L'";
+                log += "\n      d:"; for (float dd = it.d - 15f; dd <= it.d + 15.1f; dd += 3f) log += dd.ToString("F0").PadLeft(9);
+                for (float ds = -15f; ds <= 15.1f; ds += 3f)
+                {
+                    log += "\n s" + (it.s + ds).ToString("F0") + ":";
+                    for (float dd = it.d - 15f; dd <= it.d + 15.1f; dd += 3f)
+                    {
+                        var p = t.GetPoint(it.s + ds) + t.GetRight(it.s + ds) * dd + Vector3.up * 80f;
+                        var hits = Physics.RaycastAll(p, Vector3.down, 200f);
+                        System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+                        string cell = "-";
+                        string lm = "", gr = "";
+                        foreach (var h in hits)
+                        {
+                            bool isLm = false; for (var q = h.collider.transform; q; q = q.parent) if (q.name.StartsWith("Landmarks_Z")) isLm = true;
+                            if (isLm) { if (lm == "") lm = "L" + (h.point.y - roadY).ToString("F0"); continue; }
+                            if (gr == "") gr = (h.point.y - roadY).ToString("F1") + h.collider.name.Replace("SL_", "").Substring(0, 2);
+                        }
+                        cell = (gr == "" ? "-" : gr) + (lm != "" ? "/" + lm : "");
+                        log += cell.PadLeft(9);
+                    }
+                }
+                foreach (var c in added) if (c) Object.DestroyImmediate(c);
+                // 낮은 각도 사진: 길에서(밑동 높이 2m) / 호수 쪽 옆에서
+                var baseP = t.GetPoint(it.s) + t.GetRight(it.s) * it.d + Vector3.up * 1f;
+                var views = new[] { ("a", t.GetPoint(it.s - 28f) + t.GetRight(it.s - 28f) * (it.d * 0.3f) + Vector3.up * 2.5f), ("b", baseP + t.GetForward(it.s) * 30f + t.GetRight(it.s) * 6f + Vector3.up * 3f) };
+                foreach (var v in views)
+                {
+                    r.cam.transform.SetPositionAndRotation(v.Item2, Quaternion.LookRotation(baseP + Vector3.up * 3f - v.Item2, Vector3.up));
+                    Render(r.cam, 960, 443, Path.Combine(dir, "ground_" + it.asset + "_" + v.Item1 + ".png"));
+                }
+            }
+            LandmarkTools.Remove();
+            return log;
+        }
+
+        // 랜드마크 옆모습(자리 확인용): 길 건너 공중에서 랜드마크 쪽을 봄, 뒤 30m 위에서도 → art/review_1201/landmarks/side_<이름>_<a|b>.png
+        static string LandmarkSide()
+        {
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/landmarks")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); string only = Env("BT_LM", "MARS09");
+            string log = LandmarkTools.SetupKit() + LandmarkTools.Preview() + " / ";
+            foreach (var it in LandmarkTools.Items)
+            {
+                if (System.Array.TrueForAll(only.Split(','), o => !it.asset.Contains(o))) continue;
+                Pose(r, it.s, 0f);
+                var t = r.track; Vector3 p0 = t.GetPoint(it.s), rt = t.GetRight(it.s), fw = t.GetForward(it.s);
+                var look = p0 + rt * (it.d * 0.4f) + Vector3.up * 12f;
+                var views = new[] { ("a", look - rt * Mathf.Sign(it.d) * 75f + Vector3.up * 8f), ("b", look - fw * 70f - rt * Mathf.Sign(it.d) * 20f + Vector3.up * 4f) };
+                foreach (var v in views)
+                {
+                    r.cam.transform.SetPositionAndRotation(v.Item2, Quaternion.LookRotation(look - v.Item2, Vector3.up));
+                    Render(r.cam, 960, 443, Path.Combine(dir, "side_" + it.asset + "_" + v.Item1 + ".png"));
+                }
+            }
+            LandmarkTools.Remove();
+            return log + dir;
+        }
+
+        // 길 옆 벽까지 거리(랜드마크 자리 찾기): 길 가운데 2m·8m 높이에서 왼쪽·오른쪽으로 쏴 처음 맞는 것까지(구간 땅·벽만)
+        static string WallDistance(float s0, float s1)
+        {
+            var r = Setup(12f); var t = r.track; string log = "";
+            var added = new System.Collections.Generic.List<MeshCollider>();
+            for (float s = s0; s <= s1; s += 20f)
+            {
+                Pose(r, s, 0f);
+                foreach (var mr in Object.FindObjectsByType<MeshRenderer>())
+                {
+                    if (!mr.enabled || !mr.gameObject.activeInHierarchy || mr.GetComponent<Collider>()) continue;
+                    if (!(mr.name.StartsWith("SL_Ground") || mr.name.StartsWith("SL_StrataWalls") || mr.name.StartsWith("SL_Canyon"))) continue;
+                    var mf = mr.GetComponent<MeshFilter>(); if (!mf || !mf.sharedMesh) continue;
+                    var mc = mr.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; added.Add(mc);
+                }
+                Physics.SyncTransforms();
+                log += "\n" + s + "m";
+                foreach (var hgt in new[] { 2f, 8f, 16f })
+                    foreach (var side in new[] { -1f, 1f })
+                    {
+                        var p = t.GetPoint(s) + Vector3.up * hgt; var dir = t.GetRight(s) * side;
+                        log += (side < 0 ? " 왼" : " 오") + hgt + "m:" + (Physics.Raycast(p, dir, out var hit, 200f) ? hit.distance.ToString("F0") + "(" + hit.collider.name + ")" : "-");
+                    }
+            }
+            foreach (var c in added) if (c) Object.DestroyImmediate(c);
+            return log;
+        }
+
         static string DrawCalls(string name)
         {
             var root = GameObject.Find("Boundary_" + name); if (!root) return "그리기 ?";
@@ -338,6 +586,43 @@ namespace Scrun.Experiments.EditorTools
             string log = asset + " 꼭짓점 " + n + ", 덩어리 " + list.Count + ", 메쉬 경계 " + m.bounds.size.ToString("F2") + " : ";
             for (int i = 0; i < Mathf.Min(12, list.Count); i++) log += "[" + list[i].c + " 중심" + list[i].b.center.ToString("F2") + " 크기" + list[i].b.size.ToString("F2") + "] ";
             return log;
+        }
+
+        // 랜드마크 자리표시(11/30 상준 "랜드마크 에셋"): 만들 에셋 크기대로 주황 상자를 세워, 다가가는 달리는 화면 3장씩. 장면 저장 안 함
+        //  상자: (이름, s, 옆 d(+오른쪽), 길 위 높이 h(아래 면), 길 방향 폭 w, 높이 hh, 옆 깊이 dd)
+        static string LandmarkSpots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1130/landmarks")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); var t = r.track;
+            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) cr.Carve();
+            var mat = new Material(Shader.Find("Universal Render Pipeline/Unlit")); mat.SetColor("_BaseColor", new Color(1f, 0.45f, 0.1f));
+            var edge = new Material(Shader.Find("Universal Render Pipeline/Unlit")); edge.SetColor("_BaseColor", new Color(1f, 0.85f, 0.2f));
+            var boxes = new (string n, float s, float d, float h, float w, float hh, float dd)[] {
+                ("L1_sky_station", 330f, -27f, -2f, 30f, 18f, 14f),
+                ("L2_mars_overhang", 880f, -21f, 0f, 30f, 25f, 10f), ("L2_mars_overhang", 880f, -9f, 19f, 30f, 6f, 14f),
+                ("L3_forest_tree", 1450f, -14f, 0f, 4f, 14f, 4f), ("L3_forest_tree", 1450f, -8f, 13f, 24f, 6f, 26f),
+                ("L4_ice_wave", 2080f, -19f, 0f, 30f, 22f, 8f), ("L4_ice_wave", 2080f, -6f, 17f, 30f, 5f, 26f),
+                ("L5_moon_telescope", 2660f, 110f, 0f, 6f, 25f, 6f), ("L5_moon_telescope", 2660f, 110f, 22f, 40f, 6f, 40f),
+            };
+            var made = new System.Collections.Generic.List<GameObject>();
+            foreach (var b in boxes)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube); Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.name = "Spot_" + b.n; go.GetComponent<MeshRenderer>().sharedMaterial = b.n.EndsWith("telescope") && b.h > 1f ? edge : mat;
+                var fwd = t.GetForward(b.s); var p = t.GetPoint(b.s) + t.GetRight(b.s) * b.d;
+                int z = Mathf.Clamp((int)(b.s / 600f), 0, 4); if (b.h <= 0.01f && BoundaryTunnelTools.GroundY(z, p, out float gy)) p.y = gy;
+                go.transform.SetPositionAndRotation(p + Vector3.up * (b.h + b.hh / 2f), Quaternion.LookRotation(fwd, Vector3.up));
+                go.transform.localScale = new Vector3(b.dd, b.hh, b.w);
+                made.Add(go);
+            }
+            var shots = new (string n, float s)[] { ("L1_sky_station", 250f), ("L1_sky_station", 300f), ("L2_mars_overhang", 790f), ("L2_mars_overhang", 850f), ("L3_forest_tree", 1380f), ("L3_forest_tree", 1430f),
+                ("L4_ice_wave", 2000f), ("L4_ice_wave", 2055f), ("L5_moon_telescope", 2560f), ("L5_moon_telescope", 2630f) };
+            Pose(r, 250f, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+            foreach (var sh in shots) { Pose(r, sh.s, 0.11f); Render(r.cam, 960, 443, Path.Combine(dir, sh.n + "_" + ((int)sh.s).ToString("0000") + ".png")); }
+            foreach (var go in made) Object.DestroyImmediate(go);
+            if (cr) cr.Restore();
+            return "랜드마크 자리 " + shots.Length + "장 → " + dir;
         }
 
         // 저장된 장면의 움직임 그대로(다시 만들지 않고) 몇 장: 달 이륙·화성 착륙·얼음 무너짐 한가운데
