@@ -68,6 +68,14 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "iceprofile") { Debug.Log("[경계 배치] " + IceCrevasseTools.Profile(Env("BT_SPOTS", "1950,2100,2250"))); return; }
             if (mode == "iceshots") { KeepQuality(() => Debug.Log("[경계 배치] " + IceShots())); return; }
             if (mode == "savecrevasse") { Debug.Log("[경계 배치] " + IceCrevasseTools.ApplyAndSave()); return; }
+            if (mode == "lakeshots") { KeepQuality(() => Debug.Log("[경계 배치] " + LakeShots())); return; }
+            if (mode == "savenight") { Debug.Log("[경계 배치] " + WindowLightTools.ApplyAndSave()); return; }
+            if (mode == "bldgshots") { KeepQuality(() => Debug.Log("[경계 배치] " + BuildingShots())); return; }
+            if (mode == "audit") { KeepQuality(() => Debug.Log("[경계 배치] " + AuditShots())); return; }
+            if (mode == "groundfix") { KeepQuality(() => Debug.Log("[경계 배치] " + GroundFixShots())); return; }
+            if (mode == "saveground") { Debug.Log("[경계 배치] " + GroundFixTools.ApplyAndSave()); return; }
+            if (mode == "rockdbg") { Debug.Log("[경계 배치] " + GroundFixTools.DebugRock(Env("BT_NAME", "FOR05_mossy_rock_a_1690"))); return; }
+            if (mode == "groundview") { KeepQuality(() => { QualitySettings.SetQualityLevel(0, true); var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/groundfix")); var r = Setup(12f); var lk = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include); var spots = Env("BT_SPOTS", "1350,1530,1655,1900,2280,2700").Split(','); for (int pass = 0; pass < 2; pass++) { if (pass == 1) GroundFixTools.Preview(out _); Pose(r, float.Parse(spots[0]), 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png")); foreach (var x in spots) { float s = float.Parse(x); Pose(r, s, 0.11f); LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, (pass == 0 ? "view_now_" : "view_fix_") + ((int)s).ToString("0000") + ".png")); } } GroundFixTools.Remove(); Shader.SetGlobalFloat("_ScrunReflectOn", 0f); Debug.Log("[경계 배치] 달리는 화면 전후 → " + dir); }); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
             // save600·saveall(옛 안 저장)은 뺌: 합친 안의 섞임 값을 덮어씀(리뷰 #166). 저장은 savehybrid
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
@@ -299,6 +307,8 @@ namespace Scrun.Experiments.EditorTools
             MapCleanupTools.LedIntensity = float.Parse(Env("BT_LEDI", "1.8")); MapCleanupTools.LedEvery = int.Parse(Env("BT_LEDN", "4")); MapCleanupTools.WhiteIntensity = float.Parse(Env("BT_LEDW", "1"));
             string log = MapCleanupTools.Preview(Env("BT_WHAT", "clouds,rocks,shafts,led,ledfbx")) + " / ";
             if (Env("BT_ICE", "0") == "1") log += IceCrevasseTools.Preview() + " / ";
+            bool night = Env("BT_NIGHTLIGHT", "0") == "1"; if (night) log += WindowLightTools.Preview() + " / ";
+            var lake = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include);
             var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/cleanvideo")); Directory.CreateDirectory(dir);
             foreach (var f in Directory.GetFiles(dir, "f_*.png")) File.Delete(f);
             var r = Setup(12f); float fps = 24f, v = 12f / 3.6f * r.runner.WorldScale; int i = 0;
@@ -314,11 +324,13 @@ namespace Scrun.Experiments.EditorTools
                     float s = s0 + v * k / fps, dt = k == 0 ? 0f : 1f / fps;
                     Pose(r, s, dt);
                     foreach (var m in movers) if (m && m.gameObject.activeInHierarchy) m.Tick(dt, s);
+                    LakeReflect(lake);   // 실행 중처럼 호수 거울 반사
                     Render(r.cam, 960, 443, Path.Combine(dir, "f_" + i.ToString("0000") + ".png"));
                 }
                 log += seg + "m " + n + "장 / ";
             }
-            MapCleanupTools.Remove(); IceCrevasseTools.Remove();
+            MapCleanupTools.Remove(); IceCrevasseTools.Remove(); if (night) WindowLightTools.Remove();
+            Shader.SetGlobalFloat("_ScrunReflectOn", 0f);
             return log + dir;
         }
 
@@ -351,6 +363,144 @@ namespace Scrun.Experiments.EditorTools
                 }
             }
             log += IceCrevasseTools.Remove();
+            return log + " → " + dir;
+        }
+
+        // 숲 호수 반사 확인(12/01 상준 "숲 호수 반사"): 배치 촬영은 재생 중이 아니라 SpaceLoopLakeReflection(LateUpdate)이 안 돌아 반사가 빠졌음.
+        //  거울 카메라를 손으로 한 번 돌리고 찍음(BT_REFL=0이면 반사 없이) → art/review_1201/lake/<tag>_<s>.png. 저장 안 함
+        static System.Reflection.MethodInfo lakeUpdate; static System.Reflection.FieldInfo lakeCam;
+        public static void LakeReflect(SpaceLoopLakeReflection lk)
+        {
+            if (!lk) return;
+            var bf = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            lakeUpdate ??= typeof(SpaceLoopLakeReflection).GetMethod("LateUpdate", bf); lakeCam ??= typeof(SpaceLoopLakeReflection).GetField("reflCam", bf);
+            lakeUpdate.Invoke(lk, null);
+            var c = lakeCam.GetValue(lk) as Camera; if (c && c.enabled) c.Render();
+        }
+
+        static string LakeShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/lake")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); string tag = Env("BT_TAG", "refl"); bool refl = Env("BT_REFL", "1") == "1";
+            var lk = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include);
+            string pre = Env("BT_NIGHT", "0") == "1" ? WindowLightTools.Preview() + " / " : "";
+            var spots = new System.Collections.Generic.List<float>();
+            foreach (var x in Env("BT_SPOTS", "1260,1340,1420,1500,1580,1660,1740").Split(',')) spots.Add(float.Parse(x));
+            Pose(r, spots[0], 0f); if (refl) LakeReflect(lk); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+            foreach (var s in spots) { Pose(r, s, 0.11f); if (refl) LakeReflect(lk); Render(r.cam, 1278, 589, Path.Combine(dir, tag + "_" + ((int)s).ToString("0000") + ".png")); }
+            Shader.SetGlobalFloat("_ScrunReflectOn", 0f);
+            if (pre.Length > 0) WindowLightTools.Remove();
+            return pre + (lk ? "호수 반사 " + (refl ? "켬" : "끔") : "호수 반사 컴포넌트 없음") + " → " + dir;
+        }
+
+        // 건물 보기(12/01 창 불빛): 이름에 BT_NAMES(쉼표) 중 하나가 든 물체마다 길에서(가장 가까운 맵 거리 −BT_BACK m, 눈높이 2.5m) 건물 가운데를 봄
+        //  → art/review_1201/windows/<BT_TAG>_<이름>_<s>.png. BT_WIN=1이면 창 불빛 미리보기(WindowLightTools)를 켜고. 저장 안 함
+        static string BuildingShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/windows")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); var t = r.track; string tag = Env("BT_TAG", "now"); float back = float.Parse(Env("BT_BACK", "30"));
+            string log = Env("BT_WIN", "0") == "1" ? WindowLightTools.Preview() + " / " : "";
+            var lk = Object.FindAnyObjectByType<SpaceLoopLakeReflection>(FindObjectsInactive.Include);
+            var names = Env("BT_NAMES", "FOR06_glass_cabin,B2_hangar,B1_moon_habitat").Split(',');
+            var targets = new System.Collections.Generic.List<(string n, Vector3 c, float s)>();
+            foreach (var tr in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
+            {
+                if (System.Array.TrueForAll(names, n => tr.name != n && !tr.name.StartsWith(n + "_"))) continue;
+                if (tr.name.Contains("_LOD")) continue;
+                var rs = tr.GetComponentsInChildren<Renderer>(true); if (rs.Length == 0) continue;
+                var b = rs[0].bounds; foreach (var x in rs) b.Encapsulate(x.bounds);
+                MapCleanupTools.Locate(b.center, out float s, out float d, out _);
+                targets.Add((tr.name, b.center, s));
+            }
+            if (targets.Count > 0) { Pose(r, targets[0].s - back, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png")); }   // 첫 그림은 땅이 덜 준비돼 검게 나옴
+            foreach (var g in targets)
+            {
+                float s0 = g.s - back;
+                Pose(r, s0, 0.05f); LakeReflect(lk);
+                var p = t.GetPoint(Mathf.Repeat(s0, t.LapLength)) + Vector3.up * 2.5f;
+                r.cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(g.c - p, Vector3.up));
+                Render(r.cam, 1278, 589, Path.Combine(dir, tag + "_" + g.n + "_" + ((int)g.s).ToString("0000") + ".png"));
+                if (Env("BT_PERP", "0") == "1")
+                {
+                    // 바로 옆(같은 맵 거리)에서 건물을 똑바로 봄
+                    Pose(r, g.s, 0f);
+                    var pp = t.GetPoint(Mathf.Repeat(g.s, t.LapLength)) + Vector3.up * 2.5f;
+                    r.cam.transform.SetPositionAndRotation(pp, Quaternion.LookRotation(g.c - pp, Vector3.up));
+                    Render(r.cam, 960, 443, Path.Combine(dir, "perp_" + tag + "_" + g.n + "_" + ((int)g.s).ToString("0000") + ".png"));
+                }
+                log += g.n + "@" + (int)g.s + " ";
+            }
+            if (Env("BT_WIN", "0") == "1") WindowLightTools.Remove();
+            Shader.SetGlobalFloat("_ScrunReflectOn", 0f);
+            return log + "→ " + dir;
+        }
+
+        // 어색한 곳 전수 검사(12/01): MapAuditTools 보고서 + 걸린 물체마다 옆에서 밑동 사진 → art/review_1201/audit/. 저장 안 함
+        static string AuditShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/audit")); Directory.CreateDirectory(dir);
+            foreach (var f in Directory.GetFiles(dir, "a_*.png")) File.Delete(f);
+            var r = Setup(12f); var t = r.track;
+            var items = MapAuditTools.Run(out string log);
+            string rep = MapAuditTools.Report(items, out var flagged);
+            var sb = new System.Text.StringBuilder(rep + "\n일부러 뜬 것(참고):\n");
+            foreach (var it in items) if (it.intended) sb.Append("  s" + it.s.ToString("0000") + " d" + it.d.ToString("+0;-0") + " 틈 " + it.medGap.ToString("0.0") + " " + it.path + "\n");
+            File.WriteAllText(Path.Combine(dir, "report.txt"), sb.ToString());
+            int n = 0, max = int.Parse(Env("BT_MAXSHOTS", "60"));
+            if (flagged.Count > 0) { Pose(r, flagged[0].s, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png")); }
+            foreach (var it in flagged)
+            {
+                if (n >= max) break;
+                Pose(r, it.s, 0f);
+                var rp = t.GetPoint(Mathf.Repeat(it.s, t.LapLength));
+                var dirToRoad = rp - it.bottom; dirToRoad.y = 0; if (dirToRoad.sqrMagnitude < 1f) dirToRoad = -t.GetForward(Mathf.Repeat(it.s, t.LapLength)); dirToRoad.Normalize();
+                // 옆에서 밑동 높이로 봐야 틈이 보임
+                float dist = Mathf.Clamp(it.height * 1.6f, 7f, 50f);
+                var side = Vector3.Cross(Vector3.up, dirToRoad).normalized;
+                var cam = it.bottom + (dirToRoad * 0.8f + side * 0.6f).normalized * dist + Vector3.up * Mathf.Clamp(it.height * 0.2f, 0.8f, 6f);
+                r.cam.transform.SetPositionAndRotation(cam, Quaternion.LookRotation(it.bottom + Vector3.up * it.height * 0.25f - cam, Vector3.up));
+                Render(r.cam, 640, 295, Path.Combine(dir, "a_" + n.ToString("00") + "_" + ((int)it.s).ToString("0000") + "_" + it.go.name + ".png"));
+                n++;
+            }
+            return log + " / " + rep.Split('\n')[0] + " / 사진 " + n + "장 → " + dir;
+        }
+
+        // 뜬 물체 바로잡기 비교(12/01): 고친 물체마다 같은 자리에서 전·후 → art/review_1201/groundfix/{b,a}_NN_*.png + fixes.txt. 저장 안 함
+        static string GroundFixShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/groundfix")); Directory.CreateDirectory(dir);
+            foreach (var f in Directory.GetFiles(dir, "*.png")) File.Delete(f);
+            var r = Setup(12f); var t = r.track;
+            var fixes = GroundFixTools.Preview(out string log);
+            var sb = new System.Text.StringBuilder(log + "\n");
+            foreach (var fx in fixes) sb.Append((fx.how ?? "") + "\n   전: " + MapAuditTools.Line(fx.before) + (fx.after != null ? "\n   후: " + MapAuditTools.Line(fx.after) : "") + "\n");
+            File.WriteAllText(Path.Combine(dir, "fixes.txt"), sb.ToString());
+            var cams = new System.Collections.Generic.List<(Vector3 cam, Vector3 look, float s)>();
+            foreach (var fx in fixes)
+            {
+                var it = fx.before; var rp = t.GetPoint(Mathf.Repeat(it.s, t.LapLength));
+                var dirToRoad = rp - it.bottom; dirToRoad.y = 0; if (dirToRoad.sqrMagnitude < 1f) dirToRoad = -t.GetForward(Mathf.Repeat(it.s, t.LapLength)); dirToRoad.Normalize();
+                var side = Vector3.Cross(Vector3.up, dirToRoad).normalized; float dist = Mathf.Clamp(it.height * 1.6f, 7f, 50f);
+                // 옮긴 것은 전·후가 다 보이게 조금 더 멀리
+                if (fx.how != null && fx.how.Contains("옮김")) dist = Mathf.Max(dist, 18f);
+                var cam = it.bottom + (dirToRoad * 0.8f + side * 0.6f).normalized * dist + Vector3.up * Mathf.Clamp(it.height * 0.2f, 0.8f, 6f);
+                cams.Add((cam, it.bottom + Vector3.up * it.height * 0.25f, it.s));
+            }
+            if (cams.Count > 0) { Pose(r, cams[0].s, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png")); }
+            for (int pass = 1; pass >= 0; pass--)   // 먼저 고친 뒤(a), 되돌리고 고치기 전(b)
+            {
+                for (int i = 0; i < cams.Count; i++)
+                {
+                    Pose(r, cams[i].s, 0f);
+                    r.cam.transform.SetPositionAndRotation(cams[i].cam, Quaternion.LookRotation(cams[i].look - cams[i].cam, Vector3.up));
+                    Render(r.cam, 640, 295, Path.Combine(dir, (pass == 1 ? "a_" : "b_") + i.ToString("00") + "_" + ((int)cams[i].s).ToString("0000") + "_" + fixes[i].before.go.name + ".png"));
+                }
+                if (pass == 1) GroundFixTools.Remove();
+            }
             return log + " → " + dir;
         }
 

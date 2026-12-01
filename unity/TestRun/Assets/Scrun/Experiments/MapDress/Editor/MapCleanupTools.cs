@@ -126,10 +126,12 @@ namespace Scrun.Experiments.EditorTools
             return m;
         }
 
-        public static string Preview(string what)
+        public static string Preview(string whatList)
         {
             Remove();
             string log = "";
+            // 옵션은 쉼표로 나눈 정확한 이름으로(예전엔 문자열 포함이라 "ledfbx"만 줘도 "led"가 같이 돌았음, 12/01 전반 세션 지적)
+            var what = new HashSet<string>(whatList.Split(','));
             if (what.Contains("clouds"))
             {
                 var b = Root("Boundary_0000"); var fx = b ? b.GetComponentInChildren<SpaceLoopBandFx>(true) : null;
