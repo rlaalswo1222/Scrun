@@ -61,6 +61,13 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "savemarswall") { Debug.Log("[경계 배치] " + MarsWallTools.ApplyAndSave()); return; }
             if (mode == "wallvideo") { KeepQuality(() => Debug.Log("[경계 배치] " + WallVideo())); return; }
             if (mode == "lmwall") { Debug.Log("[경계 배치] " + WallDistance(float.Parse(Env("BT_S0", "620")), float.Parse(Env("BT_S1", "1180")))); return; }
+            if (mode == "cleansurvey") { foreach (var rg in Env("BT_RANGES", "2840-3000,650-1050").Split(',')) { var a = rg.Split('-'); Debug.Log("[경계 배치] " + MapCleanupTools.Survey(float.Parse(a[0]), float.Parse(a[1]), float.Parse(Env("BT_D", "200")), Env("BT_F", ""))); } return; }
+            if (mode == "cleanshots") { KeepQuality(() => Debug.Log("[경계 배치] " + CleanShots())); return; }
+            if (mode == "cleanvideo") { KeepQuality(() => Debug.Log("[경계 배치] " + CleanVideo())); return; }
+            if (mode == "savecleanup") { if (ColorUtility.TryParseHtmlString(Env("BT_LEDC", "#1AA8FF"), out var lc0)) MapCleanupTools.LedTint = lc0; MapCleanupTools.LedIntensity = float.Parse(Env("BT_LEDI", "1.8")); MapCleanupTools.LedEvery = int.Parse(Env("BT_LEDN", "4")); MapCleanupTools.WhiteIntensity = float.Parse(Env("BT_LEDW", "1")); Debug.Log("[경계 배치] " + MapCleanupTools.ApplyAndSave(Env("BT_WHAT", "clouds,rocks,shafts,led,ledfbx"))); return; }
+            if (mode == "iceprofile") { Debug.Log("[경계 배치] " + IceCrevasseTools.Profile(Env("BT_SPOTS", "1950,2100,2250"))); return; }
+            if (mode == "iceshots") { KeepQuality(() => Debug.Log("[경계 배치] " + IceShots())); return; }
+            if (mode == "savecrevasse") { Debug.Log("[경계 배치] " + IceCrevasseTools.ApplyAndSave()); return; }
             if (mode == "verify") { Debug.Log("[경계 배치] " + VerifySaved()); return; }
             // save600·saveall(옛 안 저장)은 뺌: 합친 안의 섞임 값을 덮어씀(리뷰 #166). 저장은 savehybrid
             if (mode == "size") { Debug.Log("[경계 배치] " + SizeCompare()); return; }
@@ -259,6 +266,92 @@ namespace Scrun.Experiments.EditorTools
             }
             MarsWallTools.Remove();
             return log + dir;
+        }
+
+        // 작은 정리 묶음 비교(12/01 상준 "작은 정리 묶음 해줘"): 저장 장면 그대로 / 정리한 것(BT_WHAT), 폰 품질 → art/review_1201/cleanup/{now,clean}_<s>.png. 저장 안 함
+        static string CleanShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/cleanup")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); string log = "";
+            if (ColorUtility.TryParseHtmlString(Env("BT_LEDC", "#1AA8FF"), out var lc)) MapCleanupTools.LedTint = lc;
+            MapCleanupTools.LedIntensity = float.Parse(Env("BT_LEDI", "1.8")); MapCleanupTools.LedEvery = int.Parse(Env("BT_LEDN", "4")); MapCleanupTools.WhiteIntensity = float.Parse(Env("BT_LEDW", "1"));
+            string pre = Env("BT_TAG", "clean");
+            var spots = new System.Collections.Generic.List<float>();
+            foreach (var t in Env("BT_SPOTS", "2850,2880,2910,2940,640,740,900,990,1040,300,1500,2100,2700").Split(',')) spots.Add(float.Parse(t));
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1) log += MapCleanupTools.Preview(Env("BT_WHAT", "clouds,rocks,shafts,led,ledfbx")) + " / ";
+                string tag = pass == 0 ? "now" : pre;
+                if (pass == 0 && Env("BT_SKIPNOW", "0") == "1") continue;
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, tag + "_" + ((int)s).ToString("0000") + ".png")); }
+            }
+            log += MapCleanupTools.Remove();
+            return log + " → " + dir;
+        }
+
+        // 작은 정리 묶음 달리는 영상(12/01): 정리한 것(BT_WHAT, LED는 BT_LEDC/I/N/W), 폰 품질, 12 km/h 실제 빠르기, 구간 BT_SEGS → art/review_1201/cleanvideo/f_####.png. 저장 안 함
+        static string CleanVideo()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            if (ColorUtility.TryParseHtmlString(Env("BT_LEDC", "#1AA8FF"), out var lc)) MapCleanupTools.LedTint = lc;
+            MapCleanupTools.LedIntensity = float.Parse(Env("BT_LEDI", "1.8")); MapCleanupTools.LedEvery = int.Parse(Env("BT_LEDN", "4")); MapCleanupTools.WhiteIntensity = float.Parse(Env("BT_LEDW", "1"));
+            string log = MapCleanupTools.Preview(Env("BT_WHAT", "clouds,rocks,shafts,led,ledfbx")) + " / ";
+            if (Env("BT_ICE", "0") == "1") log += IceCrevasseTools.Preview() + " / ";
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/cleanvideo")); Directory.CreateDirectory(dir);
+            foreach (var f in Directory.GetFiles(dir, "f_*.png")) File.Delete(f);
+            var r = Setup(12f); float fps = 24f, v = 12f / 3.6f * r.runner.WorldScale; int i = 0;
+            var movers = Object.FindObjectsByType<SpaceLoopMover>(FindObjectsInactive.Include);
+            foreach (var seg in Env("BT_SEGS", "2800-2990,940-1070").Split(','))
+            {
+                var a = seg.Split('-'); float s0 = float.Parse(a[0]), s1 = float.Parse(a[1]);
+                foreach (var m in movers) { m.ResetMover(); if (m.kind == SpaceLoopMover.Kind.Loop) m.Tick(45f, s0); }
+                Pose(r, s0, 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                int n = Mathf.CeilToInt((s1 - s0) / v * fps);
+                for (int k = 0; k < n; k++, i++)
+                {
+                    float s = s0 + v * k / fps, dt = k == 0 ? 0f : 1f / fps;
+                    Pose(r, s, dt);
+                    foreach (var m in movers) if (m && m.gameObject.activeInHierarchy) m.Tick(dt, s);
+                    Render(r.cam, 960, 443, Path.Combine(dir, "f_" + i.ToString("0000") + ".png"));
+                }
+                log += seg + "m " + n + "장 / ";
+            }
+            MapCleanupTools.Remove(); IceCrevasseTools.Remove();
+            return log + dir;
+        }
+
+        // 얼음 크레바스 비교(12/01 상준 "얼음 크레바스 해줘"): 저장 장면 그대로 / 겉면 씌운 것, 달리는 화면 + 건너편 벽 보기 → art/review_1201/crevasse/{now,skin}_*.png. 저장 안 함
+        static string IceShots()
+        {
+            QualitySettings.SetQualityLevel(0, true);
+            var dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../../../art/review_1201/crevasse")); Directory.CreateDirectory(dir);
+            var r = Setup(12f); var t = r.track; string log = "";
+            IceCrevasseTools.Relief = float.Parse(Env("BT_RELIEF", "1.1")); IceCrevasseTools.GlowMix = float.Parse(Env("BT_GLOW", "0.35"));
+            var spots = new System.Collections.Generic.List<float>();
+            foreach (var x in Env("BT_SPOTS", "1880,1960,2040,2120,2200,2280,2340").Split(',')) spots.Add(float.Parse(x));
+            float[] faces = { 1990f, 2150f, 2290f };
+            string pre = Env("BT_TAG", "skin");
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 0 && Env("BT_SKIPNOW", "0") == "1") continue;
+                if (pass == 1) log += IceCrevasseTools.Preview() + " / ";
+                string tag = pass == 0 ? "now" : pre;
+                Pose(r, spots[0], 0f); Render(r.cam, 320, 148, Path.Combine(dir, "_warm.png"));
+                foreach (var s in spots) { Pose(r, s, 0.11f); Render(r.cam, 1278, 589, Path.Combine(dir, tag + "_" + ((int)s).ToString("0000") + ".png")); }
+                foreach (var s in faces)
+                {
+                    // 길 오른쪽 난간 옆 눈높이에서 비스듬히 앞쪽 건너편 벽을 봄
+                    Pose(r, s, 0f);
+                    var p = t.GetPoint(s) + t.GetRight(s) * 4.2f + Vector3.up * 1.7f;
+                    var look = t.GetPoint(s + 30f) + t.GetRight(s + 30f) * 16f + Vector3.up * -3f;
+                    r.cam.transform.SetPositionAndRotation(p, Quaternion.LookRotation(look - p, Vector3.up));
+                    Render(r.cam, 1278, 589, Path.Combine(dir, "face_" + tag + "_" + ((int)s).ToString("0000") + ".png"));
+                }
+            }
+            log += IceCrevasseTools.Remove();
+            return log + " → " + dir;
         }
 
         // 화성 벽 깎기 달리는 영상(12/01): 폰 품질, 12 km/h 실제 빠르기, 초당 24장, 움직이는 연출 포함 → art/review_1201/wallvideo/f_####.png. 저장 안 함
