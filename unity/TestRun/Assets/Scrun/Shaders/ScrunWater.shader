@@ -22,6 +22,7 @@ Shader "Scrun/Water"
         _HeightRange("Height Range (min, max)", Vector) = (-50,50,0,0)
         _WaterLevel("Water Level", Float) = 0
         _MaxDepth("Max Depth (clip deeper)", Float) = 100000
+        _ReflectClear("Mirror Reflection After Fog", Range(0,1)) = 0
     }
 
     SubShader
@@ -48,6 +49,7 @@ Shader "Scrun/Water"
                 float4 _HeightRect, _HeightRange;
                 float _WaterLevel;
                 float _MaxDepth;
+                float _ReflectClear;   // 1 = 거울 반사를 안개 뒤에 섞음(반사된 산·하늘은 거울 카메라에서 이미 안개를 먹어 두 번 뿌옇게 되지 않게, 12/01)
             CBUFFER_END
             float4 _ScrunSkyHorizon;
             float4 _ScrunSkyZenith;
@@ -102,14 +104,15 @@ Shader "Scrun/Water"
                 half3 sky = lerp(_ScrunSkyHorizon.rgb, _ScrunSkyZenith.rgb, saturate(r.y * 3 + 0.45));
                 half3 col = lerp(water, sky, min(0.45, fres * _Reflect + 0.05));
                 // 거울 반사(숲 호수): 먼 산·나무 줄·달·하늘을 잔물결로 흔들어 섞음
+                half3 refl = 0; half k = 0;
                 if (_ScrunReflectOn > 0)
                 {
                     float2 suv = i.screenPos.xy / i.screenPos.w;
                     suv.y = 1 - suv.y;   // 거울 카메라 이미지는 위아래가 반대로 저장됨
-                    suv += n.xz * 0.025;
-                    half3 refl = SAMPLE_TEXTURE2D(_ScrunReflectTex, sampler_ScrunReflectTex, suv).rgb;
-                    half k = saturate(0.35 + fres * 0.65) * _ScrunReflectOn;
-                    col = lerp(col, refl * 0.9 + water * 0.1, k);
+                    suv += n.xz * lerp(0.025, 0.012, _ReflectClear);   // 안개 뒤 반사는 잔잔하게
+                    refl = SAMPLE_TEXTURE2D(_ScrunReflectTex, sampler_ScrunReflectTex, suv).rgb;
+                    k = saturate(0.35 + fres * 0.65) * _ScrunReflectOn;
+                    col = lerp(col, refl * 0.9 + water * 0.1, k * (1 - _ReflectClear));
                 }
 
                 Light light = GetMainLight(TransformWorldToShadowCoord(i.positionWS));
@@ -126,6 +129,7 @@ Shader "Scrun/Water"
 
                 // 안개는 픽셀마다(수면은 정점이 4개뿐이라 정점 안개는 수십 km를 뭉개 버림)
                 col = ScrunFog(col, i.positionWS, ComputeFogFactor(TransformWorldToHClip(i.positionWS).z));
+                if (_ReflectClear > 0 && k > 0) col = lerp(col, refl, k * _ReflectClear * (1 - foam * 0.85)) + light.color * spec * 0.5;
                 return half4(col, 1);
             }
             ENDHLSL

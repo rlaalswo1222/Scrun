@@ -622,8 +622,10 @@ namespace Scrun.Experiments.EditorTools
             if (!track || !zr) return "Z" + z + " 구간 뿌리 없음";
             var old = zr.Find("Dress_Z" + z); if (old) Object.DestroyImmediate(old.gameObject);
             var root = new GameObject("Dress_Z" + z).transform; root.SetParent(zr, false);
-            float lap = track.LapLength; GameObject last = null; int n = 0, skipped = 0, renderers = 0;
+            float lap = track.LapLength; GameObject last = null; int n = 0, skipped = 0, renderers = 0, voids = 0;
             var puffs = new List<SpaceLoopBandFx.Puff>();
+            var ses = GroundPlace.Begin();   // 12/01: 땅·얹기를 실제 면 광선으로(예전 GroundY·테두리 상자 꼭대기는 비탈·물가·바위섬에서 떴음)
+            try {
             foreach (var it in Items(z))
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Scrun/SpaceLoop/Kit/" + it.a + "/" + it.a + ".fbx");
@@ -640,11 +642,15 @@ namespace Scrun.Experiments.EditorTools
                 var b = BoundaryTunnelTools.Bounds(go);
                 if (it.onTop) go.transform.position += new Vector3(last.transform.position.x - go.transform.position.x, 0f, last.transform.position.z - go.transform.position.z);
                 if (b.size.y > 0f) go.transform.position += Vector3.up * (baseY - BoundaryTunnelTools.Bounds(go).min.y);
+                if (it.onTop) GroundPlace.OnTop(ses, go, last);
+                else if (it.ground && !GroundPlace.Snap(ses, go)) { Object.DestroyImmediate(go); voids++; skipped++; continue; }   // 크레바스·골 위
+                else if (!it.ground) ses.Add(go);
                 BoundaryTunnelTools.KitMaterial(go, it.a, it.mode);   // Kit FBX는 재질이 없어 Kit/<이름>/<이름>.mat을 붙임
                 renderers += go.GetComponentsInChildren<Renderer>().Length;
                 if (!it.onTop) last = go;
                 n++;
             }
+            } finally { ses.Dispose(); }
             // 얼음: 벽 밑·눈밭 눈 더미(구름 덩이와 같은 뭉게 모양, 흰 하늘색)
             if (z == 3)
             {
@@ -669,7 +675,7 @@ namespace Scrun.Experiments.EditorTools
                 fx.puffs = puffs; fx.Build();
             }
             EditorSceneManager.MarkSceneDirty(root.gameObject.scene);
-            return "Z" + z + " " + Labels[z] + ": 물건 " + n + "(빠짐 " + skipped + "), 렌더러 " + renderers + (puffs.Count > 0 ? ", 눈 더미 " + puffs.Count : "");
+            return "Z" + z + " " + Labels[z] + ": 물건 " + n + "(빠짐 " + skipped + (voids > 0 ? ", 골·허공 위라 뺌 " + voids : "") + "), 렌더러 " + renderers + (puffs.Count > 0 ? ", 눈 더미 " + puffs.Count : "");
         }
     }
 }
