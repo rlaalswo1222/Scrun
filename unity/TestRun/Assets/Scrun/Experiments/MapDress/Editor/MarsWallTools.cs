@@ -147,12 +147,21 @@ namespace Scrun.Experiments.EditorTools
                 if (c)
                 {
                     c.Restore();
-                    if (c.baked) for (int i = 0; i < c.walls.Count && i < c.originals.Count; i++) if (c.walls[i] && c.originals[i]) c.walls[i].sharedMesh = c.originals[i];
+                    if (c.baked) foreach (var mf in c.walls) RestoreFromSource(mf);
                 }
                 Object.DestroyImmediate(t.gameObject);
             }
             var tl = z.Find("WallTalus_Z1"); if (tl) Object.DestroyImmediate(tl.gameObject);
             return "벽 깎기 뺌(저장 전)";
+        }
+
+        // 구운 벽을 FBX 원본(프리팹 원본) 메쉬로 되돌림. 원래 메쉬를 장면에 들고 있지 않아 폰 빌드에 두 벌 안 실림
+        static void RestoreFromSource(MeshFilter mf)
+        {
+            if (!mf) return;
+            var src = PrefabUtility.GetCorrespondingObjectFromSource(mf);
+            if (src && src.sharedMesh) mf.sharedMesh = src.sharedMesh;
+            else Debug.LogWarning("[벽 깎기] 원본 메쉬를 못 찾음: " + mf.name);
         }
 
         // 저장: 깎은 메쉬를 에셋으로 굽고 벽에 끼움
@@ -161,14 +170,14 @@ namespace Scrun.Experiments.EditorTools
             if (EditorApplication.isPlaying) return "재생 중에는 안 됨";
             string log = Preview();
             var z = Zone(); var c = z.Find("WallCarve_Z1").GetComponent<SpaceLoopWallCarve>();
-            Directory.CreateDirectory(MeshDir); c.originals.Clear(); int i = 0;
+            Directory.CreateDirectory(MeshDir); int i = 0;
             foreach (var d in c.Done)
             {
                 string path = MeshDir + "SL_StrataWalls_Z1_Carved" + (i == 0 ? "" : "_" + i) + ".asset";
                 if (AssetDatabase.LoadAssetAtPath<Mesh>(path)) AssetDatabase.DeleteAsset(path);
                 d.carved.hideFlags = HideFlags.None;
                 AssetDatabase.CreateAsset(d.carved, path);
-                c.originals.Add(d.original); d.mf.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                d.mf.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
                 i++;
             }
             c.ForgetDone(); c.baked = true; EditorUtility.SetDirty(c); AssetDatabase.SaveAssets();

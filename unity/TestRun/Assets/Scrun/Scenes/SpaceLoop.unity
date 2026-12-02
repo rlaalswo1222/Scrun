@@ -73946,8 +73946,6 @@ MonoBehaviour:
   minD: 8.5
   fullHeight: 45
   baked: 1
-  originals:
-  - {fileID: 3697857624449625335, guid: 0bb856e0bb9684cf6b7fcf23108603ca, type: 3}
 --- !u!1001 &1846521377
 PrefabInstance:
   m_ObjectHideFlags: 0

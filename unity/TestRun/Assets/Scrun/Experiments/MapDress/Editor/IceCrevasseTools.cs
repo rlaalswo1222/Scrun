@@ -268,7 +268,11 @@ namespace Scrun.Experiments.EditorTools
             var mf = go.GetComponent<MeshFilter>();
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(MeshPath));
             if (AssetDatabase.LoadAssetAtPath<Mesh>(MeshPath)) AssetDatabase.DeleteAsset(MeshPath);
-            AssetDatabase.CreateAsset(mf.sharedMesh, MeshPath); AssetDatabase.SaveAssets();
+            AssetDatabase.CreateAsset(mf.sharedMesh, MeshPath);
+            // 실행 중 정점을 읽는 코드가 없으니 읽기 끔(켜 두면 폰에서 CPU 메모리에 사본이 하나 더 남음)
+            var so = new SerializedObject(AssetDatabase.LoadAssetAtPath<Mesh>(MeshPath));
+            so.FindProperty("m_IsReadable").boolValue = false; so.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.SaveAssets();
             mf.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(MeshPath);
             var scene = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(scene);
             return (EditorSceneManager.SaveScene(scene) ? "저장함 " : "저장 실패 ") + scene.path + " : " + log;
