@@ -119,3 +119,7 @@
   - 11/29 섞임 띠의 MARS03 메사 5개(472–552m)가 밑단까지 구름 위로 드러나 떠 보였음. 11/29에 밑단이 구름 둑에 묻힐 거라 보고 구름 덩이를 뺐는데, 달리는 화면에서 다시 확인하지 않았음
   - `BoundaryTunnelTools.Hybrids` "0600"에서 메사 5개와 얹은 바위 2개를 뺌(612m 화성 쪽 바위는 남김). 화성은 600m 링 터널 출구부터 보임
   - 장면 `savehybrid BT_NAMES=0600`(600m 꾸미기 15 → 12), 비교 사진은 저장소 밖 `art/review_1130/nomesa_compare.png`
+- 12/03 민재 리뷰(#177, 머지 뒤) 반영
+  - **깎기 전 원래 벽 메쉬가 폰 빌드에 같이 실리던 것** 고침: `SpaceLoopWallCarve.originals`가 장면에서 원래 벽 메쉬(`SpaceLoop_Z1_Mars.fbx`)를 붙잡고 있었고, 그 메쉬를 쓰는 곳은 거기 하나뿐이었음 → 필드를 지우고, 되돌리기는 `MarsWallTools`가 프리팹 원본(`PrefabUtility.GetCorrespondingObjectFromSource`)의 메쉬를 다시 끼움
+  - 얼음 크레바스 메쉬 `SL_IceCrevasse_Z3.asset` 읽기 끔(`m_IsReadable` 1 → 0, 실행 중 정점을 읽는 코드 없음). `IceCrevasseTools` 저장도 읽기 끈 채로
+  - 리뷰에서 남은 것(상준 확인): 이 PR의 랜드마크·벽 깎기·크레바스·창 불빛·땅에 붙이기 기록이 이 계획·`unity_map.md`에 없음, 주석이 가리키는 `docs/unity/space_loop_map_review_1201.md`가 저장소에 없음, 계획에 없던 숨김·빼기(숲 유리 오두막, 화성 아치, 화성 뜬 바위 4개, 1000m 빛기둥, 달 끝 구름 50개)와 **길가 LED 5구간 끄기**(속도감과 관련, 팀 확인), 길 위를 덮는 랜드마크(얼음 처마·숲 큰 나무) 그림자 비용 아이폰 확인

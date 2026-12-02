@@ -7,7 +7,8 @@ namespace Scrun
     //  벽(Zone_Z1_*/SL_StrataWalls)은 Blender sl_mars.py strata_wall로 1.5m마다 만든 가로 지층 띠라, 620–1180m 내내 평평한 벽이 이어졌음.
     //  벽 메쉬를 복사해 세로 골(벽 속으로 파임)과 버팀 바위(길 쪽으로 나옴)를 번갈아 깎고, 골 안은 어둡게(정점 색) 칠함.
     //  벽 FBX(SpaceLoop_Z1_Mars.fbx)는 읽기 꺼짐(isReadable 0)이라 폰에서 실행 중엔 못 깎음 → 편집기 도구(MarsWallTools)가 깎은 메쉬를
-    //  Experiments/MapDress/Meshes/에 구워 장면 벽에 끼움(baked). 맵 원본 FBX는 안 바뀌고, 원래 메쉬는 originals에 남겨 되돌릴 수 있음.
+    //  Experiments/MapDress/Meshes/에 구워 장면 벽에 끼움(baked). 맵 원본 FBX는 안 바뀜. 되돌릴 땐 편집기 도구가 FBX 원본(프리팹 원본)의 메쉬를 다시 끼움
+    //  (원래 메쉬를 여기 필드로 들고 있으면 폰 빌드에 원래 벽 메쉬까지 같이 실려서 안 둠).
     //  골 자리는 MarsWallTools가 벽에 붙은 시설·유리·처마를 피해 정함
     public class SpaceLoopWallCarve : MonoBehaviour
     {
@@ -21,7 +22,6 @@ namespace Scrun
         public float minD = 8.5f;     // 길 가운데에서 이보다 가까이 나오지 않음(난간 6m + 어깨)
         public float fullHeight = 45f; // 이 높이(길 기준)에서 골이 가장 넓고 깊음
         public bool baked;              // 구운 메쉬가 이미 끼워져 있음(실행 중 다시 깎지 않음)
-        public List<Mesh> originals = new List<Mesh>();   // 굽기 전 원래 벽 메쉬(되돌리기용)
 
         readonly List<(MeshFilter mf, Mesh original, Mesh carved)> done = new List<(MeshFilter, Mesh, Mesh)>();
         public List<(MeshFilter mf, Mesh original, Mesh carved)> Done => done;
