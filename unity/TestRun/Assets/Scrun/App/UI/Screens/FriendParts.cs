@@ -21,13 +21,14 @@ namespace Scrun.App
         public static string Initial(string nickname) =>
             string.IsNullOrEmpty(nickname) ? "?" : char.IsSurrogate(nickname[0]) && nickname.Length > 1 ? nickname.Substring(0, 2) : nickname.Substring(0, 1);
 
-        public enum ChipKind { Gray, Success, Live }
+        public enum ChipKind { Gray, Success, Live, Warn }
 
         public static VisualElement Chip(string text, ChipKind kind)
         {
             var chip = new VisualElement { pickingMode = PickingMode.Ignore };
             chip.AddToClassList("fr-chip");
             if (kind == ChipKind.Success) chip.AddToClassList("fr-chip--success");
+            if (kind == ChipKind.Warn) chip.AddToClassList("fr-chip--warn"); // H-05 "완성"(프로토 chip warn)
             if (kind == ChipKind.Live)
             {
                 chip.AddToClassList("fr-chip--live");
@@ -46,8 +47,8 @@ namespace Scrun.App
             return c == null ? null : Chip(c.Value.text, c.Value.verified ? ChipKind.Success : ChipKind.Gray);
         }
 
-        // 친구 줄(Friend Row): 머리 + 이름·설명 + 오른쪽 버튼(없으면 null). 줄을 누르면 onTap
-        public static Button Row(string nickname, string sub, bool live, Action onTap, Button action = null)
+        // 친구 줄(Friend Row): 머리 + 이름·설명 + 오른쪽 버튼(없으면 null) 또는 꺾쇠(chevron, G-01 프로필로). 줄을 누르면 onTap
+        public static Button Row(string nickname, string sub, bool live, Action onTap, Button action = null, bool chevron = false)
         {
             var row = new Button(() => onTap?.Invoke());
             row.AddToClassList("fr-row");
@@ -58,6 +59,13 @@ namespace Scrun.App
             text.Add(UiExtensions.Text(sub, "fr-sub"));
             row.Add(text);
             if (action != null) row.Add(action);
+            else if (chevron)
+            {
+                var chev = new VisualElement { pickingMode = PickingMode.Ignore };
+                chev.AddToClassList("ui-chev");
+                chev.AddToClassList("fr-row-chev");
+                row.Add(chev);
+            }
             return row;
         }
 
@@ -70,30 +78,6 @@ namespace Scrun.App
             b.RegisterCallback<PointerDownEvent>(e => e.StopPropagation());
             b.RegisterCallback<PointerUpEvent>(e => e.StopPropagation());
             return b;
-        }
-
-        // G-01 피드 카드
-        public static Button FeedCard(FeedItem f, DateTime nowUtc, Action onTap)
-        {
-            var card = new Button(() => onTap?.Invoke());
-            card.AddToClassList("fr-feed-card");
-            var top = new VisualElement { pickingMode = PickingMode.Ignore };
-            top.AddToClassList("fr-feed-top");
-            top.Add(Head(f.Nickname, 40));
-            var who = new VisualElement { pickingMode = PickingMode.Ignore };
-            who.AddToClassList("fr-row-text");
-            who.Add(UiExtensions.Text(f.Nickname, "fr-name"));
-            who.Add(UiExtensions.Text(FriendText.Ago(f.EndedAt, nowUtc), "fr-time"));
-            top.Add(who);
-            var chip = VerificationChip(f.Verification);
-            if (chip != null) top.Add(chip);
-            card.Add(top);
-            var stats = new VisualElement { pickingMode = PickingMode.Ignore };
-            stats.AddToClassList("fr-feed-stats");
-            stats.Add(UiExtensions.Text(f.CourseName ?? "", "fr-feed-course"));
-            stats.Add(UiExtensions.Text(FriendText.RunStats(f), "fr-feed-numbers"));
-            card.Add(stats);
-            return card;
         }
 
         // G-09 최근 러닝 카드(Record Row): 날짜 / 거리 + 인증 칩 / 시간·페이스(우주 디자인 미리보기 friendProfile)

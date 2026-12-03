@@ -24,8 +24,7 @@ namespace Scrun.App
                 var progress = await Api.Users.ProgressAsync();
                 var (y, m) = RecordsText.DefaultMonth(progress.Totals, DateTime.UtcNow);
                 await Api.Runs.ListAsync(month: RecordsText.MonthParam(y, m));
-                await Task.WhenAll(Api.Users.GetWeeklyGoalAsync(), Api.Friends.ListAsync());
-                await Task.WhenAll(Api.Friends.RunningAsync(), Api.Friends.FeedAsync());
+                await Task.WhenAll(Api.Users.GetWeeklyGoalAsync(), Api.Friends.ListAsync(), Api.Friends.RunningAsync());
             }
             catch (ApiException e)
             {

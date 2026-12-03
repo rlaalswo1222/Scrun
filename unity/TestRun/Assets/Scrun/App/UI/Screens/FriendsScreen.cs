@@ -1,28 +1,31 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
+using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Scrun.App
 {
-    // 친구 탭 첫 화면(G-01·G-02·G-04, 계획 0044 3번). 보일 때마다 친구 목록·달리는 친구·피드 첫 쪽을 새로 받고,
+    // 친구 탭 첫 화면(G-01·G-04, 계획 0044 → 0091 PR 5, 상준 프로토 12/03 friends.js). 보일 때마다 친구 목록·달리는 친구를 새로 받고,
     // 보이는 동안 달리는 친구는 15초마다 조용히 다시 받는다(누가 막 달리기 시작했을 때 탭을 다시 열지 않아도 되게).
-    // 맨 위에서 아래로 끌어 놓아도 새로 받음. 친구가 0명이면 G-04.
+    // 맨 위에서 아래로 끌어 놓아도 새로 받음.
+    //  - G-01 "친구 N" 목록 하나: 지금 달리는 친구가 위("3.2km 달리는 중" + 같이 달리기), 나머지는 마지막 러닝이 최근인 순("20분 전 러닝" + ›).
+    //    친구 피드는 탭에서 뺌(12/1 민재 댓글·상준 결정: 친구 프로필의 최근 러닝이 대신)
+    //  - G-04 친구 0명: 출발대 무대(우주복 캐릭터 + 빈 자리 +)와 안내. 위 관리·+는 숨김(무대 + 하나로 추가, 12/3 상준)
     public sealed class FriendsScreen : AppScreen
     {
         const long RunningRefreshMs = 15000;
 
-        VisualElement runningList, runningEmpty, feedList, noFriends;
+        VisualElement list, noFriends, astro;
         StateView state;
         ScrollView scroll;
-        Label runningTitle, feedEmpty;
-        Button feedMore, manage;
+        Label count;
+        Button manage, add;
         PullToRefresh pull;
-        IVisualElementScheduledItem poll;
+        IVisualElementScheduledItem poll, floatAstro, floatAdd;
         List<Friend> friends;
         List<RunningFriend> running = new List<RunningFriend>();
-        string feedCursor;
-        bool loading, loadingMore, polling;
+        bool loading, polling;
         int loadSeq; // 끌어서 새로고침이 조용히 받는 중인 것을 이어받으면 늦게 온 옛 응답을 버림
 
         protected override string Uxml => "UI/Friends";
@@ -30,19 +33,19 @@ namespace Scrun.App
         protected override void OnCreate()
         {
             scroll = Q<ScrollView>("scroll");
-            runningTitle = Q<Label>("running-title");
-            runningList = Q<VisualElement>("running-list");
-            runningEmpty = Q<VisualElement>("running-empty");
-            feedList = Q<VisualElement>("feed-list");
-            feedEmpty = Q<Label>("feed-empty");
-            feedMore = Q<Button>("feed-more");
+            count = Q<Label>("count");
+            list = Q<VisualElement>("list");
             noFriends = Q<VisualElement>("no-friends");
+            astro = Q<VisualElement>("pad-astro");
             state = new StateView(Q<VisualElement>("state"), SkeletonKind.List, "친구 목록을 불러오지 못했어요").Padded();
             manage = Q<Button>("manage");
             manage.clicked += () => { if (Nav.Current == this) Nav.Push(new FriendManageScreen()); };
-            Q<Button>("add").clicked += OpenAdd;
+            add = Q<Button>("add");
+            add.clicked += OpenAdd;
             Q<Button>("add-first").clicked += OpenAdd;
-            feedMore.clicked += LoadMoreFeed;
+            // 빈 자리 점선 타원(프로토 .ms-spot 2px dashed 흰 70%)과 그 위 빛(아래로 갈수록 진해지는 사다리꼴)
+            Q<VisualElement>("pad-spot").Add(new DashedBox { Color = new Color(1f, 1f, 1f, 0.7f), Width = 2f, Radius = 13f, Dash = 4f, Gap = 3f });
+            Q<VisualElement>("pad-beam").generateVisualContent += DrawBeam;
             pull = new PullToRefresh(scroll, Q<Label>("pull"), () => Load(fromPull: true));
             ShowState(loaded: false);
         }
@@ -52,11 +55,20 @@ namespace Scrun.App
             Load();
             poll ??= Root.schedule.Execute(PollRunning).Every(RunningRefreshMs);
             poll.Resume();
+            SetFloating(noFriends.IsVisible());
         }
 
-        protected internal override void OnHide() => poll?.Pause();
+        protected internal override void OnHide()
+        {
+            poll?.Pause();
+            SetFloating(false);
+        }
 
-        protected internal override void OnDestroy() => poll?.Pause();
+        protected internal override void OnDestroy()
+        {
+            poll?.Pause();
+            SetFloating(false);
+        }
 
         void OpenAdd()
         {
@@ -71,21 +83,18 @@ namespace Scrun.App
             if (fromPull) pull.Busy(true);
             List<Friend> gotFriends = null;
             List<RunningFriend> gotRunning = null;
-            FeedPage gotFeed = null;
             Func<Task> work = async () =>
             {
                 var f = Api.Friends.ListAsync();
                 var r = Api.Friends.RunningAsync();
-                var p = Api.Friends.FeedAsync();
-                await Task.WhenAll(f, r, p);
+                await Task.WhenAll(f, r);
                 gotFriends = f.Result;
                 gotRunning = r.Result;
-                gotFeed = p.Result;
             };
-            // 앱을 다시 켰을 때: 지난 응답(캐시)으로 먼저 그림(계획 0074 A). 친구 목록이 있어야 그림(달리는 친구·피드는 비어도 됨)
+            // 앱을 다시 켰을 때: 지난 응답(캐시)으로 먼저 그림(계획 0074 A). 친구 목록이 있어야 그림(달리는 친구는 비어도 됨)
             if (friends == null && !fromPull && Api.Friends.CachedList() is List<Friend> cachedFriends)
             {
-                Apply(cachedFriends, Api.Friends.CachedRunning(), Api.Friends.CachedFeed());
+                Apply(cachedFriends, Api.Friends.CachedRunning());
                 state.Clear(); // 공통 칸의 스켈레톤·빈 상태 표시를 지움(아래 Feedback.Load가 조용히 받음)
             }
             // 처음(아직 보여 줄 게 없음)만 스켈레톤(실패하면 그 자리에), 탭에 다시 들어오면 지금 목록을 둔 채 조용히.
@@ -98,19 +107,16 @@ namespace Scrun.App
             pull.Busy(false);
             if (Root.panel == null) return; // 기다리는 사이 화면을 떠남
             if (!ok) return; // 처음이면 공통 칸이 실패를 보임, 아니면 지난 목록 그대로
-            Apply(gotFriends, gotRunning, gotFeed);
+            Apply(gotFriends, gotRunning);
         }
 
-        void Apply(List<Friend> gotFriends, List<RunningFriend> gotRunning, FeedPage gotFeed)
+        internal void Apply(List<Friend> gotFriends, List<RunningFriend> gotRunning)
         {
             friends = gotFriends ?? new List<Friend>();
             FriendDirectory.Set(friends);
             running = gotRunning ?? new List<RunningFriend>();
             ShowState(loaded: true);
-            BuildRunning();
-            feedList.Clear();
-            feedCursor = null;
-            AddFeed(gotFeed);
+            BuildList();
         }
 
         // 보이는 동안 달리는 친구만 조용히(실패해도 안내 없음, 다음 차례에 다시)
@@ -124,22 +130,11 @@ namespace Scrun.App
                 if (Root.panel != null && got != null)
                 {
                     running = got;
-                    BuildRunning();
+                    BuildList();
                 }
             }
             catch (ApiException) { }
             finally { polling = false; }
-        }
-
-        async void LoadMoreFeed()
-        {
-            if (loadingMore || feedCursor == null) return;
-            loadingMore = true;
-            FeedPage got = null;
-            string cursor = feedCursor;
-            bool ok = await Feedback.Run(async () => got = await Api.Friends.FeedAsync(cursor), LoadMoreFeed);
-            loadingMore = false;
-            if (ok && Root.panel != null && cursor == feedCursor) AddFeed(got);
         }
 
         // loaded: 받은 값이 있음(없으면 받는 중·실패 — 그때 보이는 건 공통 칸 state)
@@ -148,40 +143,70 @@ namespace Scrun.App
             bool none = loaded && friends.Count == 0;
             scroll.SetVisible(loaded && !none);
             noFriends.SetVisible(none);
-            manage.SetVisible(loaded && !none); // G-04엔 "관리" 없음
+            manage.SetVisible(loaded && !none); // G-04엔 관리·+ 없음(무대 위 + 하나로 추가)
+            add.SetVisible(loaded && !none);
+            SetFloating(none && Nav?.Current == this);
         }
 
-        void BuildRunning()
+        // 무대 캐릭터는 둥실, + 는 살짝 위아래(프로토 msBob 3.2초 5px). 탭 화면은 숨겨도 패널에 남아 Float가 스스로 안 멈추므로
+        // G-04가 보이는 동안만 돌림(친구가 생기거나 다른 탭·화면으로 가면 멈춤)
+        void SetFloating(bool on)
+        {
+            if (on && floatAstro == null)
+            {
+                floatAstro = UiMotion.Float(astro);
+                floatAdd = UiMotion.Float(Q<VisualElement>("add-first"), 5f, 3.2f);
+                return;
+            }
+            if (on) { floatAstro?.Resume(); floatAdd?.Resume(); }
+            else { floatAstro?.Pause(); floatAdd?.Pause(); }
+        }
+
+        void BuildList()
         {
             AppRoot.SetFriendsLive(running.Count); // 친구 탭 LIVE 숫자
-            runningList.Clear();
-            runningTitle.text = running.Count > 0 ? $"지금 달리는 친구 {running.Count}" : "지금 달리는 친구";
+            count.text = FriendText.CountTitle(friends.Count);
+            list.Clear();
             foreach (var f in running)
             {
+                if (f == null) continue;
                 var friend = f;
-                runningList.Add(FriendParts.Row(f.Nickname, FriendText.RunningLine(f), live: true,
+                list.Add(FriendParts.Row(f.Nickname, FriendText.RunningShort(f), live: true,
                     onTap: () => OpenProfile(friend.UserId),
                     action: FriendParts.Action("같이 달리기", () => FriendParts.RunTogether(this, friend))));
             }
-            runningEmpty.SetVisible(running.Count == 0);
-        }
-
-        void AddFeed(FeedPage page)
-        {
             var now = DateTime.UtcNow;
-            foreach (var item in page?.Items ?? new List<FeedItem>())
+            foreach (var f in FriendText.NotRunningByLastRun(friends, running))
             {
-                string userId = item.UserId;
-                feedList.Add(FriendParts.FeedCard(item, now, () => OpenProfile(userId)));
+                string userId = f.UserId;
+                list.Add(FriendParts.Row(f.Nickname, FriendText.LastRunLine(f, now), live: false,
+                    onTap: () => OpenProfile(userId), chevron: true));
             }
-            feedCursor = page?.NextCursor;
-            feedEmpty.SetVisible(feedList.childCount == 0);
-            feedMore.SetVisible(feedCursor != null);
         }
 
         void OpenProfile(string userId)
         {
             if (Nav.Current == this) Nav.Push(new FriendProfileScreen(userId));
+        }
+
+        // 빈 자리 위 빛(프로토 .ms-beam 60×112: 위 30–70% → 아래 0–100% 사다리꼴, 투명 → 하늘색 16%)
+        static void DrawBeam(MeshGenerationContext mgc)
+        {
+            var r = mgc.visualElement.contentRect;
+            if (r.width < 1f || r.height < 1f) return;
+            var mesh = mgc.Allocate(4, 6);
+            var top = new Color32(61, 217, 255, 0);
+            var bottom = new Color32(61, 217, 255, 41);
+            mesh.SetNextVertex(new Vertex { position = new Vector3(r.width * 0.3f, 0f, Vertex.nearZ), tint = top });
+            mesh.SetNextVertex(new Vertex { position = new Vector3(r.width * 0.7f, 0f, Vertex.nearZ), tint = top });
+            mesh.SetNextVertex(new Vertex { position = new Vector3(r.width, r.height, Vertex.nearZ), tint = bottom });
+            mesh.SetNextVertex(new Vertex { position = new Vector3(0f, r.height, Vertex.nearZ), tint = bottom });
+            mesh.SetNextIndex(0);
+            mesh.SetNextIndex(1);
+            mesh.SetNextIndex(2);
+            mesh.SetNextIndex(0);
+            mesh.SetNextIndex(2);
+            mesh.SetNextIndex(3);
         }
     }
 }

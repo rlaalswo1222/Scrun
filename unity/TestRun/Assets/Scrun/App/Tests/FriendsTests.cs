@@ -71,7 +71,6 @@ namespace Scrun.App.Tests
             Assert.AreEqual("9'25\"/km", FriendText.Pace(565));
             Assert.IsNull(FriendText.Pace(null));
             var run = new FriendRun { DistanceM = 3510, DurationS = 1982, AvgPaceSPerKm = 565, Verification = "VERIFIED" };
-            Assert.AreEqual("3.51km  ·  33:02", FriendText.RunStats(run));
             Assert.AreEqual("3.51km", FriendText.RecordKm(run));
             Assert.AreEqual("33:02 · 평균 9'25\"/km", FriendText.RunDetail(run));
             Assert.AreEqual("33:02", FriendText.RunDetail(new FriendRun { DurationS = 1982, Verification = "VERIFIED" }));
@@ -85,10 +84,9 @@ namespace Scrun.App.Tests
         {
             var run = new FriendRun { DistanceM = 3510, DurationS = 1982, AvgPaceSPerKm = 565, Verification = verification };
             Assert.IsFalse(FriendText.ShowsStats(run));
-            Assert.AreEqual(FriendText.HiddenStats, FriendText.RunStats(run));
             Assert.AreEqual(FriendText.HiddenKm, FriendText.RecordKm(run));
             Assert.AreEqual(FriendText.HiddenStats, FriendText.RunDetail(run));
-            StringAssert.DoesNotContain("km", FriendText.RunStats(run) + FriendText.RunDetail(run));
+            StringAssert.DoesNotContain("km", FriendText.RunDetail(run));
         }
 
         [Test]
@@ -112,8 +110,10 @@ namespace Scrun.App.Tests
             Assert.AreEqual("달리는 중", FriendText.StatusLine(new Friend { RunningNow = true }, now), "옛 앱이라 거리를 모름");
             Assert.AreEqual("20분 전 러닝", FriendText.StatusLine(new Friend { LastRunAt = now.AddMinutes(-20) }, now));
             Assert.AreEqual("아직 러닝 기록이 없어요", FriendText.StatusLine(new Friend(), now));
+            Assert.AreEqual("20분 전 러닝", FriendText.LastRunLine(new Friend { RunningNow = true, LastRunAt = now.AddMinutes(-20) }, now),
+                "G-01 아래쪽은 친구 목록의 옛 RunningNow를 안 봄");
             var f = new RunningFriend { CourseName = "노을 호수 한 바퀴", DistanceM = 3200, PaceSPerKm = 350 };
-            Assert.AreEqual("3.2km 달리는 중 · 노을 호수 한 바퀴", FriendText.RunningLine(f));
+            Assert.AreEqual("3.2km 달리는 중", FriendText.RunningShort(f), "G-01은 거리만(코스는 같이 달리기 시트에)");
             Assert.AreEqual("노을 호수 한 바퀴 · 3.2km · 5'50\"/km", FriendText.RunTogetherLine(f));
             Assert.AreEqual("3.2km", FriendText.RunTogetherLine(new RunningFriend { DistanceM = 3200 }));
         }
@@ -214,6 +214,39 @@ namespace Scrun.App.Tests
             foreach (var s in screens) s.Create(null);
             Assert.That(http.Sent, Is.Empty);
             StringAssert.Contains("비락식혜 님과", screens[2].Root.Q<Label>("title").text);
+        }
+
+        [Test]
+        public void FriendsListPutsRunningFirstThenLastRun()
+        {
+            var now = DateTime.UtcNow;
+            var s = new FriendsScreen();
+            s.Create(null);
+            var friends = new System.Collections.Generic.List<Friend>
+            {
+                new Friend { UserId = "a", Nickname = "가람" },
+                new Friend { UserId = "b", Nickname = "바닷바람", LastRunAt = now.AddHours(-2) },
+                new Friend { UserId = "c", Nickname = "비락식혜", RunningNow = true, LastRunAt = now.AddMinutes(-20) }, // 막 끝냄(목록 값은 옛것)
+                new Friend { UserId = "d", Nickname = "하늘보리", RunningNow = true },
+            };
+            var running = new System.Collections.Generic.List<RunningFriend> { new RunningFriend { UserId = "d", Nickname = "하늘보리", DistanceM = 1100 }, null };
+            s.Apply(friends, running);
+
+            Assert.AreEqual("친구 4", s.Root.Q<Label>("count").text);
+            var rows = s.Root.Q("list").Children().ToList();
+            Assert.AreEqual(4, rows.Count, "null 줄은 건너뜀");
+            string Sub(VisualElement row) => row.Q<Label>(className: "fr-sub").text;
+            Assert.AreEqual("1.1km 달리는 중", Sub(rows[0]));
+            Assert.AreEqual("20분 전 러닝", Sub(rows[1]), "달리는 친구 목록에 없으면 아래로, 글자도 마지막 러닝");
+            Assert.AreEqual("2시간 전 러닝", Sub(rows[2]));
+            Assert.AreEqual("아직 러닝 기록이 없어요", Sub(rows[3]), "기록 없는 친구는 끝");
+            Assert.IsTrue(s.Root.Q("manage").IsVisible());
+            Assert.IsFalse(s.Root.Q("no-friends").IsVisible());
+
+            s.Apply(new System.Collections.Generic.List<Friend>(), null);
+            Assert.IsTrue(s.Root.Q("no-friends").IsVisible(), "G-04");
+            Assert.IsFalse(s.Root.Q("manage").IsVisible() || s.Root.Q("add").IsVisible(), "G-04엔 위 관리·+ 없음");
+            Assert.That(http.Sent, Is.Empty);
         }
 
         [Test]
