@@ -1,127 +1,133 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <!-- 맵 입장 뒤 흐린 맵 위 안내(가로, 계획 0026): D-01 러닝 설정 → D-05 거치 안내 → D-06 달리는 매뉴얼.
-         Figma "SCRUN" 와이어프레임 602:601·602:775·602:803. 고스트러너 카드(D-01·D-02 오른쪽)·기록 고르기(D-03)·기록 없음(D-04)은 계획 0050 -->
+         모양은 프로토 12/03판(계획 0091 PR 2): 단계마다 같은 틀. 왼쪽 위 동그란 뒤로·닫기 + 제목, 왼쪽 판 380×236, 오른쪽 안내 328,
+         주 버튼은 늘 오른쪽 아래(RunSetup.uss .step-*). 카드는 두꺼운 밤 유리(ui-ng-thick).
+         고스트러너 카드(D-01·D-02 오른쪽)·기록 고르기(D-03)·기록 없음(D-04)은 계획 0050 -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Course.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/RunSetup.uss" />
-    <ui:VisualElement name="run-setup" class="course run-setup">
+    <ui:VisualElement name="run-setup" class="course run-setup ui-ng ui-ng-thick">
 
         <!-- D-01 러닝 설정 -->
         <ui:VisualElement name="goal-step" class="setup-step">
-            <ui:VisualElement class="setup-head">
-                <ui:VisualElement>
-                    <ui:Label text="러닝 설정" class="setup-title" />
-                    <ui:VisualElement class="chip-row setup-chip-row">
-                        <ui:Label name="course-chip" class="chip" />
+            <ui:VisualElement class="step-box">
+                <ui:VisualElement class="step-head">
+                    <!-- 맵 나가기(코스 상세로) -->
+                    <ui:Button name="close" class="step-circ step-circ--x" />
+                    <ui:VisualElement class="step-head-text">
+                        <ui:Label text="러닝 설정" class="step-title" />
+                        <ui:VisualElement class="ui-row step-course">
+                            <ui:Label text="LIVE" class="ui-chip ui-chip--live ui-chip--small" />
+                            <ui:Label name="course-chip" class="ui-sm step-c2 step-course-text" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
                 </ui:VisualElement>
-                <!-- 맵 나가기(코스 상세로) -->
-                <ui:Button name="close" class="map-round-btn">
-                    <ui:VisualElement class="map-x-bar" picking-mode="Ignore" />
-                    <ui:VisualElement class="map-x-bar map-x-bar--2" picking-mode="Ignore" />
-                </ui:Button>
-            </ui:VisualElement>
 
-            <ui:VisualElement class="setup-middle">
-                <ui:VisualElement class="setup-card goal-card">
-                    <ui:Label text="목표" class="goal-label" />
-                    <ui:VisualElement class="segment">
-                        <ui:Button name="kind-distance" text="거리" class="segment-item" />
-                        <ui:Button name="kind-time" text="시간" class="segment-item" />
+                <ui:VisualElement class="ui-card step-panel goal-card">
+                    <ui:VisualElement class="ui-row ui-row--between">
+                        <ui:Label text="목표" class="ui-text-strong" />
+                        <ui:VisualElement class="ui-row">
+                            <ui:Button name="kind-distance" text="거리" class="ui-pill" />
+                            <ui:Button name="kind-time" text="시간" class="ui-pill goal-kind-last" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="stepper">
-                        <ui:Button name="minus" class="stepper-btn">
-                            <ui:VisualElement class="stepper-bar" picking-mode="Ignore" />
+                    <ui:VisualElement class="ui-row ui-row--between stepper">
+                        <!-- 길게 누르면 0.45초 뒤부터 0.07초마다 이어서 바뀜(RunSetupView) -->
+                        <ui:Button name="minus" class="step-circ step-circ--line step-circ--minus" />
+                        <ui:Button name="goal-value-button" class="goal-value-row">
+                            <ui:Label name="goal-value" class="goal-value" picking-mode="Ignore" />
+                            <ui:Label name="goal-unit" class="ui-sub ui-c2 goal-unit" picking-mode="Ignore" />
                         </ui:Button>
-                        <ui:VisualElement class="goal-value-row">
-                            <ui:Label name="goal-value" class="goal-value" />
-                            <ui:Label name="goal-unit" class="goal-unit" />
-                        </ui:VisualElement>
-                        <ui:Button name="plus" class="stepper-btn">
-                            <ui:VisualElement class="stepper-bar" picking-mode="Ignore" />
-                            <ui:VisualElement class="stepper-bar stepper-bar--v" picking-mode="Ignore" />
-                        </ui:Button>
+                        <ui:Button name="plus" class="step-circ step-circ--line step-circ--plus" />
                     </ui:VisualElement>
-                    <!-- 퀵 칩(종류마다 다름)과 "직접 입력"은 코드가 채움 -->
-                    <ui:VisualElement name="quick" class="chip-row quick-row" />
+                    <!-- 퀵 알약(종류마다 다름)과 "직접 입력"은 코드가 채움 -->
+                    <ui:VisualElement name="quick" class="ui-pills quick-row" />
                 </ui:VisualElement>
-                <!-- D-01·D-02 고스트러너: 켜면 고른 기록 요약 + 변경(D-03) -->
-                <ui:VisualElement name="ghost-card" class="setup-card ghost-card">
-                    <ui:Button name="ghost-toggle" class="ghost-head">
-                        <ui:Label text="고스트러너" class="goal-label" picking-mode="Ignore" />
-                        <ui:VisualElement name="ghost-switch" class="ghost-switch" picking-mode="Ignore">
-                            <ui:VisualElement class="ghost-knob" picking-mode="Ignore" />
-                        </ui:VisualElement>
-                    </ui:Button>
-                    <ui:Label name="ghost-lead" class="ghost-lead" />
-                    <ui:VisualElement name="ghost-picked" class="ghost-picked">
-                        <ui:VisualElement class="ghost-picked-text">
-                            <ui:Label name="ghost-date" class="ghost-date" />
-                            <ui:Label name="ghost-summary" class="ghost-summary" />
-                        </ui:VisualElement>
-                        <ui:Button name="ghost-change" text="변경 ›" class="ghost-change" />
-                    </ui:VisualElement>
-                    <ui:Label name="ghost-note" class="ghost-note" />
-                </ui:VisualElement>
-            </ui:VisualElement>
 
-            <ui:VisualElement class="setup-foot">
-                <ui:Label name="weekly-left" class="setup-foot-note" />
-                <ui:Button name="goal-next" text="다음" class="btn btn-primary setup-next" />
+                <ui:VisualElement class="step-side">
+                    <!-- D-01·D-02 고스트러너: 켜면 고른 기록 요약 + 변경(D-03) -->
+                    <ui:VisualElement name="ghost-card" class="ui-card ghost-card">
+                        <ui:Button name="ghost-toggle" class="ghost-head">
+                            <ui:VisualElement class="ui-row" picking-mode="Ignore">
+                                <ui:VisualElement class="ghost-icon" picking-mode="Ignore" />
+                                <ui:Label text="고스트러너" class="ui-text-strong" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="ghost-switch" class="ghost-switch" picking-mode="Ignore">
+                                <ui:VisualElement class="ghost-knob" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                        </ui:Button>
+                        <ui:Label name="ghost-lead" class="ui-cap ui-c2 ghost-lead" />
+                        <ui:VisualElement name="ghost-picked" class="ghost-picked">
+                            <ui:Button name="ghost-change" class="ghost-change">
+                                <ui:Label name="ghost-summary" class="ui-sm-strong ghost-summary" picking-mode="Ignore" />
+                                <ui:VisualElement class="ui-row" picking-mode="Ignore">
+                                    <ui:Label text="변경" class="ui-sm-strong ui-cb" picking-mode="Ignore" />
+                                    <ui:VisualElement class="ui-chev ghost-chev" picking-mode="Ignore" />
+                                </ui:VisualElement>
+                            </ui:Button>
+                        </ui:VisualElement>
+                        <ui:Label name="ghost-note" class="ui-cap ui-c3 ghost-note" />
+                    </ui:VisualElement>
+                    <ui:Label name="weekly-left" class="ui-sm step-c2 step-note" />
+                    <ui:Button name="goal-next" text="다음" class="btn btn-primary step-cta" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- D-05 거치 안내 -->
-        <ui:VisualElement name="mount-step" class="setup-step mount-step">
-            <ui:VisualElement class="mount-text">
-                <ui:Button name="mount-back" class="setup-back">
-                    <ui:VisualElement class="round-back-icon" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Label text="폰을 러닝머신에&#10;거치해 주세요" class="setup-title mount-title" />
-                <ui:Label text="화면이 정면으로 보이도록&#10;가로로 세워 주세요" class="mount-lead" />
-                <ui:VisualElement class="chip-row mount-chip-row">
-                    <ui:Label text="AirPods 착용 권장 (선택)" class="chip" />
+        <ui:VisualElement name="mount-step" class="setup-step">
+            <ui:VisualElement class="step-box">
+                <ui:VisualElement class="step-head">
+                    <ui:Button name="mount-back" class="step-circ step-circ--back" />
+                    <ui:Label text="폰 세우기" class="step-title" />
                 </ui:VisualElement>
-                <ui:Button name="mount-next" text="거치했어요" class="btn btn-primary mount-next" />
-            </ui:VisualElement>
-            <ui:VisualElement class="mount-art-card">
-                <!-- 계기판에 폰을 가로로 올린 그림. 출처 확인 뒤 넣음(계획 0026 정한 것 2), 그전엔 같은 크기 빈 칸 -->
-                <ui:VisualElement name="mount-art" class="art-slot mount-art" />
+                <ui:VisualElement class="ui-ill step-panel">
+                    <!-- Figma 원본 D-05 Guide / mount -->
+                    <ui:VisualElement class="ui-img mount-art" />
+                </ui:VisualElement>
+                <ui:VisualElement class="step-side">
+                    <ui:Label text="폰을 계기판 앞에&#10;가로로 세워 주세요" class="ui-heading" />
+                    <ui:Label text="달리는 동안 흔들리지 않게 놓아 주세요" class="ui-sm step-c2 mount-lead" />
+                    <!-- 헤드폰 모션을 주는 이어폰이 이미 연결돼 있으면 숨김(RunSetupView) -->
+                    <ui:Label name="mount-airpods" text="AirPods 착용 권장 (선택)" class="ui-chip mount-chip" />
+                    <ui:Button name="mount-next" text="세워 뒀어요" class="btn btn-primary step-cta" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 
         <!-- D-06 달리는 매뉴얼 -->
         <ui:VisualElement name="manual-step" class="setup-step">
-            <ui:VisualElement class="setup-head setup-head--back">
-                <ui:Button name="manual-back" class="setup-back">
-                    <ui:VisualElement class="round-back-icon" picking-mode="Ignore" />
-                </ui:Button>
-                <ui:Label text="이렇게 달려요" class="setup-title" />
-            </ui:VisualElement>
-            <ui:VisualElement class="manual-cards">
-                <ui:VisualElement class="manual-card">
-                    <ui:Label text="1" class="manual-num" />
-                    <ui:VisualElement class="art-slot manual-art" />
-                    <ui:Label text="러닝머신을 켜고&#10;걷기 시작해요" class="manual-text" />
+            <ui:VisualElement class="step-box">
+                <ui:VisualElement class="step-head">
+                    <ui:Button name="manual-back" class="step-circ step-circ--back" />
+                    <ui:Label text="이렇게 달려요" class="step-title" />
                 </ui:VisualElement>
-                <ui:VisualElement class="manual-card">
-                    <ui:Label text="2" class="manual-num" />
-                    <ui:VisualElement class="art-slot manual-art" />
-                    <ui:Label text="달리기 시작하면&#10;자동으로 인식해요" class="manual-text" />
+                <!-- 그림은 Figma 원본 D-06 Step 1–4 -->
+                <ui:VisualElement class="manual-cards">
+                    <ui:VisualElement class="ui-card manual-card">
+                        <ui:Label text="1" class="ui-num-badge" />
+                        <ui:VisualElement class="manual-ill"><ui:VisualElement class="ui-img manual-art manual-art--1" /></ui:VisualElement>
+                        <ui:Label text="러닝머신을 켜고&#10;걷기 시작해요" class="ui-sm-strong manual-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="ui-card manual-card">
+                        <ui:Label text="2" class="ui-num-badge" />
+                        <ui:VisualElement class="manual-ill"><ui:VisualElement class="ui-img manual-art manual-art--2" /></ui:VisualElement>
+                        <ui:Label text="달리기 시작하면&#10;자동으로 인식해요" class="ui-sm-strong manual-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="ui-card manual-card">
+                        <ui:Label text="3" class="ui-num-badge" />
+                        <ui:VisualElement class="manual-ill"><ui:VisualElement class="ui-img manual-art manual-art--3" /></ui:VisualElement>
+                        <ui:Label text="멈추면 아바타도&#10;함께 멈춰요" class="ui-sm-strong manual-text" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="ui-card manual-card manual-card--last">
+                        <ui:Label text="4" class="ui-num-badge" />
+                        <ui:VisualElement class="manual-ill"><ui:VisualElement class="ui-img manual-art manual-art--4" /></ui:VisualElement>
+                        <ui:Label text="끝나면 종료하고&#10;계기판을 촬영해요" class="ui-sm-strong manual-text" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="manual-card">
-                    <ui:Label text="3" class="manual-num" />
-                    <ui:VisualElement class="art-slot manual-art" />
-                    <ui:Label text="멈추면 아바타도&#10;함께 멈춰요" class="manual-text" />
-                </ui:VisualElement>
-                <ui:VisualElement class="manual-card manual-card--last">
-                    <ui:Label text="4" class="manual-num" />
-                    <ui:VisualElement class="art-slot manual-art" />
-                    <ui:Label text="끝나면 종료하고&#10;계기판을 촬영해요" class="manual-text" />
-                </ui:VisualElement>
-            </ui:VisualElement>
-            <ui:VisualElement class="setup-foot">
                 <ui:Toggle name="skip-manual" text="다시 보지 않기" class="skip-toggle" />
-                <ui:Button name="manual-next" text="시작할게요" class="btn btn-primary setup-next" />
+                <ui:VisualElement class="step-side step-side--cta-only">
+                    <ui:Button name="manual-next" text="시작할게요" class="btn btn-primary step-cta" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

@@ -20,8 +20,10 @@ namespace Scrun.App
             started = true;
             try
             {
-                string thisMonth = RecordsText.MonthChips(DateTime.UtcNow)[0].month; // 기록 탭은 이번 달 칩부터
-                await Task.WhenAll(Api.Runs.ListAsync(), Api.Runs.ListAsync(month: thisMonth));
+                // 기록 탭: 누적(progress)과 처음 보일 달(마지막 기록이 있는 달) 첫 쪽
+                var progress = await Api.Users.ProgressAsync();
+                var (y, m) = RecordsText.DefaultMonth(progress.Totals, DateTime.UtcNow);
+                await Api.Runs.ListAsync(month: RecordsText.MonthParam(y, m));
                 await Task.WhenAll(Api.Users.GetWeeklyGoalAsync(), Api.Friends.ListAsync());
                 await Task.WhenAll(Api.Friends.RunningAsync(), Api.Friends.FeedAsync());
             }

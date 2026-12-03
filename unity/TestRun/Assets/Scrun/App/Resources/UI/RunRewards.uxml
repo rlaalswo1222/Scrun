@@ -68,6 +68,8 @@
 
         <!-- E-13 레벨업(덮개). 러닝복 그림은 BL-34 에셋 전까지 메인 캐릭터(정할 것 2 가) -->
         <ui:VisualElement name="levelup" class="rr-levelup">
+            <!-- 색종이 22개(LevelUpFx.Confetti, 프로토 .confetti). 글자·버튼 뒤, 누르기를 막지 않음 -->
+            <ui:VisualElement name="confetti" class="rr-confetti-layer" picking-mode="Ignore" />
             <ui:VisualElement class="rr-levelup-body">
                 <ui:Label name="levelup-title" text="LEVEL UP!" class="ui-display rr-levelup-title" />
                 <ui:VisualElement name="levelup-levels" class="rr-levelup-levels">
@@ -80,8 +82,11 @@
                     <ui:VisualElement class="rr-levelup-halo rr-levelup-halo--inner" />
                     <ui:VisualElement name="levelup-char" class="rr-levelup-char" />
                 </ui:VisualElement>
-                <ui:Label name="levelup-outfit" class="ui-heading" />
-                <ui:Label text="러닝복이 업그레이드됐어요" class="ui-text ui-c2 rr-levelup-lead" />
+                <!-- 세트 이름·안내는 착지에 맞춰 나옴(프로토 lv-wait → rise) -->
+                <ui:VisualElement name="levelup-set" class="rr-levelup-set">
+                    <ui:Label name="levelup-outfit" class="ui-heading" />
+                    <ui:Label text="러닝복이 업그레이드됐어요" class="ui-text ui-c2 rr-levelup-lead" />
+                </ui:VisualElement>
                 <ui:Label name="levelup-xp" class="ui-sm-strong rr-levelup-xp" />
                 <ui:Label name="levelup-impact" class="ui-card ui-sm-strong rr-levelup-impact" />
             </ui:VisualElement>

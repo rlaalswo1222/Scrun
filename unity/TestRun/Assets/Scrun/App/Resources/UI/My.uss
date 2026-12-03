@@ -26,13 +26,7 @@
     margin: 0;
 }
 
-/* ---- 러닝복 그림(단계별) ---- */
-.my-set--1 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv1.png"); }
-.my-set--2 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv2.png"); }
-.my-set--3 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv3.png"); }
-.my-set--4 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv4.png"); }
-.my-set--5 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv5.png"); }
-.my-set--6 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv6.png"); }
+/* ---- 러닝복 그림(단계별)은 Space.uss .ui-outfit--N(D-08과 같이 씀) ---- */
 
 /* ---- H-01 프로필 카드(높이 150): 닉네임 22 · Lv 칩(하늘색)·인증 마크 칩 · 다음 레벨까지, 오른쪽에 지금 러닝복 캐릭터 ---- */
 .my-header {

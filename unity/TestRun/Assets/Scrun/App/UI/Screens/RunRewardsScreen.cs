@@ -6,8 +6,9 @@ using UnityEngine.UIElements;
 namespace Scrun.App
 {
     // E-11 인증 후 반영(계획 0051, Figma 607:1602). 인증 완료 직후에만: GET rewards(이번 운동의 경험치·레벨·주간 목표) + GET progress(인증 마크·다음 임팩트).
-    // 경험치 바가 앞 값에서 뒤 값으로 차오르고(노트 "또로로"), 레벨업이면 다 찬 뒤 3초에 E-13 덮개(정할 것 2 가: 러닝복 그림 대신 메인 캐릭터, 반짝임만).
-    // "운동 결과 보기"·E-13 "계속하기" → 이 화면을 E-12로 바꿈(뒤로 가도 E-11로 안 돌아옴)
+    // 경험치 바가 앞 값에서 뒤 값으로 차오르고(노트 "또로로"), 레벨업일 때만 다 찬 뒤 3초에 저절로 E-13 덮개(색종이 + 옛 → 새 러닝복, LevelUpFx).
+    // 레벨업이 아니면 저절로 넘기지 않음(카드 세 장을 읽을 시간). 누르거나 끌면 저절로 넘김을 멈춤(프로토 12/03 reflected, WCAG 2.2.1).
+    // "운동 결과 보기": 레벨업이면 E-13, 아니면 E-12. E-13 "계속하기" → 이 화면을 E-12로 바꿈(뒤로 가도 E-11로 안 돌아옴)
     public sealed class RunRewardsScreen : AppScreen
     {
         const float FillSeconds = 0.9f;
@@ -19,8 +20,12 @@ namespace Scrun.App
         StateView state;
         VisualElement content, weekly, weeklyDots, outfitBefore, outfitArrow, fill, levelUp;
         Label weeklyText, levelLine, outfitBeforeName, outfitAfterName, xpGain, xpNext, marks, impactUnlocked, impactNext;
-        IVisualElementScheduledItem anim, levelUpTimer;
-        bool loading, levelUpShown;
+        IVisualElementScheduledItem anim, levelUpTimer, confetti;
+        bool loading, levelUpShown, halted;
+
+        // 테스트
+        internal bool AutoPending => levelUpTimer != null && levelUpTimer.isActive && !halted;
+        internal bool NextGoesToLevelUp => rewards != null && rewards.LeveledUp && !levelUpShown;
 
         public RunRewardsScreen(string runId) => this.runId = runId ?? throw new ArgumentNullException(nameof(runId));
 
@@ -47,7 +52,10 @@ namespace Scrun.App
             impactNext = Q<Label>("impact-next");
             levelUp = Q<VisualElement>("levelup");
 
-            Q<Button>("next").clicked += ShowResult;
+            Q<Button>("next").clicked += Next;
+            // 손대면(누름·휠·끌어 내림) 저절로 E-13으로 넘기지 않음. 덮개(E-13) 안은 상관없음
+            content.RegisterCallback<PointerDownEvent>(_ => Halt(), TrickleDown.TrickleDown);
+            content.RegisterCallback<WheelEvent>(_ => Halt(), TrickleDown.TrickleDown);
             state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "반영 결과를 불러오지 못했어요").Padded()
                 .WithAlt("운동 결과 보기", ShowResult);
             Q<Button>("levelup-continue").clicked += ShowResult;
@@ -61,18 +69,33 @@ namespace Scrun.App
         {
             if (rewards == null) Load();
             else if (!levelUpShown) Animate();
+            else confetti?.Resume();
         }
 
         protected internal override void OnHide()
         {
             anim?.Pause();
             levelUpTimer?.Pause();
+            confetti?.Pause();
         }
 
         protected internal override bool OnBack()
         {
             ShowResult();
             return true;
+        }
+
+        internal void Halt()
+        {
+            halted = true;
+            levelUpTimer?.Pause();
+        }
+
+        // E-11 "운동 결과 보기": 레벨업이면 E-13을 거쳐(프로토 reflected next)
+        internal void Next()
+        {
+            if (NextGoesToLevelUp) ShowLevelUp();
+            else ShowResult();
         }
 
         // E-12로: 이 화면을 내리고 결과를 올림(같은 탭 쌓기 안에서 바꾸기)
@@ -119,7 +142,7 @@ namespace Scrun.App
         void Render()
         {
             var r = rewards;
-            content.SetVisible(true);
+            content.SetVisible(!levelUpShown); // E-13 덮개가 떠 있으면 뒤 카드는 숨긴 채(늦게 온 응답으로 다시 그려도)
             state.Clear();
 
             string w = RunResultText.Weekly(r.WeeklyGoal);
@@ -146,7 +169,7 @@ namespace Scrun.App
             }
 
             levelLine.text = RunResultText.LevelLine(r);
-            int stageBefore = Math.Max(1, Math.Min(MyText.LevelStartKm.Length, r.LevelBefore));
+            int stageBefore = RunResultText.OutfitBefore(r);
             outfitBefore.SetVisible(r.LeveledUp);
             outfitArrow.SetVisible(r.LeveledUp);
             outfitBeforeName.text = MyText.Level(r.LevelBefore) + " " + MyText.Outfit(stageBefore);
@@ -173,7 +196,7 @@ namespace Scrun.App
         }
 
         // 바 차오름 → 레벨업이면 3초 뒤 E-13
-        void Animate()
+        internal void Animate()
         {
             var (from, to) = RunResultText.BarRange(rewards, progress?.LevelStartsM);
             float t0 = Time.realtimeSinceStartup;
@@ -186,8 +209,8 @@ namespace Scrun.App
                 if (k >= 1f) anim.Pause();
             }).Every(16);
             levelUpTimer?.Pause();
-            if (rewards.LeveledUp && !levelUpShown)
-                levelUpTimer = Root.schedule.Execute(ShowLevelUp).StartingIn((long)(FillSeconds * 1000) + LevelUpDelayMs);
+            if (rewards.LeveledUp && !levelUpShown && !halted)
+                levelUpTimer = Root.schedule.Execute(() => { if (!halted) ShowLevelUp(); }).StartingIn((long)(FillSeconds * 1000) + LevelUpDelayMs);
         }
 
         internal void ShowLevelUp()
@@ -198,10 +221,23 @@ namespace Scrun.App
             content.SetVisible(false);
             Root.Q("rewards-nav")?.SetVisible(false);
             levelUp.SetVisible(true);
+            levelUpTimer?.Pause();
             levelUp.schedule.Execute(() => levelUp.AddToClassList("rr-levelup--in")).StartingIn(16); // 첫 배치 뒤에 페이드인
-            UiMotion.Pop(levelUp.Q("levelup-title"));            // 미리보기 .pop
-            UiMotion.Rise(levelUp.Q("levelup-levels"));          // .rise
-            UiMotion.StatusIn(levelUp.Q("levelup-stage"), false); // 캐릭터 튀어 들어온 뒤 둥실
+            confetti = LevelUpFx.Confetti(levelUp.Q("confetti"));
+            UiMotion.Rise(levelUp.Q("levelup-levels"));          // 프로토 .rise
+            UiMotion.Rise(levelUp.Q("levelup-stage"));
+            // "LEVEL UP!"·세트 이름은 옛 러닝복에서 새 러닝복으로 착지할 때(프로토 lv-wait → pop·rise)
+            var title = levelUp.Q("levelup-title");
+            var set = levelUp.Q("levelup-set");
+            title.style.opacity = 0f;
+            set.style.opacity = 0f;
+            LevelUpFx.OutfitChange(levelUp.Q("levelup-char"), RunResultText.OutfitBefore(rewards), rewards.OutfitStageAfter, () =>
+            {
+                title.style.opacity = StyleKeyword.Null;
+                set.style.opacity = StyleKeyword.Null;
+                UiMotion.Pop(title);
+                UiMotion.Rise(set, 0);
+            });
         }
     }
 }

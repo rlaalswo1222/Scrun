@@ -210,7 +210,10 @@
 }
 
 .ui-ng-thick .ui-card,
-.ui-ng-thick .ui-stat {
+.ui-ng-thick .ui-stat,
+.ui-ng-thick .ui-ill {
+    border-color: rgba(186, 168, 255, 0.06);
+    border-top-color: rgba(255, 255, 255, 0.07);
     background-color: rgba(28, 22, 62, 0.93);
 }
 
@@ -414,6 +417,14 @@
     background-color: var(--brand-primary);
     color: var(--text-on-brand);
 }
+
+/* ---------- 러닝복 그림(단계 1–6, MyParts.SetOutfit): 마이·레벨·D-08 달림 인식 대기 ---------- */
+.ui-outfit--1 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv1.png"); }
+.ui-outfit--2 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv2.png"); }
+.ui-outfit--3 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv3.png"); }
+.ui-outfit--4 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv4.png"); }
+.ui-outfit--5 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv5.png"); }
+.ui-outfit--6 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv6.png"); }
 
 /* ---------- 아이콘 원·상태 원 ---------- */
 .ui-icirc {

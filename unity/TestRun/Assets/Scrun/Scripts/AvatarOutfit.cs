@@ -33,16 +33,8 @@ namespace Scrun
                 if (outfits[i]) outfits[i].enabled = i == level - 1;
         }
 
-        void Find()
-        {
-            outfits = new Renderer[MaxLevel];
-            foreach (var r in GetComponentsInChildren<Renderer>(true))
-            {
-                var n = r.name;
-                if (n.Length == 9 && n.StartsWith("Outfit_L") && n[8] >= '1' && n[8] <= '6')
-                    outfits[n[8] - '1'] = r;
-            }
-        }
+        // 이름 규칙은 홈 무대(HomeStage)와 같이 씀
+        void Find() => outfits = App.OutfitParts.Find(gameObject);
 
 #if UNITY_EDITOR
         void OnValidate() => Apply();

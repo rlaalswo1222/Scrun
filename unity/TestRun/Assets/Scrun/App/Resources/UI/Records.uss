@@ -1,7 +1,7 @@
-/* 기록 탭(F-01·F-02, 계획 0053). 우주 디자인(계획 0068): 상준 미리보기 js/views/records.js를 옮김.
-   공통 부품(ui-title·ui-pill 모양·ui-stats·ui-card·ui-ill)은 Space.uss, 칩 색(인증 완료·미인증)과 글자 여백 없앰은 RunResult.uss */
+/* 기록 탭 F-01(계획 0053 → 0091 PR 4). 상준 프로토 12/03 records.js·fx.css(.rc-sum·.cal·.cal.v-heat·.cal-run)를 옮김.
+   공통 부품(ui-title·ui-card·ui-chev)은 Space.uss, 칩 색(미인증·대기)과 글자 여백 없앰은 RunResult.uss.
+   USS에 없는 것: 점선 테두리(→ DashedBox), 고른 날의 바깥 고리 + 안 빛 두 겹(→ 흰 테 한 겹) */
 
-/* 제목 "기록": 위 12(미리보기 margin-top 12), 아래 칩 위 12 */
 .rc-title {
     flex-shrink: 0;
     margin: 12px 20px 0 20px;
@@ -20,135 +20,326 @@
     height: 28px;
 }
 
-/* ---- 달 칩: 알약(미리보기 .pill 36, 고르면 파랑). 버튼이라 기본 모양을 덮음 ---- */
-.rc-months {
-    margin: 12px 0;
+/* ---- 누적 기록 카드(.rc-sum 16 18): 제목 14 → 큰 km 48 → 세 칸(.7 : 1.2 : 1.1, 사이 세로선) → 안내 12 ---- */
+.rc .rc-sum {
+    margin-top: 12px;
+    padding: 16px 18px;
 }
 
-.rc-month {
-    height: 36px;
-    margin: 0 8px 0 0;
-    padding: 0 14px;
-    border-width: 0;
-    border-top-width: 1px;
-    border-top-color: var(--glass-control-edge);
-    border-radius: 18px;
-    background-color: var(--glass-control);
-    color: var(--text-primary);
+.rc .rc-sum-title {
     font-size: 14px;
+    color: var(--text-secondary);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
-    transition-property: scale, background-color;
-    transition-duration: 0.15s;
-    transition-timing-function: ease-out;
 }
 
-.rc-month:hover {
-    background-color: var(--glass-control);
+.rc-big {
+    flex-direction: row;
+    align-items: flex-end;
+    margin-top: 6px;
 }
 
-.rc-month:active {
-    scale: 0.96 0.96;
+.rc .rc-big-num {
+    font-size: 48px;
+    letter-spacing: -0.96px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
 }
 
-.rc-month--on,
-.rc-month--on:hover,
-.rc-month--on:active {
-    border-top-width: 0;
-    background-color: var(--brand-primary);
-    color: var(--text-on-brand);
+.rc .rc-big-unit {
+    margin: 0 0 8px 4px;
+    font-size: 18px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
 }
 
-/* ---- 기록 카드(코드가 만드는 버튼): 유리 카드, 사이 12. 날짜 · (거리 + 칩) · 시간·페이스 ---- */
-.rc-card {
-    margin: 12px 0 0 0;
-    padding: 16px;
-    border-radius: 20px;
-    border-width: 1px;
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    background-color: var(--glass-fill);
-    -unity-text-align: upper-left; /* 버튼 기본(가운데)이 안의 글자로 내려가지 않게 */
-    transition-property: scale, background-color;
-    transition-duration: 0.15s;
-    transition-timing-function: ease-out;
+.rc-trio {
+    flex-direction: row;
+    margin-top: 14px;
 }
 
-.rc-card:hover {
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    background-color: var(--glass-fill);
+.rc-trio-cell {
+    flex-basis: 0;
+    min-width: 0;
+    padding-left: 12px;
+    border-left-width: 1px;
+    border-left-color: var(--glass-divider);
 }
 
-.rc-card:active {
-    scale: 0.98 0.98;
-    background-color: var(--glass-pressed);
-}
+.rc-trio-cell--runs { flex-grow: 0.7; padding-left: 0; border-left-width: 0; }
+.rc-trio-cell--time { flex-grow: 1.2; }
+.rc-trio-cell--pace { flex-grow: 1.1; }
 
-.fr-record-date {
+.rc .rc-trio-key {
     font-size: 12px;
     color: var(--text-secondary);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
 }
 
-.rc-card-row {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
+.rc .rc-trio-value {
     margin-top: 2px;
+    font-size: 18px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
-.fr-record-km {
+.rc .rc-note {
+    margin-top: 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+/* ---- 달력 카드(.cal 8 10 14) ---- */
+.rc .rc-cal {
+    margin-top: 12px;
+    padding: 8px 10px 14px 10px;
+}
+
+.rc-cal-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.rc-cal-nav {
+    width: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 22px;
+    background-color: rgba(0, 0, 0, 0);
+    align-items: center;
+    justify-content: center;
+}
+
+.rc-cal-nav:hover { background-color: rgba(0, 0, 0, 0); }
+.rc-cal-nav:active { background-color: var(--glass-control); }
+
+.rc-cal-chev {
+    width: 24px;
+    height: 24px;
+    -unity-background-scale-mode: scale-to-fit;
+    -unity-background-image-tint-color: var(--text-secondary);
+}
+
+.rc-cal-chev--prev { background-image: url("project://database/Assets/Scrun/App/UI/Icons/chevron-left-line.svg"); }
+.rc-cal-chev--next { background-image: url("project://database/Assets/Scrun/App/UI/Icons/chevron-right-line.svg"); }
+.rc-cal-nav:disabled { opacity: 1; }
+.rc-cal-nav:disabled .rc-cal-chev { -unity-background-image-tint-color: rgba(255, 255, 255, 0.2); }
+
+.rc .rc-cal-title {
+    flex-grow: 1;
+    font-size: 17px;
+    color: var(--text-primary);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.rc .rc-cal-sum {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    -unity-text-align: upper-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.rc-cal-week {
+    flex-direction: row;
+    margin-top: 14px;
+}
+
+.rc .rc-cal-wd {
+    width: 14.2857%;
+    font-size: 12px;
+    color: var(--text-tertiary);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.rc-cal-grid {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+
+/* 칸 46(사이 2), 안의 날짜 네모 38 모서리 10 */
+.rc-cal-cell {
+    width: 14.2857%;
+    height: 46px;
+    margin-bottom: 2px;
+    align-items: center;
+    justify-content: center;
+}
+
+.rc-cal-btn {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0);
+    align-items: center;
+    justify-content: center;
+}
+
+.rc-cal-btn:hover { background-color: rgba(0, 0, 0, 0); }
+.rc-cal-btn:active { background-color: var(--glass-control); }
+
+.rc-cal-day {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border-width: 0;
+    border-color: rgba(0, 0, 0, 0);
+    align-items: center;
+    justify-content: center;
+}
+
+.rc .rc-cal-num {
+    font-size: 15px;
+    color: var(--text-tertiary);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.rc .rc-cal-day--has .rc-cal-num {
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+/* 거리 4단계(인증 완료가 있는 날) — 3·4단계는 시안 안쪽 테로 '빛나는' 단계 */
+.rc-cal-day--lv1 { background-color: var(--rec-heat-1); }
+.rc-cal-day--lv2 { background-color: var(--rec-heat-2); }
+.rc-cal-day--lv3 { background-color: var(--rec-heat-3); border-width: 1.5px; border-color: rgba(61, 217, 255, 0.45); }
+.rc-cal-day--lv4 { background-color: var(--rec-heat-4); border-width: 1.5px; border-color: var(--reward-xp); }
+
+/* 인증 완료가 없는 날: 잿빛 4단계 + 점선(DashedBox), 빛 테 없음 */
+.rc-cal-day--unv.rc-cal-day--lv1 { background-color: var(--rec-heat-u1); }
+.rc-cal-day--unv.rc-cal-day--lv2 { background-color: var(--rec-heat-u2); }
+.rc-cal-day--unv.rc-cal-day--lv3 { background-color: var(--rec-heat-u3); border-width: 0; }
+.rc-cal-day--unv.rc-cal-day--lv4 { background-color: var(--rec-heat-u4); border-width: 0; }
+
+.rc-cal-day--today { border-width: 1.5px; border-color: var(--text-tertiary); }
+
+/* 고른 날: 흰 테(프로토는 바깥 흰 고리 + 안 빛 두 겹) */
+.rc-cal-day--on,
+.rc-cal-day--unv.rc-cal-day--on { border-width: 2px; border-color: var(--bg-inverse); }
+
+/* 범례 "적게 ■■■■ 많이   ┅ 점선 = 미인증" */
+.rc-cal-legend {
+    flex-direction: row;
+    justify-content: center;
+    margin-top: 8px;
+}
+
+.rc-lg-group {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 8px;
+}
+
+.rc .rc-lg-text {
+    font-size: 12px;
+    color: var(--text-tertiary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.rc-lg-sq {
+    width: 12px;
+    height: 12px;
+    margin: 0 2px;
+    border-radius: 3px;
+}
+
+.rc-lg-sq.rc-cal-day--lv3,
+.rc-lg-sq.rc-cal-day--lv4 { border-width: 1px; }
+
+.rc-lg-sq--first { margin-left: 6px; }
+.rc-lg-sq--last { margin-right: 6px; }
+.rc-lg-sq--unv { margin: 0 6px 0 0; background-color: rgba(0, 0, 0, 0); }
+
+/* ---- 고른 날(.cal-day 위 20): 제목 14 + 그날 합 22 → 기록 줄(카드, 사이 8) ---- */
+.rc-day {
+    margin-top: 20px;
+}
+
+.rc-day-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin: 0 4px 8px 4px;
+}
+
+.rc .rc-day-title {
+    font-size: 14px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.rc .rc-day-total {
     font-size: 22px;
     color: var(--text-primary);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
-.rc-card-detail {
+.rc .rc-run {
+    flex-direction: row;
+    align-items: center;
+    margin: 8px 0 0 0;
+    padding: 14px 12px 14px 16px;
+    -unity-text-align: upper-left;
+}
+
+.rc .rc-run:hover {
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    background-color: var(--glass-fill);
+}
+
+.rc .rc-run--first { margin-top: 0; }
+
+.rc-run-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.rc-run-top {
+    flex-direction: row;
+    align-items: center;
+}
+
+.rc .rc-run-km {
+    font-size: 22px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.rc-run-badge {
+    width: 18px;
+    height: 18px;
+    margin-left: 6px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BadgeVerified.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.rc .rc-run-detail {
     margin-top: 2px;
-    font-size: 14px;
+    font-size: 12px;
     color: var(--text-secondary);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
 }
 
-.rc-month-empty {
-    margin-top: 32px;
-    -unity-text-align: upper-center;
+.rc .rc-run .fr-chip {
+    margin-left: 8px;
 }
 
-.rc-more {
-    margin: 12px 0 0 0;
-}
-
-/* ---- F-02 빈 상태: 유리 칸 300 안 기다리는 포즈 270(미리보기 pose_wait), 가운데 글 ---- */
-.rc-empty {
-    flex-grow: 1;
-}
-
-.rc-empty-body {
-    flex-grow: 1;
-    padding: 0 20px;
-}
-
-.rc-illust {
-    height: 300px;
-    margin-top: 20px;
-}
-
-.rc-illust-image {
-    width: 180px;
-    height: 270px;
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/PoseWait.png");
-    -unity-background-scale-mode: scale-to-fit;
-}
-
-.rc-center {
-    -unity-text-align: upper-center;
-}
-
-.rc-empty-title {
-    margin-top: 20px;
-}
-
-.rc-empty-text {
+.rc .rc-month-empty {
     margin-top: 8px;
+    font-size: 16px;
+    color: var(--text-secondary);
+    -unity-text-align: upper-center;
+    white-space: normal;
 }

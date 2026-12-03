@@ -25,10 +25,10 @@ namespace Scrun.App.Tests
         [Test]
         public void PlusMinusMoveOneStepOnTheGrid()
         {
-            Assert.AreEqual(Km(35), Km(30).Plus());
-            Assert.AreEqual(Km(25), Km(30).Minus());
-            Assert.AreEqual(Km(35), Km(33).Plus(), "직접 입력한 3.3에서 +는 다음 칸 3.5");
-            Assert.AreEqual(Km(30), Km(33).Minus(), "−는 아래 칸 3.0");
+            Assert.AreEqual(Km(31), Km(30).Plus(), "거리는 0.1 km씩(계획 0091)");
+            Assert.AreEqual(Km(29), Km(30).Minus());
+            Assert.AreEqual(Km(34), Km(33).Plus());
+            Assert.AreEqual(Km(32), Km(33).Minus());
             Assert.AreEqual(Min(35), Min(30).Plus());
             Assert.AreEqual(Min(30), Min(32).Minus());
         }
@@ -39,7 +39,8 @@ namespace Scrun.App.Tests
             Assert.IsFalse(Km(5).CanMinus);
             Assert.AreEqual(Km(5), Km(5).Minus());
             Assert.IsFalse(Km(422).CanPlus);
-            Assert.AreEqual(Km(422), Km(420).Plus(), "42.0에서 +는 42.5가 아니라 끝 42.2");
+            Assert.AreEqual(Km(422), Km(421).Plus());
+            Assert.AreEqual(Km(422), Km(422).Plus(), "끝 42.2에서 더 안 올라감");
             Assert.AreEqual(Min(180), Min(180).Plus());
             Assert.AreEqual(Min(5), Min(5).Minus());
             Assert.AreEqual(Km(5), Km(1), "범위 밖은 끝으로");
@@ -168,6 +169,17 @@ namespace Scrun.App.Tests
         }
 
         [Test]
+        public void BackFromSensorCheckGoesToLastGuide()
+        {
+            var s = new RunSetupSteps(skipManual: false);
+            Assert.AreEqual(SetupStep.Manual, s.ToLastGuide(), "D-07 뒤로 → D-06");
+            Assert.AreEqual(SetupStep.Done, s.Next());
+            var skip = new RunSetupSteps(skipManual: true);
+            Assert.AreEqual(SetupStep.Mount, skip.ToLastGuide(), "매뉴얼을 건너뛰면 D-05");
+            Assert.AreEqual(SetupStep.Goal, skip.Back());
+        }
+
+        [Test]
         public void ManualLeadsToDone()
         {
             var s = new RunSetupSteps(skipManual: false);
@@ -184,8 +196,8 @@ namespace Scrun.App.Tests
             Assert.AreEqual("이번 주 목표까지 1회 남았어요",
                             RunSetupText.WeeklyLeft(new WeeklyGoal { TargetCount = 3, DoneCount = 2 }));
             Assert.IsNull(RunSetupText.WeeklyLeft(new WeeklyGoal { TargetCount = null, DoneCount = 0 }), "목표 없음");
-            Assert.IsNull(RunSetupText.WeeklyLeft(new WeeklyGoal { TargetCount = 3, DoneCount = 3 }), "다 채움");
-            Assert.IsNull(RunSetupText.WeeklyLeft(new WeeklyGoal { TargetCount = 3, DoneCount = 5 }), "넘침");
+            Assert.AreEqual("이번 주 목표를 이미 채웠어요", RunSetupText.WeeklyLeft(new WeeklyGoal { TargetCount = 3, DoneCount = 3 }), "다 채움");
+            Assert.AreEqual("이번 주 목표를 이미 채웠어요", RunSetupText.WeeklyLeft(new WeeklyGoal { TargetCount = 3, DoneCount = 5 }), "넘침");
             Assert.IsNull(RunSetupText.WeeklyLeft(null));
         }
 

@@ -132,6 +132,7 @@ namespace Scrun.App
             loadingView = Q<VisualElement>("map-loading");
             progress = Q<VisualElement>("progress");
             unavailable = Q<VisualElement>("unavailable");
+            SafeArea.Bleed(unavailable);
             unavailableTitle = Q<Label>("unavailable-title");
             unavailableBody = Q<Label>("unavailable-body");
             Q<Button>("other-course").clicked += () => onExit?.Invoke(MapExit.OtherCourse, null);
@@ -148,7 +149,7 @@ namespace Scrun.App
             Begin();
         }
 
-        // 안내가 떠 있으면 한 단계 앞으로(D-01에서는 맵 나가기), 센서 준비·대기·3·2·1이면 D-01로. 맵만 보이면 그냥 닫힘
+        // 안내가 떠 있으면 한 단계 앞으로(D-01에서는 맵 나가기), 센서 준비·대기·3·2·1이면 마지막 안내(D-06·D-05)로. 맵만 보이면 그냥 닫힘
         protected internal override bool OnBack()
         {
             if (RunInProgress)
@@ -325,8 +326,9 @@ namespace Scrun.App
             loadingView.SetVisible(false);
         }
 
-        // 중간에 예외가 나면(UXML 이름이 바뀌는 등) 흐린 배경·숨긴 윗줄을 되돌리고 던진다 → Begin의 catch가 I-11 카드로
-        void StartSetup()
+        // 중간에 예외가 나면(UXML 이름이 바뀌는 등) 흐린 배경·숨긴 윗줄을 되돌리고 던진다 → Begin의 catch가 I-11 카드로.
+        // atGuide: 센서 확인·대기에서 뒤로 → 마지막 안내(D-06, 건너뛰면 D-05)부터(프로토 12/03, 계획 0091)
+        void StartSetup(bool atGuide = false)
         {
             try
             {
@@ -342,7 +344,7 @@ namespace Scrun.App
                 SetBackdrop(true);
                 mapTop.SetVisible(false);
                 Setup = null;
-                setupView.Start();
+                setupView.Start(atGuide);
             }
             catch
             {
@@ -367,7 +369,7 @@ namespace Scrun.App
                 readyView = view;
             }
             ReloadCalibrationIfFailed();
-            readyView.Start(setup.Goal);
+            readyView.Start(setup.Goal, setup.GhostRunId != null);
         }
 
         // 3·2·1이 끝남
@@ -787,11 +789,11 @@ namespace Scrun.App
             catch (ApiException e) { Debug.LogWarning("[기록] 미인증 마무리를 서버에 못 알림(인증 대기로 남음): " + e); }
         }
 
-        // D-08 X·뒤로 → D-01 러닝 설정부터 다시(맵·입장 자리 그대로, 정한 것 3)
+        // D-07·D-08·I-01의 뒤로·X → 마지막 안내(D-06, 건너뛰면 D-05)부터 다시(맵·입장 자리 그대로. 정한 것 3은 D-01이었으나 프로토 12/03 한 단계 앞, 계획 0091)
         void OnReadyCancelled()
         {
             if (leaving) return;
-            StartSetup();
+            StartSetup(atGuide: true);
         }
 
         // 흐린 배경(D-01–D-08·I-01)과 맵(D-09). 한 번 찍은 흐린 그림은 숨겼다 다시 보이기만 한다(D-08 ↔ D-09, X → D-01):

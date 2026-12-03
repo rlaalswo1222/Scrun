@@ -1,0 +1,21 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- I-07 인터넷 없음(계획 0091 PR 3, 프로토 12/03 errors.js offline). 맵에 들어가기 전에 기기에 망이 없으면 전체 화면으로.
+         다시 시도 → 망이 생겼으면 맵 입장, 아직 없으면 그 아래 한 줄. 모양은 I-05와 같은 틀(OnboardingSpace.uss) -->
+    <Style src="project://database/Assets/Scrun/App/Resources/UI/OnboardingSpace.uss" />
+    <ui:VisualElement class="ob ui-screen">
+        <ui:VisualElement class="ui-nav">
+            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+            <ui:Label name="nav-title" class="ui-nav-title" />
+            <ui:VisualElement class="ob-nav-space" />
+        </ui:VisualElement>
+        <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <ui:VisualElement name="pose" class="ob-offline-pose" picking-mode="Ignore" />
+            <ui:Label name="title" class="ui-title ob-denied-title" />
+            <ui:Label name="body" class="ui-text ob-denied-lead" />
+            <ui:Label name="still" class="ui-text ob-offline-still" />
+        </ui:ScrollView>
+        <ui:VisualElement class="ui-foot">
+            <ui:Button name="retry" class="btn btn-primary" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

@@ -92,6 +92,7 @@ namespace Scrun.App
             Q<Button>("retake").clicked += OpenCamera;
             Q<Button>("leave-save").clicked += SaveUnverified;
             Q<Button>("leave-stay").clicked += () => Back();
+            Q<Label>("leave-text").text = LeaveText;
             reader ??= PhoneReaders.Create();
             Prepare();
             Render();
@@ -364,6 +365,8 @@ namespace Scrun.App
         // E-04: 폰 읽기 고장(모델을 못 올림 등, 사진 탓 아님)
         internal const string ReadFailedText = "계기판을 읽지 못했어요. 다시 눌러 주세요.";
         // E-02: 서버가 이 사진을 받지 않음(다른 기록에 쓴 사진 등)
+        // E-16(프로토 12/03 exitSheet). 인증은 서버 마감(verification_deadline) 전에만 받음
+        internal const string LeaveText = "지금 나가면 이 기록은 미인증으로 저장돼요.\n계기판 인증은 운동 직후에만 할 수 있어요.";
         internal const string RetakeText = "이 사진으로는 인증할 수 없어요. 계기판을 다시 찍어 주세요.";
 
         // E-05(읽는 중·보내는 중)가 보일 때만 돌림(다른 단계에선 멈춰 배터리를 안 씀, 리뷰). 한 바퀴 0.9초, 화면 시계 기준이라 프레임이 늦어도 속도는 같음
@@ -423,12 +426,13 @@ namespace Scrun.App
         // ---------- 그리기 ----------
         void Render()
         {
-            var s = flow.Step;
             SetEnabled(!busy);
             // 카메라(Swift가 위를 덮음)·미인증 저장 중에는 직전 화면을 그대로 둠(버튼만 잠금)
-            if (s == VerifyStep.Camera || s == VerifyStep.Saving || s == VerifyStep.Done) return;
-            guide.SetVisible(s == VerifyStep.Guide || s == VerifyStep.ConfirmLeave); // 나가기 확인은 안내 위 아래 시트(미리보기 E-16)
-            leave.SetVisible(s == VerifyStep.ConfirmLeave);
+            if (flow.Step == VerifyStep.Camera || flow.Step == VerifyStep.Saving || flow.Step == VerifyStep.Done) return;
+            // E-16 나가기 확인은 연 화면(E-02·05b·07·09) 위 아래 시트(프로토 exitSheet). 아래 화면은 그대로 그림
+            leave.SetVisible(flow.Step == VerifyStep.ConfirmLeave);
+            var s = flow.Shown;
+            guide.SetVisible(s == VerifyStep.Guide);
             confirm.SetVisible(s == VerifyStep.Confirm);
             // E-05: 폰이 읽는 중·맞아요를 보내는 중(문구만 다름, 상준이 다듬을 것)
             bool waiting = s == VerifyStep.Reading || s == VerifyStep.Sending;
@@ -451,7 +455,7 @@ namespace Scrun.App
             }
             bool isResult = s >= VerifyStep.Verified && s <= VerifyStep.NoCamera;
             result.SetVisible(isResult);
-            back.SetVisible(s == VerifyStep.Guide || s == VerifyStep.ConfirmLeave || s == VerifyStep.Confirm || s == VerifyStep.NoCamera);
+            back.SetVisible(s == VerifyStep.Confirm || s == VerifyStep.NoCamera || flow.CanLeave);
             navTitle.text = s switch
             {
                 VerifyStep.Confirm => "촬영 확인",
@@ -545,12 +549,22 @@ namespace Scrun.App
             UiMotion.Rise(resultTitle);
             UiMotion.Rise(resultLead);
             UiMotion.Rise(resultBody, 450);
+            // E-06은 2초 뒤 저절로 다음(E-11, 프로토 verified mount). 그새 "다음"을 눌렀거나 화면을 떠났으면 안 함
+            Root.schedule.Execute(AutoNext).ExecuteLater(AutoNextMs);
+        }
+
+        internal const long AutoNextMs = 2000;
+
+        internal void AutoNext()
+        {
+            if (busy || finished || flow.Step != VerifyStep.Verified || Nav?.Current != this) return;
+            OnButton(true);
         }
 
         // 다시 찍기 화면(E-07·08·09)의 남은 시간 칩
         void UpdateChip()
         {
-            var s = flow.Step;
+            var s = flow.Shown;
             int? left = flow.SecondsLeft(DateTime.UtcNow);
             chip.SetVisible(flow.CanRetake && left.HasValue && (s == VerifyStep.Unreadable || s == VerifyStep.Mismatch || s == VerifyStep.Unsupported));
             if (left.HasValue) chip.text = $"남은 시간 {left.Value / 60}:{left.Value % 60:00}";

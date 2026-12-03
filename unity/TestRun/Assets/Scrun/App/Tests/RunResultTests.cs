@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine.UIElements;
 
@@ -98,16 +99,36 @@ namespace Scrun.App.Tests
             Assert.AreEqual("새 임팩트 해금: 스파크", RunResultText.ImpactUnlocked(p.Impacts[0]));
         }
 
+        // F-03 속도 그래프 눈금(프로토 12/03 speedChart)
         [Test]
-        public void CompareRowsAndSeconds()
+        public void GraphTicksAndSummary()
         {
-            var rows = RunResultText.Compare(new RunStatsBody { DistanceM = 3020, DurationS = 1721 },
-                                             new RunStatsBody { DistanceM = 3000, DurationS = 1720 });
-            Assert.AreEqual(("거리", "3.02km", "3.00km", "0.02km"), rows[0]);
-            Assert.AreEqual(("시간", "28:41", "28:40", "1초"), rows[1]);
-            Assert.IsEmpty(RunResultText.Compare(new RunStatsBody(), null), "계기판 값이 없으면 표 없음");
-            Assert.AreEqual("2분 5초", RunResultText.Seconds(125));
-            Assert.AreEqual("3분", RunResultText.Seconds(180));
+            Assert.AreEqual("평균 9.1 · 최고 10.4 km/h", RunResultText.GraphSummary(9.06f, 10.44f));
+            Assert.AreEqual(9f, RunResultText.Mean(new List<float> { 8, 9, 10 }));
+            Assert.AreEqual(0f, RunResultText.Mean(null));
+
+            var (bot, top) = RunResultText.GraphRange(new List<float> { 8.6f, 9.4f, 10.2f });
+            Assert.AreEqual(8.35f, bot, 1e-4);
+            Assert.AreEqual(10.45f, top, 1e-4);
+            Assert.AreEqual(new[] { 9, 10 }, RunResultText.SpeedTicks(bot, top).ToArray(), "끝에서 0.1 안쪽 정수");
+            Assert.AreEqual(0f, RunResultText.GraphRange(new List<float> { 0.1f, 9f }).bot, "0 아래로 안 감");
+            Assert.AreEqual(new[] { 5, 10 }, RunResultText.SpeedTicks(0f, 12.25f).ToArray(), "벨트 출발(0)부터면 고른 간격으로 3개 이하");
+            Assert.AreEqual(new[] { 9 }, RunResultText.SpeedTicks(8.75f, 9.55f).ToArray());
+
+            Assert.AreEqual(33, RunResultText.GraphMinutes(1979), "32:59 → 33분(프로토 반올림)");
+            Assert.AreEqual(1, RunResultText.GraphMinutes(20), "1분이 안 돼도 1분 축");
+            Assert.AreEqual(1, RunResultText.MinuteStep(5));
+            Assert.AreEqual(2, RunResultText.MinuteStep(6));
+            Assert.AreEqual(10, RunResultText.MinuteStep(33), "33분 / 5 > 5 → 10분");
+            Assert.AreEqual(new[] { 0, 10, 20, 30 }, RunResultText.MinuteTicks(33).ToArray());
+            Assert.AreEqual(new[] { 0, 5, 10, 15, 20 }, RunResultText.MinuteTicks(20).ToArray(), "끝과 같으면 넣음");
+            Assert.AreEqual(new[] { 0, 1 }, RunResultText.MinuteTicks(1).ToArray());
+            Assert.IsEmpty(RunResultText.MinuteTicks(0));
+
+            Assert.AreEqual(1, RunResultText.OutfitBefore(Rewards(0, 3000, 1, 2)));
+            var capped = Rewards(0, 3000, 5, 6);
+            capped.OutfitStageAfter = 4; // 서버 러닝복 단계 수가 레벨보다 적게 설정됨
+            Assert.AreEqual(4, RunResultText.OutfitBefore(capped), "옛 옷도 같은 단계 수로 자름");
         }
 
         [Test]
@@ -141,8 +162,11 @@ namespace Scrun.App.Tests
             Assert.AreEqual("3.02", s.Root.Q<Label>("km").text);
             Assert.AreEqual("인증 완료", s.Root.Q<Label>("chip-text").text);
             Assert.AreEqual("3.0km", s.Root.Q<Label>("goal").text);
-            Assert.IsTrue(Shown("companions") && Shown("graph-card") && Shown("compare") && Shown("share"));
+            Assert.IsTrue(Shown("companions") && Shown("share"));
             Assert.IsFalse(Shown("note"));
+            Assert.IsFalse(Shown("graph-card"), "E-12엔 속도 그래프 없음(12/2 상준)");
+            Assert.IsNull(s.Root.Q("compare"), "E-15 대조 없음");
+            Assert.AreEqual(RunResultText.ShareTitle, s.Root.Q<Label>("share-title").text);
             Assert.IsTrue(s.Root.Q("share-switch").ClassListContains("my-switch--on"));
 
             d.Verification = "UNVERIFIED";
@@ -151,7 +175,40 @@ namespace Scrun.App.Tests
             s.Show(d);
             Assert.AreEqual("km · 센서 값", s.Root.Q<Label>("unit").text, "E-14");
             Assert.AreEqual(RunResultText.UnverifiedNote, s.Root.Q<Label>("note").text);
-            Assert.IsFalse(Shown("compare") || Shown("companions"));
+            Assert.IsFalse(Shown("companions"));
+
+            d.Verification = "PENDING";
+            s.Show(d);
+            Assert.IsFalse(Shown("note"), "인증 대기는 아직 인증할 수 있어 '반영되지 않아요' 안내 없음");
+        }
+
+        [Test]
+        public void DetailShowsSpeedGraphWithAxes()
+        {
+            var s = RunResultScreen.Detail("run_1");
+            s.Create(null);
+            bool Shown(string n) => s.Root.Q(n).style.display != DisplayStyle.None;
+            var speeds = new List<float>();
+            for (int i = 0; i < 60; i++) speeds.Add(i < 6 ? i * 1.5f : 9f + (i % 10) * 0.1f);
+            s.Show(new RunDetail
+            {
+                RunId = "run_1", StartedAt = new DateTime(2026, 11, 3, 22, 40, 0, DateTimeKind.Utc), DistanceM = 3020, DurationS = 1800,
+                Verification = "UNVERIFIED", SpeedSeries = new SpeedSeriesBody { IntervalS = 30, SpeedsKmh = speeds },
+            });
+            Assert.IsTrue(Shown("graph-card"));
+            Assert.AreEqual(RunResultText.GraphTitle, s.Root.Q<Label>("graph-title").text);
+            Assert.AreEqual(RunResultText.GraphNote, s.Root.Q<Label>("graph-note").text);
+            var g = s.Root.Q<SpeedGraph>();
+            Assert.AreEqual(RunResultText.GraphSummary(g.Avg, g.Max), s.Root.Q<Label>("graph-sum").text);
+            Assert.AreEqual(9.9f, g.Max, 1e-4);
+            var xs = s.Root.Q("graph-x");
+            Assert.AreEqual(new[] { "0분", "10분", "20분", "30분" }, xs.Children().Select(l => ((Label)l).text).ToArray(), "60칸 × 30초 = 30분");
+            Assert.AreEqual(RunResultText.DetailUnverifiedNote, s.Root.Q<Label>("note").text, "F-04 안내는 상세 문구");
+            Assert.IsTrue(s.Root.Q("note").ClassListContains("rr-note--detail"));
+
+            s.Show(new RunDetail { RunId = "run_1", StartedAt = DateTime.UtcNow, DistanceM = 0, DurationS = 30, Verification = "VERIFIED" });
+            Assert.IsFalse(Shown("graph-card"), "속도 기록이 없으면 그래프 카드 숨김");
+            Assert.IsFalse(Shown("note"));
         }
 
         [Test]
@@ -164,7 +221,7 @@ namespace Scrun.App.Tests
             s.Create(null);
             Assert.AreEqual(RunResultText.OfflineNote, s.Root.Q<Label>("note").text);
             Assert.AreEqual(DisplayStyle.None, s.Root.Q("share").style.display.value, "서버에 없어 공유 못 함");
-            Assert.AreEqual(DisplayStyle.None, s.Root.Q("compare").style.display.value);
+            Assert.AreEqual(DisplayStyle.None, s.Root.Q("graph-card").style.display.value);
         }
 
         [Test]
@@ -185,6 +242,42 @@ namespace Scrun.App.Tests
 
             s.Show(Rewards(3000, 6500, 2, 2), new Progress { VerifiedCount = 2 });
             Assert.IsFalse(Shown("outfit-before"), "그대로면 지금 러닝복만");
+        }
+
+        // E-13 색종이(프로토 verify.js levelUp conf 식)
+        [Test]
+        public void ConfettiPiecesFollowThePrototype()
+        {
+            var p0 = LevelUpFx.Piece(0);
+            Assert.AreEqual((20f, 60f, 6f, 6f * 1.8f, false, 0f), (p0.x, p0.y, p0.w, p0.h, p0.round, p0.delay));
+            var p1 = LevelUpFx.Piece(1);
+            Assert.AreEqual((73f, 157f, 9f, 9f, true), (p1.x, p1.y, p1.w, p1.h, p1.round));
+            Assert.AreEqual(0.3f, p1.delay, 1e-5);
+            Assert.AreNotEqual(p0.color, p1.color);
+            Assert.AreEqual(p0.color, LevelUpFx.Piece(4).color, "네 가지 색을 돌아가며");
+        }
+
+        // E-11: 레벨업일 때만 저절로 E-13, 손대면 멈춤. "운동 결과 보기"는 레벨업이면 E-13을 거침
+        [Test]
+        public void RewardsAutoAdvanceOnlyOnLevelUpAndStopsOnTouch()
+        {
+            var up = new RunRewardsScreen("run_1");
+            up.Create(null);
+            up.Show(Rewards(1500, 4520, 1, 2), new Progress { VerifiedCount = 1 });
+            up.Animate();
+            Assert.IsTrue(up.AutoPending, "레벨업이면 바가 찬 뒤 저절로 E-13");
+            Assert.IsTrue(up.NextGoesToLevelUp, "운동 결과 보기 → E-13");
+            up.Halt();
+            Assert.IsFalse(up.AutoPending, "손대면 저절로 넘김 멈춤");
+            up.Animate();
+            Assert.IsFalse(up.AutoPending, "다시 보여도 멈춘 채");
+
+            var same = new RunRewardsScreen("run_2");
+            same.Create(null);
+            same.Show(Rewards(3000, 6500, 2, 2), new Progress { VerifiedCount = 2 });
+            same.Animate();
+            Assert.IsFalse(same.AutoPending, "레벨업이 아니면 저절로 넘기지 않음");
+            Assert.IsFalse(same.NextGoesToLevelUp, "바로 E-12");
         }
     }
 }

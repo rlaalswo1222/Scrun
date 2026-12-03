@@ -707,6 +707,43 @@
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
 }
 
+/* C-03 보정 필요 시트(CourseParts.CalibrationSheet, 프로토 calibSheet): 설명 16 · 칩 36 줄 · 작은 안내 14 */
+.fr .fr-sheet-body {
+    margin-top: 12px;
+    font-size: 16px;
+    color: var(--text-secondary);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.fr-sheet-chips {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-top: 16px;
+}
+
+.fr .fr-sheet-chip {
+    height: 36px;
+    margin: 0 8px 0 0;
+    padding: 0 14px;
+    border-radius: 18px;
+    border-top-width: 1px;
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--glass-control);
+    font-size: 14px;
+    color: var(--text-primary);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.fr .fr-sheet-note {
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--text-tertiary);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
 .fr-sheet > .btn {
     margin: 16px 0 0 0;
 }

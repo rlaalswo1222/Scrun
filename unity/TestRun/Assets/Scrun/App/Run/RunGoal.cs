@@ -8,13 +8,14 @@ namespace Scrun.App
 
     // 오늘 달릴 목표(D-01 러닝 설정, BL-8, 계획 0026). 화면 단위로 들고 서버에는 m·초로 보낸다(POST /runs의 goal, 카운트다운 끝, S3).
     // 소수 오차가 없게 정수로 든다: 거리는 0.1 km 단위(30 = 3.0 km), 시간은 분.
-    //   var g = RunGoal.Default(GoalKind.Distance).Plus();   // 3.0 → 3.5 km
-    //   g.ToRequest()                                         // { type = "DISTANCE", value = 3500 }
+    //   var g = RunGoal.Default(GoalKind.Distance).Plus();   // 3.0 → 3.1 km
+    //   g.ToRequest()                                         // { type = "DISTANCE", value = 3100 }
     public readonly struct RunGoal : IEquatable<RunGoal>
     {
-        // 거리: 0.5 km씩, 0.5에서 42.2 km(풀코스), 퀵 2·3·5 km(Figma D-01). 시간: 5분씩, 5에서 180분, 퀵 20·30·45분(11/11 지환)
+        // 거리: 0.1 km씩(11/30 상준 "목표 설정도 0.1km 단위로", 계획 0091), 0.5에서 42.2 km(풀코스), 퀵 2·3·5 km(Figma D-01).
+        // 시간: 5분씩, 5에서 180분, 퀵 20·30·45분(11/11 지환)
         // 서버 값 = Units × ToServer(거리 0.1 km → m 100, 시간 분 → 초 60)
-        static readonly Spec DistanceSpec = new Spec(step: 5, min: 5, max: 422, initial: 30, quick: new[] { 20, 30, 50 },
+        static readonly Spec DistanceSpec = new Spec(step: 1, min: 5, max: 422, initial: 30, quick: new[] { 20, 30, 50 },
                                                      unit: "km", serverType: "DISTANCE", toServer: 100);
         static readonly Spec TimeSpec = new Spec(step: 5, min: 5, max: 180, initial: 30, quick: new[] { 20, 30, 45 },
                                                  unit: "분", serverType: "TIME", toServer: 60);
@@ -35,7 +36,7 @@ namespace Scrun.App
         public bool CanMinus => Units > SpecOf(Kind).Min;
         public bool CanPlus => Units < SpecOf(Kind).Max;
 
-        // 칸에 맞춰 한 칸 위·아래(직접 입력한 3.3 km에서 +는 3.5, −는 3.0)
+        // 칸에 맞춰 한 칸 위·아래(직접 입력한 32분에서 +는 35, −는 30. 거리는 0.1 km 칸이라 그대로 한 칸)
         public RunGoal Plus()
         {
             int step = SpecOf(Kind).Step;

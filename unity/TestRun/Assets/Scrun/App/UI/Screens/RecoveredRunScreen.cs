@@ -83,7 +83,8 @@ namespace Scrun.App
             Nav.Push(new RunResultScreen(runId, skip));
         }
 
-        static async Task SkipAsync(string runId)
+        // I-04 "미인증으로 저장"도 씀(RecoveryPrompt)
+        internal static async Task SkipAsync(string runId)
         {
             try { await Api.Runs.SkipVerificationAsync(runId); }
             catch (ApiException e) { Debug.LogWarning("[복구] 미인증 마무리를 서버에 못 알림(마감 뒤 서버가 닫음): " + e); }

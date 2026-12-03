@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Scrun.App
 {
-    // 운동 결과(E-12·E-14)·인증 후 반영(E-11)·레벨업(E-13)·대조 시트(E-15) 글자와 계산(계획 0051). 화면 없이 테스트.
+    // 운동 결과(E-12·E-14)·기록 상세 그래프(F-03)·인증 후 반영(E-11)·레벨업(E-13) 글자와 계산(계획 0051 → 0091 PR 4). 화면 없이 테스트.
     // Figma 문구 그대로인 것과 Figma에 없어 임시로 쓴 것(상준 확인)을 나눠 적는다
     public static class RunResultText
     {
@@ -17,19 +17,17 @@ namespace Scrun.App
         public const string OutfitUpgraded = "러닝복이 업그레이드됐어요"; // E-13
         public const string Continue = "계속하기";                     // E-13
         public const string CompanionsLabel = "함께 달린 러너";          // E-12
-        public const string ShareTitle = "친구 피드에 공유";             // E-12
-        public const string CompareLink = "센서·계기판 대조 자세히 보기"; // E-12
-        public const string CompareTitle = "센서와 계기판 대조";          // E-15
+        public const string ShareTitle = "친구에게 기록 보이기";          // E-12·F-03(프로토 12/03)
         public const string Home = "홈으로";
         public const string Records = "기록 보기";
-        public const string GraphTitle = "속도 변화";
-        // E-14 Figma 그대로
-        public const string UnverifiedNote = "경험치·인증 마크·주간 목표에는 반영되지 않아요. 다음 러닝에서 인증하면 반영돼요.";
+        public const string GraphTitle = "속도 변화";                  // F-03
+        public const string GraphNote = "센서로 잰 속도예요";            // F-03
+        // E-14(프로토 12/03 result)
+        public const string UnverifiedNote = "경험치·인증 마크·주간 목표에는 반영되지 않아요.\n다음 러닝에서 계기판을 인증하면 그 기록부터 반영돼요.";
+        // F-04 미인증 기록 상세(프로토 12/03 recordDetail, 주황 굵게)
+        public const string DetailUnverifiedNote = "미인증 기록은 경험치·인증 마크·주간 목표에 반영되지 않아요";
         // 기록을 서버에 아직 못 올림(오프라인 종료, 정할 것 1 가). 임시
         public const string OfflineNote = "아직 서버에 올리지 못했어요. 연결되면 미인증 기록으로 올라가요.";
-        // E-15 판정 문구. 인증 완료는 Figma("[팀 기준]" 자리는 서버 설정이라 빼고), 미인증은 임시
-        public const string CompareOk = "허용 오차 이내로 판정했어요. 인증은 조작을 완전히 막는다고 보장하지는 않아요.";
-        public const string CompareBad = "허용 오차를 넘어 미인증으로 저장했어요.";
 
         public static bool IsVerified(string verification) => verification == "VERIFIED";
 
@@ -133,20 +131,64 @@ namespace Scrun.App
 
         // ---- E-15 대조 ----
 
-        // (항목, 센서, 계기판, 차이). 계기판 값이 없으면 빈 목록
-        public static List<(string item, string sensor, string console, string diff)> Compare(RunStatsBody sensor, RunStatsBody console)
+        // ---- 그래프(F-03, 프로토 12/03 records.js speedChart) ----
+
+        // 위 오른쪽 "평균 9.1 · 최고 10.4 km/h"
+        public static string GraphSummary(float avg, float max) =>
+            string.Format(CultureInfo.InvariantCulture, "평균 {0:0.0} · 최고 {1:0.0} km/h", avg, max);
+
+        public static float Mean(IReadOnlyList<float> v)
         {
-            var rows = new List<(string, string, string, string)>();
-            if (sensor == null || console == null) return rows;
-            rows.Add(("거리", FriendText.Km(sensor.DistanceM), FriendText.Km(console.DistanceM), FriendText.Km(Math.Abs(sensor.DistanceM - console.DistanceM))));
-            rows.Add(("시간", FriendText.Duration(sensor.DurationS), FriendText.Duration(console.DurationS), Seconds(Math.Abs(sensor.DurationS - console.DurationS))));
-            return rows;
+            if (v == null || v.Count == 0) return 0f;
+            double sum = 0;
+            foreach (var x in v) sum += x;
+            return (float)(sum / v.Count);
         }
 
-        // "1초", "2분 5초"
-        public static string Seconds(int s) => s < 60 ? $"{s}초" : s % 60 == 0 ? $"{s / 60}분" : $"{s / 60}분 {s % 60}초";
+        // 세로 범위: 가장 느린 칸 − 0.25부터(0 아래로는 안 감) 가장 빠른 칸 + 0.25까지(프로토 top·bot)
+        public static (float bot, float top) GraphRange(IReadOnlyList<float> pts)
+        {
+            if (pts == null || pts.Count == 0) return (0f, 1f);
+            float lo = pts.Min(), hi = pts.Max();
+            return (Math.Max(0f, lo - 0.25f), hi + 0.25f);
+        }
 
-        // ---- 그래프 ----
+        // 오른쪽 km/h 눈금: 범위 안 정수(끝에서 0.1 떨어진 것만) 중 3개 이하가 되는 간격(1·2·5·10). 프로토는 간격 1의 위 3개인데,
+        // 실제 기록은 0 km/h(벨트 출발)부터라 위 3개만 남으면 눈금이 한쪽에 몰려서 고른 간격으로(상준 확인)
+        public static List<int> SpeedTicks(float bot, float top)
+        {
+            foreach (int step in new[] { 1, 2, 5, 10 })
+            {
+                var t = new List<int>();
+                for (int v = (int)Math.Ceiling((bot + 0.1f) / step) * step; v <= top - 0.1f; v += step) t.Add(v);
+                if (t.Count <= 3) return t;
+            }
+            return new List<int>();
+        }
+
+        // 가로축 길이(분): 프로토 T = max(1, round(초 / 60)). 눈금 자리는 이 길이에 대한 비율
+        public static int GraphMinutes(double seconds) => Math.Max(1, (int)Math.Round(seconds / 60.0, MidpointRounding.AwayFromZero));
+
+        // 아래 분 눈금 간격: 1·2·5·10·15·20·30·60분 중 칸이 5개 이하가 되는 것(프로토 12/2)
+        public static int MinuteStep(int minutes)
+        {
+            foreach (int step in new[] { 1, 2, 5, 10, 15, 20, 30, 60 })
+                if (minutes / (double)step <= 5) return step;
+            return 60;
+        }
+
+        public static List<int> MinuteTicks(int minutes)
+        {
+            var t = new List<int>();
+            if (minutes <= 0) return t;
+            int step = MinuteStep(minutes);
+            for (int m = 0; m <= minutes; m += step) t.Add(m);
+            return t;
+        }
+
+        // E-13 옛 러닝복 단계: 서버 단계 = min(레벨, 단계 수)라 레벨업 전 단계는 min(전 레벨, 새 단계)
+        public static int OutfitBefore(RunRewards r) => Math.Max(1, Math.Min(r.LevelBefore, r.OutfitStageAfter));
+
 
         // 그래프 점이 너무 많으면 평균으로 줄임(서버가 이미 120칸 안으로 줄여 주지만, 오프라인 기록은 1초 칸 그대로)
         public static List<float> Downsample(IReadOnlyList<float> speeds, int maxPoints)

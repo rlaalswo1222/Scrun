@@ -144,10 +144,6 @@
     --glass-fill: rgba(16, 26, 51, 0.92);
 }
 
-.app-root--home {
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgHome.png");
-}
-
 .app-root--celebrate {
     background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgCelebrate.png");
 }

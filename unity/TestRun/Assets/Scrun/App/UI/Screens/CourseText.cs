@@ -54,12 +54,36 @@ namespace Scrun.App
         // 상세의 "달리는 러너" 칸: "3명"
         public static string PeopleCount(int count) => $"{(count < 0 ? 0 : count)}명";
 
-        public static string Empty(bool liveOnly) =>
-            liveOnly ? "지금 달리는 사람이 있는 코스가 없어요" : "지금 달릴 수 있는 코스가 없어요";
+        public const string Empty = "지금 달릴 수 있는 코스가 없어요";
+
+        // C-03 보정 필요 시트(프로토 calibSheet 제목, 나머지는 앱 보정 사실대로)
+        public const string CalibTitle = "먼저 속도 보정이 필요해요";
+        public const string CalibOnce = "처음 한 번만 하면 돼요.";
+        public const string CalibMount = "폰을 계기판 위에 가로로 올려 둔 채 진행해요";
+        public const string Close = "닫기";
+
+        // 이 코스를 지금 달리는 친구(이름 있는 사람만, 받은 순서)
+        public static System.Collections.Generic.List<RunningFriend> FriendsOnCourse(System.Collections.Generic.IEnumerable<RunningFriend> running, string courseId)
+        {
+            var list = new System.Collections.Generic.List<RunningFriend>();
+            if (running != null) foreach (var f in running) if (f != null && f.CourseId == courseId && !string.IsNullOrEmpty(f.Nickname)) list.Add(f);
+            return list;
+        }
+
+        // 코스 카드 친구 줄(프로토 12/01 홈에서 옮김): "지민 · 하준 달리는 중", 셋 이상이면 "지민 · 하준 외 1명 달리는 중"
+        public static string FriendsRunning(System.Collections.Generic.IReadOnlyList<RunningFriend> list)
+        {
+            if (list == null || list.Count == 0) return "";
+            var names = list.Count == 1 ? list[0].Nickname : list[0].Nickname + " · " + list[1].Nickname;
+            return (list.Count > 2 ? $"{names} 외 {list.Count - 2}명" : names) + " 달리는 중";
+        }
 
         // I-07 네트워크 없음(BL-26 ③, 계획 0041): 혼자 달리는 맵이 없어 네트워크 없이는 입장 못 함. Figma 문구 그대로
         public const string NoNetworkTitle = "인터넷에 연결되어 있지 않아요";
         public const string NoNetworkBody = "공동 맵에 입장하려면 네트워크 연결이 필요해요.";
+        public const string NoNetworkNav = "인터넷 없음";                 // 프로토 offline 제목(위 막대)
+        public const string NoNetworkStill = "아직 연결되지 않았어요";     // 다시 시도했는데 아직 망이 없을 때(프로토는 토스트, 앱엔 토스트가 없어 그 아래 한 줄)
+        public const string Retry = "다시 시도";
 
         // 입장·상세 실패 중 화면이 직접 안내하는 것(제목, 본문). 나머지(네트워크 등)는 null → 공통 안내(Feedback)
         public static (string title, string body)? Failure(string code)

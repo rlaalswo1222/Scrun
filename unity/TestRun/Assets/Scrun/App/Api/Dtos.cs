@@ -99,6 +99,17 @@ namespace Scrun.App
         public int VerifiedCount { get; set; }
         public List<Impact> Impacts { get; set; } = new List<Impact>();
         public List<int> LevelStartsM { get; set; } = new List<int>(); // 레벨별 시작 경험치(m, 서버 설정). 결과 화면 경험치 바
+        public RunTotals Totals { get; set; }                          // 기록 탭 누적 카드(계획 0091 PR 4). 옛 서버면 null
+    }
+
+    // 끝낸 러닝 전부(인증 완료·미인증·대기, GET /runs 목록과 같은 기록·같은 공식 값)의 합
+    public sealed class RunTotals
+    {
+        public int Runs { get; set; }
+        public int DistanceM { get; set; }
+        public int DurationS { get; set; }
+        public DateTime? FirstStartedAt { get; set; } // 기록이 없으면 null
+        public DateTime? LastStartedAt { get; set; }
     }
 
     // 임팩트(인증 횟수로 자동 해금, BL-33·35)

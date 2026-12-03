@@ -20,6 +20,7 @@ namespace Scrun.App
         VisualElement content;
         StateView state;
         bool loading, skipReload, notFound, gating, fromCalibration;
+        FriendParts.Sheet calibSheet; // C-03 "먼저 속도 보정이 필요해요"(계획 0091 PR 3)
         MapScreen map; // 띄운 맵(돌아올 때 끝낸 기록 ID를 받음)
         bool enterOnLoad; // 친구 탭 "같이 달리기"(G-03, 계획 0044): 처음 불러오면 바로 "맵 입장"
         RunningFriend together; // 같이 달리기로 왔으면 그 친구(계획 0047): 다음 맵 한 번만 친구 뒤로 입장(X로 나와도 비워짐)
@@ -159,33 +160,100 @@ namespace Scrun.App
             switch (Onboarding.BeforeMap(motion))
             {
                 case MotionGate.Go:
-                    PushMap();
+                    GoToMap();
                     break;
                 case MotionGate.Blocked:
-                    Nav.Push(new MotionDeniedScreen(onGranted: AfterMotionGranted, onLater: CloseMotionDenied));
+                    Nav.Push(new MotionDeniedScreen(onGranted: AfterMotionGranted, onLater: PopQuietly));
                     break;
                 // Ask: 시간 제한 안에 답이 없었음(거부한 게 아님) → 아무것도 안 띄우고 다시 누를 수 있게만
             }
         }
 
-        // I-05에서 설정을 켜고 돌아왔을 때: I-05를 내리고 바로 맵으로
-        void AfterMotionGranted()
+        // 모션 권한 뒤 맵으로(프로토 enterMap 순서): 기기에 망이 없으면 I-07 전체 화면, 보정이 없으면 C-03 시트(맵을 불러오기 전에), 아니면 맵
+        async void GoToMap()
         {
-            CloseMotionDenied();
-            PushMap();
+            if (gating || Nav.Current != this) return;
+            if (!StateView.HasNetwork())
+            {
+                ShowOffline();
+                return;
+            }
+            gating = true;
+            bool? needs;
+            try { needs = await NeedsCalibrationAsync(); }
+            finally { gating = false; }
+            if (needs == null || Root.panel == null || Nav.Current != this) return;
+            if (needs == true) ShowCalibrationSheet();
+            else PushMap();
         }
 
-        // I-05를 내린다. 이 화면은 다시 불러오지 않음(방금 본 값 그대로, 로딩 덮개가 맵 로딩에 겹치지 않게)
-        void CloseMotionDenied()
+        // 센서에 보정이 있거나 이 폰에 못 올린 보정이 있으면(맵 입장 409 길이 올림) 아님. 아니면 서버 보정(받아 둔 것 → 새로, 받는 동안 공통 덮개).
+        // 서버에 못 물으면(연결 등) 들어가 보고 서버 409가 판단 → false. 로그인 만료·앱 오류는 공통 안내가 떴으니 멈춤 → null
+        static async System.Threading.Tasks.Task<bool?> NeedsCalibrationAsync()
+        {
+            if (CalibrationStore.Pending != null) return false;
+            try { if (Native.Speed.HasCalibration) return false; }
+            catch (Exception) { return false; } // 센서 없는 빌드: 서버가 판단
+            if (HasModel(Api.Users.CachedCalibration())) return false;
+            CalibrationRecord got = null;
+            bool unknown = false;
+            bool ok = await Feedback.Run(async () => got = await Api.Users.GetCalibrationAsync(),
+                                         onError: e => unknown = e.Failure != ApiFailure.NotLoggedIn);
+            if (ok) return !HasModel(got);
+            return unknown ? false : (bool?)null;
+        }
+
+        static bool HasModel(CalibrationRecord r) => r?.Model != null && r.Model.Type != Newtonsoft.Json.Linq.JTokenType.Null;
+
+        internal bool CalibrationSheetOpen => calibSheet?.Open == true;
+
+        // C-03 시트: 보정 시작 → A-11 보정 안내(끝나면 바로 다시 입장), 닫기 → 이 화면에 머묾
+        void ShowCalibrationSheet()
+        {
+            if (CalibrationSheetOpen) return;
+            calibSheet = CourseParts.CalibrationSheet(Root, () =>
+            {
+                calibSheet.Close();
+                if (Nav.Current != this) return;
+                fromCalibration = true;
+                Nav.Push(new CalibrationIntroScreen(onDone: AfterCalibration));
+            });
+        }
+
+        protected internal override bool OnBack()
+        {
+            if (!CalibrationSheetOpen) return false;
+            calibSheet.Close();
+            return true;
+        }
+
+        // I-05에서 설정을 켜고 돌아왔을 때: I-05를 내리고 맵으로(망·보정 확인은 같은 길)
+        void AfterMotionGranted()
+        {
+            PopQuietly();
+            GoToMap();
+        }
+
+        // I-05·I-07을 내린다. 이 화면은 다시 불러오지 않음(방금 본 값 그대로, 로딩 덮개가 맵 로딩에 겹치지 않게)
+        void PopQuietly()
         {
             skipReload = true;
             try { Nav.Pop(); }
             finally { skipReload = false; }
         }
 
+        // I-07: 다시 시도로 망이 생기면 그 화면을 내리고 같은 길로 다시(보정 확인부터)
+        void ShowOffline() => Nav.Push(new OfflineScreen(onRetry: () => { PopQuietly(); GoToMap(); }, onBack: PopQuietly));
+
+        // GoToMap이 망을 봤지만 보정을 묻는 사이 끊겼을 수 있어 한 번 더
         void PushMap()
         {
             if (Nav.Current != this) return;
+            if (!StateView.HasNetwork())
+            {
+                ShowOffline();
+                return;
+            }
             map = new MapScreen(course, ReturnFromMap, together, ghost);
             together = null; // 이번 맵이 가져감. 나중에 "맵 입장"을 직접 누르면 일반 입장
             Nav.Push(map);
@@ -225,9 +293,8 @@ namespace Scrun.App
                         UploadPendingThenEnter();
                         break;
                     }
-                    // 보정 없음(409) → A-11 보정 안내(계획 0023). 끝나면 바로 다시 입장, 그만두면 이 화면에 머묾
-                    fromCalibration = true;
-                    Nav.Push(new CalibrationIntroScreen(onDone: AfterCalibration));
+                    // 보정 없음(409, 입장 전 확인이 연결 실패로 못 봤을 때) → C-03 시트 → A-11 보정 안내(계획 0023). 끝나면 바로 다시 입장
+                    ShowCalibrationSheet();
                     break;
                 case MapExit.Finished:
                     // D-22 "촬영 없이 마무리" → E-14 결과(계획 0051). 서버에 못 올렸으면 이 폰의 값으로(정할 것 1 가)

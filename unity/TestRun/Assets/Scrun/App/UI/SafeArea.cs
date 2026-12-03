@@ -31,6 +31,49 @@ namespace Scrun.App
             return true;
         }
 
+        // 화면(safe-area 안) 속 덮개(어두운 판·흐린 하늘, position: absolute로 부모를 꽉 채움)를 화면 끝까지 늘린다:
+        // safe-area 여백만큼 바깥으로. 안 하면 가로에서 노치 쪽·홈 바 쪽에 덮이지 않은 띠가 남음(12/03 I-01에서 찾음).
+        // 덮개 안 글자·버튼은 덮개와 따로 두어 안전 영역 안에 남긴다(RunReady.uxml count-dim·fail-dim)
+        public static void Bleed(VisualElement el)
+        {
+            if (el == null) return;
+            el.RegisterCallback<AttachToPanelEvent>(_ => FitBleed(el));
+            el.RegisterCallback<GeometryChangedEvent>(_ => FitBleed(el)); // 돌리면 여백이 바뀌어 부모 크기가 바뀜
+            FitBleed(el);
+        }
+
+        static void FitBleed(VisualElement el)
+        {
+            var safeArea = el.parent;
+            while (safeArea != null && !safeArea.ClassListContains("safe-area")) safeArea = safeArea.parent;
+            if (safeArea == null) return; // 패널에 붙기 전·테스트
+            var inset = safeArea.resolvedStyle;
+            SetIfChanged(el, -inset.paddingLeft, -inset.paddingTop, -inset.paddingRight, -inset.paddingBottom);
+        }
+
+        static void SetIfChanged(VisualElement el, float l, float t, float r, float b)
+        {
+            var style = el.style;
+            // 같은 값이면 그대로(다시 넣으면 GeometryChanged가 또 와서 돌기만 함). 안 정한 값은 0으로 읽힘 = USS의 0
+            if (style.left.value.value == l && style.top.value.value == t && style.right.value.value == r && style.bottom.value.value == b) return;
+            style.left = l;
+            style.top = t;
+            style.right = r;
+            style.bottom = b;
+        }
+
+        // 러닝 설정·센서 확인 단계 틀(RunSetup.uss .setup-step)은 안전 영역 안 5(아이폰 15에서 프로토 자리와 같음).
+        // 안전 영역이 없거나 좁은 쪽(왼·오른쪽 여백이 16 − 5보다 작음)이 있으면 화면 끝에 붙지 않게 16(step-frame--edge)
+        const float StepFrameMinEdge = 16f - 5f;
+
+        public static void FitStepFrame(VisualElement layer)
+        {
+            if (layer?.panel == null) return;
+            var r = layer.worldBound;
+            float left = r.xMin, right = layer.panel.visualTree.worldBound.xMax - r.xMax;
+            layer.EnableInClassList("step-frame--edge", Mathf.Min(left, right) < StepFrameMinEdge);
+        }
+
         // Navigator가 탭 바를 style.display로 켜고 끈다(값이 없으면 보임)
         // 숨는 중(Navigator.TabBarLeaving, 아래로 내려가며 흐려짐)이면 이미 안 보이는 것으로 본다
         public static bool BarShown(VisualElement bar) =>

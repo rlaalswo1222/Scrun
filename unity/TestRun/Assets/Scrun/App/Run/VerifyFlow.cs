@@ -8,7 +8,7 @@ namespace Scrun.App
     public enum VerifyStep
     {
         Guide,        // E-02 촬영 안내
-        ConfirmLeave, // E-02에서 뒤로: 인증하지 않고 나갈지 묻기(미인증으로 저장됨)
+        ConfirmLeave, // E-16 E-02·05b·07·09에서 뒤로: 인증을 그만둘지 묻기(미인증으로 저장됨). 아래엔 LeaveFrom 화면
         Camera,       // E-03 카메라(민재 Swift, ADR-0011) 열림
         Confirm,      // E-04 촬영 확인(사진만)
         Reading,      // E-05 화면을 빌려 "계기판 숫자를 읽는 중"(폰이 읽음, 계획 0089)
@@ -90,7 +90,11 @@ namespace Scrun.App
         public bool Saved => Result != null && (Result.Status == VerifyStatus.Verified || Result.Status == VerifyStatus.Unverified);
 
         // 결과 화면에서 다시 찍을 수 있는지(폰이 못 읽었고 횟수가 남음)
-        public bool CanRetake => !Saved && !exhausted && (Step == VerifyStep.Unreadable || Step == VerifyStep.Unsupported) && RetakesLeft > 0;
+        public bool CanRetake => !Saved && !exhausted && (Shown == VerifyStep.Unreadable || Shown == VerifyStep.Unsupported) && RetakesLeft > 0;
+
+        // 뒤로 → E-16을 여는 화면. E-07·09는 서버가 이미 정했으면(계기판 판정·다시 찍기를 다 써 저장) 이어 갈 인증이 없어 안 엶("확인"으로만)
+        public bool CanLeave => Shown == VerifyStep.Guide || Shown == VerifyStep.ReadConfirm ||
+                                (Shown == VerifyStep.Unreadable || Shown == VerifyStep.Unsupported) && !Saved && !exhausted;
 
         // E-02 "카메라 열기", E-04·07·09 "다시 촬영"
         public bool OpenCamera(DateTime nowUtc)
@@ -282,29 +286,43 @@ namespace Scrun.App
             if (Saved) Step = VerifyStep.Done;
         }
 
-        // 뒤로(Esc·화면 뒤로 버튼). 처리했으면 true
+        // E-16을 연 화면(시트 아래에 그대로 보임, "계속 인증하기"로 돌아감)
+        public VerifyStep LeaveFrom { get; private set; } = VerifyStep.Guide;
+
+        // 화면에 보이는 단계(E-16 시트를 열었으면 그 아래 화면)
+        public VerifyStep Shown => Step == VerifyStep.ConfirmLeave ? LeaveFrom : Step;
+
+        // 뒤로(Esc·화면 뒤로 버튼). 처리했으면 true.
+        // E-02 안내·E-05b 읽은 값·E-07 다시 찍기·E-09 못 읽는 계기판에서는 E-16 "인증을 그만둘까요?"(상준 프로토 12/03 exitSheet)
         public bool Back()
         {
             switch (Step)
             {
-                case VerifyStep.Guide: Step = VerifyStep.ConfirmLeave; return true;
-                case VerifyStep.ConfirmLeave: Step = VerifyStep.Guide; return true;
+                case VerifyStep.Guide:
+                case VerifyStep.ReadConfirm:
+                case VerifyStep.Unreadable:
+                case VerifyStep.Unsupported:
+                    if (!CanLeave) return true; // 이미 저장된 결과 화면: 뒤로로 빠지지 않음
+                    LeaveFrom = Step;
+                    Step = VerifyStep.ConfirmLeave;
+                    return true;
+                case VerifyStep.ConfirmLeave: Step = LeaveFrom; return true;
                 case VerifyStep.Confirm: // 이 사진은 버리고 안내(또는 다시 찍기 화면)로
                     HasPhoto = false;
                     Error = VerifyError.None;
                     Step = before;
                     return true;
                 case VerifyStep.NoCamera: Step = before; return true;
-                default: return true; // 읽는 중·보내는 중·값 확인·결과 화면에선 뒤로로 빠지지 않음(버튼으로만)
+                default: return true; // 읽는 중·보내는 중·E-06·08·10 결과 화면에선 뒤로로 빠지지 않음(버튼으로만, 프로토 noBack)
             }
         }
 
-        // 시계(화면이 매초). 찍기 전·값 확인·다시 찍기 화면에서 마감이 지나면 E-10. 읽는 중·보내는 중은 끝까지 기다림
+        // 시계(화면이 매초). 찍기 전·값 확인·다시 찍기 화면에서 마감이 지나면 E-10(그 위에 E-16을 열어 둬도). 읽는 중·보내는 중은 끝까지 기다림
         // (보내기는 서버가 도착 시각으로 판단, 읽기는 몇 초라 끝난 뒤 E-05b에서 봄)
         public void Tick(DateTime nowUtc)
         {
-            if ((IsRetakeScreen && CanRetake || Step == VerifyStep.Confirm || Step == VerifyStep.Guide ||
-                 Step == VerifyStep.ReadConfirm) && PastDeadline(nowUtc))
+            var s = Shown;
+            if ((IsRetake(s) && CanRetake || s == VerifyStep.Confirm || s == VerifyStep.Guide || s == VerifyStep.ReadConfirm) && PastDeadline(nowUtc))
                 ToTimeOver();
         }
 
@@ -315,7 +333,9 @@ namespace Scrun.App
         public static bool Plausible(int distanceM, int durationS) =>
             distanceM > 0 && durationS > 0 && distanceM <= MaxSpeedKmh / 3.6 * durationS;
 
-        bool IsRetakeScreen => Step == VerifyStep.Unreadable || Step == VerifyStep.Mismatch || Step == VerifyStep.Unsupported;
+        bool IsRetakeScreen => IsRetake(Step);
+
+        static bool IsRetake(VerifyStep s) => s == VerifyStep.Unreadable || s == VerifyStep.Mismatch || s == VerifyStep.Unsupported;
 
         bool PastDeadline(DateTime nowUtc) => Deadline.HasValue && nowUtc >= Deadline.Value;
 

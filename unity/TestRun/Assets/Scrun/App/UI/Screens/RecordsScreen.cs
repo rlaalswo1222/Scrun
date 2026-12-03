@@ -5,256 +5,298 @@ using UnityEngine.UIElements;
 
 namespace Scrun.App
 {
-    // 기록 탭 첫 화면(F-01 기록 목록·F-02 빈 상태, 계획 0053, BL-20). GET /runs(끝난 기록 최신순 20개씩)를 그대로 그림.
-    // 달 칩(이번 달·지난 달·전체)은 month로 서버가 자르고, 이번 주 요약 3칸은 전체 목록 첫 쪽에서 앱이 셈(정할 것 1 가, 한 주가 20개를 넘으면 다음 쪽까지).
-    // 주간 목표가 있으면 "이번 주"는 그 주기(설정한 날부터 7일)이고 셋째 칸은 서버가 센 "N/목표"(11/19 민재 결정, 계획 0054), 없으면 월요일부터·인증 횟수.
-    // 기록이 하나도 없으면 F-02. 카드 → 기록 상세(RunResultScreen 상세 모양, F-03·F-04). 보일 때마다(탭에 다시 들어옴·상세에서 돌아옴) 조용히 새로 받음
+    // 기록 탭 첫 화면 F-01(계획 0053 → 0091 PR 4, 상준 프로토 12/03 records.js "누적 카드 + 달력").
+    //  - 누적 기록: GET /users/me/progress의 totals(끝낸 러닝 전부, 목록과 같은 공식 값) + 인증 완료 횟수·경험치로 안내 한 줄
+    //  - 달력: 처음엔 마지막 기록이 있는 달(totals.lastStartedAt, 없으면 이번 달). ‹ ›로 첫 기록 달부터 이번 달까지.
+    //    그 달 기록은 GET /runs?month= 를 끝 쪽까지(한 달 20개 넘으면 이어 받음). 날짜 칸 색 = 그날 거리 4단계, 인증 완료가 없는 날은 점선
+    //  - 고른 날(처음은 그 달 마지막으로 달린 날)의 기록 줄 → F-03(RunResultScreen.Detail)
+    // 기록이 없어도 누적 카드(0)와 이번 달 달력(빈 화면·달리기 시작 없음, 12/03 상준). 보일 때마다 조용히 새로, 처음만 스켈레톤
     public sealed class RecordsScreen : AppScreen
     {
         ScrollView scroll;
-        VisualElement months, list, empty;
         StateView state;
-        Label weekCount, weekKm, weekVerified, monthEmpty;
-        Button more;
+        Label totalKm, totalRuns, totalTime, totalPace, totalsNote, monthTitle, monthSum, dayTitle, dayTotal, monthEmpty;
+        Button prev, next;
+        VisualElement grid, dayHead, dayRuns;
         PullToRefresh pull;
-        List<(string label, string month)> chips;
-        int selected; // 처음은 이번 달(Figma F-01)
-        List<RunSummary> shown; // 지금 칩의 기록(받은 쪽까지)
-        string cursor;
-        bool? hasAny; // 전체 기록이 하나라도 있는지(모르면 null)
-        bool loading, loadingMore;
-        int loadSeq; // 칩을 빨리 바꾸면 늦게 온 옛 응답을 버림
+
+        Progress progress;
+        (int year, int month) ym;
+        bool picked;          // 사람이 달을 옮겼음(다시 보일 때 마지막 기록 달로 되돌리지 않음)
+        int? selectedDay;     // 고른 날(1–31), 없으면 그 달 마지막으로 달린 날
+        readonly Dictionary<string, List<RunSummary>> months = new Dictionary<string, List<RunSummary>>();
+        bool loading, loaded;
+        int seq;              // 달을 빨리 옮기면 늦게 온 옛 응답을 버림
 
         protected override string Uxml => "UI/Records";
+
+        // 테스트
+        internal (int year, int month) Month => ym;
+        internal int? SelectedDay => selectedDay;
 
         protected override void OnCreate()
         {
             scroll = Q<ScrollView>("scroll");
-            months = Q<VisualElement>("months");
-            list = Q<VisualElement>("list");
-            empty = Q<VisualElement>("empty");
-            // 처음·다른 달을 받는 동안·실패하면 목록과 빈 화면(F-02)을 숨기고 공통 칸만(옛 달 카드가 새 칩 아래 남지 않게, 리뷰)
-            state = new StateView(Q<VisualElement>("state"), SkeletonKind.List, "기록을 불러오지 못했어요", scroll, empty).Padded();
-            weekCount = Q<Label>("week-count");
-            weekKm = Q<Label>("week-km");
-            weekVerified = Q<Label>("week-verified");
+            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "기록을 불러오지 못했어요", scroll).Padded();
+            Q<Label>("title").text = RecordsText.Title;
+            Q<Label>("totals-title").text = RecordsText.TotalsTitle;
+            Q<Label>("runs-key").text = RecordsText.RunsKey;
+            Q<Label>("time-key").text = RecordsText.TimeKey;
+            Q<Label>("pace-key").text = RecordsText.PaceKey;
+            totalKm = Q<Label>("total-km");
+            totalRuns = Q<Label>("total-runs");
+            totalTime = Q<Label>("total-time");
+            totalPace = Q<Label>("total-pace");
+            totalsNote = Q<Label>("totals-note");
+            monthTitle = Q<Label>("month-title");
+            monthSum = Q<Label>("month-sum");
+            prev = Q<Button>("prev");
+            next = Q<Button>("next");
+            prev.clicked += () => Move(-1);
+            next.clicked += () => Move(1);
+            grid = Q<VisualElement>("grid");
+            dayHead = Q<VisualElement>("day-head");
+            dayTitle = Q<Label>("day-title");
+            dayTotal = Q<Label>("day-total");
+            dayRuns = Q<VisualElement>("day-runs");
             monthEmpty = Q<Label>("month-empty");
-            more = Q<Button>("more");
-            more.clicked += LoadMore;
-            Q<Label>("empty-title").text = RecordsText.EmptyTitle;
-            Q<Label>("empty-body").text = RecordsText.EmptyBody;
-            var start = Q<Button>("start");
-            start.text = RecordsText.EmptyAction;
-            start.clicked += StartRunning;
+            monthEmpty.text = RecordsText.MonthEmpty;
+            BuildWeekdays(Q<VisualElement>("weekdays"));
+            BuildLegend(Q<VisualElement>("legend"));
             pull = new PullToRefresh(scroll, Q<Label>("pull"), () => Load(fromPull: true));
 
-            chips = RecordsText.MonthChips(DateTime.UtcNow);
-            for (int i = 0; i < chips.Count; i++)
-            {
-                int index = i;
-                var b = new Button(() => SelectMonth(index)) { text = chips[i].label, name = "month-" + i };
-                b.AddToClassList("rc-month");
-                months.Add(b);
-            }
-            MarkChip();
-            ShowState(loaded: false);
+            ym = RecordsText.MonthOf(DateTime.UtcNow);
+            scroll.SetVisible(false);
         }
 
-        protected internal override void OnShow()
-        {
-            RefreshMonths();
-            Load();
-        }
+        protected internal override void OnShow() => Load();
 
-        // 앱을 켜 둔 채 달이 바뀌면 칩 이름·달을 새로(고른 자리는 그대로: "이번 달"이면 새 이번 달)
-        void RefreshMonths()
+        // 누적(progress)과 보일 달을 같이. 처음만 스켈레톤(실패하면 그 자리), 다시 보이면 지금 화면을 둔 채 조용히
+        async void Load(bool fromPull = false)
         {
-            var now = RecordsText.MonthChips(DateTime.UtcNow);
-            if (now[0].month == chips[0].month) return;
-            chips = now;
-            for (int i = 0; i < chips.Count; i++) ((Button)months[i]).text = chips[i].label;
-        }
-
-        // F-02 "달리기 시작하기" → 홈 탭의 코스 목록(C-01은 홈 탭 화면, 뒤로 버튼 없음)
-        void StartRunning()
-        {
-            if (Nav.Current != this) return;
-            var nav = Nav;
-            nav.ShowTabRoot(AppTab.Home);
-            if (!(nav.Current is CourseListScreen)) nav.Push(new CourseListScreen());
-        }
-
-        void SelectMonth(int index)
-        {
-            if (index == selected) return;
-            selected = index;
-            MarkChip();
-            shown = null; // 다른 달은 처음 받는 것처럼(덮개, 실패하면 다시 불러오기). 옛 달 카드가 새 칩 아래 남지 않게
-            Load(chipChanged: true);
-        }
-
-        void MarkChip()
-        {
-            for (int i = 0; i < months.childCount; i++) months[i].EnableInClassList("rc-month--on", i == selected);
-        }
-
-        // 전체 첫 쪽(이번 주 요약·빈 상태 판단)과 고른 달 첫 쪽을 같이. 처음만 덮개, 다시 보이면 조용히(#89)
-        async void Load(bool fromPull = false, bool chipChanged = false)
-        {
-            if (loading && !fromPull && !chipChanged) return;
+            if (loading) return;
             loading = true;
-            int seq = ++loadSeq;
+            int my = ++seq;
             if (fromPull) pull.Busy(true);
-            string month = chips[selected].month;
-            if (shown == null && !fromPull) ShowCached(month); // 앱을 다시 켰을 때·칩을 바꿨을 때 지난 응답이 있으면 먼저(계획 0074 A)
-            DateTime weekStart = default;
-            RunListPage gotMonth = null;
-            List<RunSummary> week = null;
-            WeeklyGoal goal = null;
+            if (!loaded) ShowCached();
+            Progress gotProgress = null;
+            List<RunSummary> gotMonth = null;
+            (int year, int month) target = ym;
             Func<Task> work = async () =>
             {
-                var all = Api.Runs.ListAsync();
-                var byMonth = month == null ? all : Api.Runs.ListAsync(month: month);
-                var goalTask = GoalOrNull();
-                await Task.WhenAll(all, byMonth, goalTask);
-                gotMonth = byMonth.Result;
-                goal = goalTask.Result;
-                weekStart = RecordsText.WeekStartUtc(DateTime.UtcNow, goal);
-                week = new List<RunSummary>(all.Result.Items ?? new List<RunSummary>());
-                string next = all.Result.NextCursor;
-                while (RecordsText.WeekNeedsMore(week, next, weekStart)) // 한 주에 20번 넘게 달린 드문 경우
-                {
-                    var page = await Api.Runs.ListAsync(next);
-                    week.AddRange(page.Items ?? new List<RunSummary>());
-                    next = page.NextCursor;
-                }
+                gotProgress = await Api.Users.ProgressAsync();
+                if (!picked) target = RecordsText.DefaultMonth(gotProgress.Totals, DateTime.UtcNow);
+                gotMonth = await MonthRuns(target);
             };
-            // 칩을 빨리 바꿔 버려진 옛 요청의 실패는 삼킴(더 새 요청이 안내함)
-            bool ok = fromPull && shown != null
-                ? await Feedback.Run(work, () => Load(fromPull: true),
-                                     e => seq != loadSeq || (e.Failure != ApiFailure.NotLoggedIn && Nav.Current != this), overlay: false)
-                : await Feedback.Load(state, shown != null, work, () => Load(), null, () => seq == loadSeq);
-            if (seq != loadSeq) return; // 더 새로 받는 중
+            bool ok = loaded
+                ? await Feedback.Run(work, () => Load(fromPull), e => e.Failure != ApiFailure.NotLoggedIn && Nav?.Current != this, overlay: false)
+                : await Feedback.Load(state, false, work, () => Load(), null, () => my == seq);
             loading = false;
             pull.Busy(false);
-            if (Root.panel == null) return; // 기다리는 사이 화면을 떠남
-            if (!ok) return; // 처음이면 공통 칸이 실패를 보임, 아니면 지난 목록 그대로
-            Show(week, gotMonth, weekStart, keepLoaded: !fromPull && !chipChanged, goal: goal);
-        }
-
-        // 캐시(전체 첫 쪽·고른 달 첫 쪽·주간 목표)로 먼저 그림. 전체·그 달이 둘 다 있어야(주간 목표는 없으면 월요일부터).
-        // 이번 주 요약은 첫 쪽만으로(한 주에 20번 넘게 달린 드문 경우는 새로 받은 뒤 맞춰짐)
-        void ShowCached(string month)
-        {
-            var all = Api.Runs.CachedList();
-            var byMonth = month == null ? all : Api.Runs.CachedList(month);
-            if (all == null || byMonth == null) return;
-            var goal = Api.Users.CachedWeeklyGoal();
-            Show(new List<RunSummary>(all.Items ?? new List<RunSummary>()), byMonth,
-                 RecordsText.WeekStartUtc(DateTime.UtcNow, goal), goal: goal);
-            state.Clear(); // 공통 칸의 스켈레톤을 지움(아래 Feedback.Load가 조용히 받음)
-        }
-
-        // 요약 카드의 주 기준(주간 목표 주기)과 셋째 칸. 곁들이는 값이라 못 받으면 월요일부터·인증 횟수로(목록을 막지 않음)
-        static async Task<WeeklyGoal> GoalOrNull()
-        {
-            try { return await Api.Users.GetWeeklyGoalAsync(); }
-            catch (ApiException e) when (e.Failure != ApiFailure.NotLoggedIn)
+            if (Root.panel == null || !ok) return;
+            if (my == seq) Show(gotProgress, target, gotMonth);
+            else // 그새 달을 옮겼음: 그 달은 FetchMonth가 맡고, 누적·받은 달만 반영
             {
-                UnityEngine.Debug.LogWarning("[기록] 주간 목표를 못 받음: " + e);
-                return null;
+                progress = gotProgress;
+                months[RecordsText.MonthParam(target.year, target.month)] = gotMonth;
+                RenderTotals();
+                RenderMonth();
             }
         }
 
-        // 받은 값으로 그림(테스트도 이걸로).
-        // keepLoaded: 다시 보일 때(탭·상세에서 돌아옴) "더 보기"로 받아 둔 쪽을 버리지 않고 첫 쪽만 합침(#94 리뷰). 당겨 새로고침·칩 바꿈은 처음부터
-        internal void Show(List<RunSummary> recentAll, RunListPage page, DateTime weekStartUtc, bool keepLoaded = false,
-                           WeeklyGoal goal = null)
+        // 앱을 다시 켰을 때: 지난 응답(누적·그 달 첫 쪽)으로 먼저(계획 0074 A)
+        void ShowCached()
         {
-            hasAny = recentAll != null && recentAll.Count > 0;
-            var w = RecordsText.Summarize(recentAll, weekStartUtc);
-            weekCount.text = RecordsText.Count(w.Count);
-            weekKm.text = RecordsText.WeekKm(w.DistanceM);
-            weekVerified.text = RecordsText.VerifiedCell(w.Verified, goal); // 목표가 있으면 "N/목표"(weekStartUtc도 그 주기)
-            if (keepLoaded && shown != null && shown.Count > (page?.Items?.Count ?? 0))
+            var p = Api.Users.CachedProgress();
+            if (p == null) return;
+            var target = picked ? ym : RecordsText.DefaultMonth(p.Totals, DateTime.UtcNow);
+            var page = Api.Runs.CachedList(RecordsText.MonthParam(target.year, target.month));
+            if (page == null) return;
+            Show(p, target, page.Items ?? new List<RunSummary>());
+            state.Clear();
+        }
+
+        // 그 달 기록 전부(최신순 20개씩)
+        static async Task<List<RunSummary>> MonthRuns((int year, int month) m)
+        {
+            var all = new List<RunSummary>();
+            string cursor = null, month = RecordsText.MonthParam(m.year, m.month);
+            for (int i = 0; i < 50; i++) // 한 달 1000개에서 멈춤(무한 반복 방지)
             {
-                Merge(page);
-                ShowState(loaded: true);
-                return;
+                var page = await Api.Runs.ListAsync(cursor, month);
+                all.AddRange(page.Items ?? new List<RunSummary>());
+                cursor = page.NextCursor;
+                if (cursor == null) break;
             }
-            shown = new List<RunSummary>();
-            list.Clear();
-            cursor = null;
-            Add(page);
-            ShowState(loaded: true);
+            return all;
         }
 
-        async void LoadMore()
+        // 받은 값으로 그림(테스트도 이걸로)
+        internal void Show(Progress p, (int year, int month) month, List<RunSummary> runs)
         {
-            if (loadingMore || cursor == null) return;
-            loadingMore = true;
-            int seq = loadSeq;
-            string from = cursor, month = chips[selected].month;
-            RunListPage got = null;
-            bool ok = await Feedback.Run(async () => got = await Api.Runs.ListAsync(from, month), LoadMore);
-            loadingMore = false;
-            if (ok && Root.panel != null && seq == loadSeq && from == cursor) Add(got);
+            progress = p ?? new Progress();
+            if (ym != month) selectedDay = null;
+            ym = month;
+            months[RecordsText.MonthParam(ym.year, ym.month)] = runs ?? new List<RunSummary>();
+            loaded = true;
+            state.Clear();
+            scroll.SetVisible(true);
+            RenderTotals();
+            RenderMonth();
         }
 
-        void Add(RunListPage page)
+        void RenderTotals()
         {
-            foreach (var r in page?.Items ?? new List<RunSummary>())
+            var t = progress.Totals ?? new RunTotals();
+            totalKm.text = RecordsText.TotalKm(t.DistanceM);
+            totalRuns.text = RecordsText.Runs(t.Runs);
+            totalTime.text = RecordsText.TotalTime(t.DurationS);
+            totalPace.text = RecordsText.AvgPace(t.DistanceM, t.DurationS);
+            totalsNote.text = RecordsText.TotalsNote(t.Runs, progress);
+        }
+
+        // ‹ ›: 그 달을 받아 둔 적이 있으면 바로 그리고 조용히 새로, 없으면 빈 달력을 먼저 그린 뒤 받으면 채움
+        internal void Move(int k)
+        {
+            var now = DateTime.UtcNow;
+            if (k < 0 ? !RecordsText.CanGoPrev(ym, progress?.Totals, now) : !RecordsText.CanGoNext(ym, now)) return;
+            picked = true;
+            ym = RecordsText.Shift(ym, k);
+            selectedDay = null;
+            string key = RecordsText.MonthParam(ym.year, ym.month);
+            if (!months.ContainsKey(key))
             {
-                shown.Add(r);
-                list.Add(Card(r));
+                var cached = Api.Runs.CachedList(key);
+                if (cached != null) months[key] = cached.Items ?? new List<RunSummary>();
             }
-            cursor = page?.NextCursor;
-            more.SetVisible(cursor != null);
-            monthEmpty.text = RecordsText.EmptyMonth(chips[selected].label, chips[selected].month);
-            monthEmpty.SetVisible(shown.Count == 0);
+            RenderMonth();
+            FetchMonth();
         }
 
-        // 펼쳐 둔 목록에 새로 받은 첫 쪽을 합침: 있던 기록은 그 자리 카드만 바꾸고(인증 대기 → 완료 등), 새 기록은 맨 위에(최신순).
-        // 커서는 받아 둔 마지막 쪽 그대로라 "더 보기"가 이어짐
-        void Merge(RunListPage page)
+        // 보이는 달을 새로 받음. 실패하면 안내창의 "다시 시도"로 같은 달을 다시(그새 다른 달로 옮겼으면 안 함)
+        async void FetchMonth()
         {
-            int top = 0;
-            foreach (var r in page?.Items ?? new List<RunSummary>())
-            {
-                int at = shown.FindIndex(x => x.RunId == r.RunId);
-                if (at >= 0)
-                {
-                    shown[at] = r;
-                    list.RemoveAt(at);
-                    list.Insert(at, Card(r));
-                }
-                else
-                {
-                    shown.Insert(top, r);
-                    list.Insert(top, Card(r));
-                    top++;
-                }
-            }
-            monthEmpty.SetVisible(shown.Count == 0);
+            int my = ++seq;
+            var target = ym;
+            string key = RecordsText.MonthParam(target.year, target.month);
+            List<RunSummary> got = null;
+            bool ok = await Feedback.Run(async () => got = await MonthRuns(target), () => { if (ym == target) FetchMonth(); },
+                                         e => my != seq || (e.Failure != ApiFailure.NotLoggedIn && Nav?.Current != this), overlay: false);
+            if (!ok || my != seq || Root.panel == null || ym != target) return;
+            months[key] = got;
+            RenderMonth();
         }
 
-        // F-01 카드(미리보기 records.js): 날짜 / 큰 거리 + 인증 칩(완료 초록·미인증 주황·대기 유리) / "시간 · 평균 페이스"
-        Button Card(RunSummary r)
+        void RenderMonth()
+        {
+            var now = DateTime.UtcNow;
+            monthTitle.text = RecordsText.MonthTitle(ym.year, ym.month);
+            prev.SetEnabled(RecordsText.CanGoPrev(ym, progress?.Totals, now));
+            next.SetEnabled(RecordsText.CanGoNext(ym, now));
+            months.TryGetValue(RecordsText.MonthParam(ym.year, ym.month), out var runs);
+            var days = RecordsText.MonthDays(ym.year, ym.month, runs);
+            monthSum.text = RecordsText.MonthSummary(days);
+            if (selectedDay == null || !days[selectedDay.Value - 1].HasRuns) selectedDay = RecordsText.DefaultDay(days);
+            var today = RecordsText.MonthOf(now) == ym ? DateTime.Now.Day : 0;
+
+            grid.Clear();
+            for (int i = 0; i < RecordsText.LeadBlanks(ym.year, ym.month); i++) grid.Add(Cell());
+            foreach (var d in days) grid.Add(DayCell(d, d.Date.Day == today));
+            RenderDay(days);
+        }
+
+        static VisualElement Cell()
+        {
+            var c = new VisualElement { pickingMode = PickingMode.Ignore };
+            c.AddToClassList("rc-cal-cell");
+            return c;
+        }
+
+        // 날짜 칸: 기록 있는 날만 버튼(색 = 거리 단계, 점선 = 인증 완료 없음), 오늘은 옅은 고리, 고른 날은 흰 고리
+        VisualElement DayCell(RecordsText.Day d, bool today)
+        {
+            var cell = Cell();
+            var mark = new VisualElement { pickingMode = PickingMode.Ignore };
+            mark.AddToClassList("rc-cal-day");
+            mark.EnableInClassList("rc-cal-day--today", today);
+            var num = UiExtensions.Text(d.Date.Day.ToString(), "rc-cal-num");
+            num.pickingMode = PickingMode.Ignore;
+            if (!d.HasRuns)
+            {
+                mark.Add(num);
+                cell.Add(mark);
+                return cell;
+            }
+            int day = d.Date.Day;
+            var b = new Button(() => SelectDay(day)) { name = "day-" + day };
+            b.AddToClassList("rc-cal-btn");
+            mark.AddToClassList("rc-cal-day--has");
+            mark.AddToClassList("rc-cal-day--lv" + RecordsText.HeatLevel(d.Meters));
+            mark.EnableInClassList("rc-cal-day--unv", d.AllUnverified);
+            mark.EnableInClassList("rc-cal-day--on", day == selectedDay);
+            mark.Add(num);
+            if (d.AllUnverified) mark.Add(new DashedBox { Radius = 10f });
+            b.Add(mark);
+            cell.Add(b);
+            return cell;
+        }
+
+        internal void SelectDay(int day)
+        {
+            if (selectedDay == day) return;
+            selectedDay = day;
+            RenderMonth();
+        }
+
+        void RenderDay(List<RecordsText.Day> days)
+        {
+            dayRuns.Clear();
+            bool any = selectedDay != null;
+            dayHead.SetVisible(any);
+            monthEmpty.SetVisible(!any);
+            if (!any) return;
+            var d = days[selectedDay.Value - 1];
+            dayTitle.text = RecordsText.DayTitle(d);
+            dayTotal.text = RecordsText.DayTotal(d);
+            foreach (var r in d.Runs) dayRuns.Add(Row(r));
+            dayRuns[0].AddToClassList("rc-run--first"); // USS엔 :first-child가 없음
+        }
+
+        // 기록 줄: 거리(+ 인증 완료 표시) / 시각 · 시간 · 페이스, 인증 완료가 아니면 칩, 오른쪽 ›
+        Button Row(RunSummary r)
         {
             var run = r;
-            var card = new Button(() => Open(run)) { name = "run-" + r.RunId };
-            card.AddToClassList("rc-card");
-            card.Add(UiExtensions.Text(FriendText.RunDate(r.StartedAt), "fr-record-date"));
-            var row = new VisualElement { pickingMode = PickingMode.Ignore };
-            row.AddToClassList("rc-card-row");
-            row.Add(UiExtensions.Text(FriendText.Km(r.DistanceM), "fr-record-km"));
-            var (label, verified) = RunResultText.Chip(r.Verification);
-            var chip = FriendParts.Chip(label, verified ? FriendParts.ChipKind.Success : FriendParts.ChipKind.Gray);
-            chip.EnableInClassList("rr-chip--warn", RunResultText.ChipWarn(r.Verification));
-            row.Add(chip);
-            card.Add(row);
-            card.Add(UiExtensions.Text(RecordsText.CardDetail(r), "rc-card-detail"));
-            return card;
+            var row = new Button(() => Open(run)) { name = "run-" + r.RunId };
+            row.AddToClassList("ui-card");
+            row.AddToClassList("ui-card--tap");
+            row.AddToClassList("rc-run");
+            var text = new VisualElement { pickingMode = PickingMode.Ignore };
+            text.AddToClassList("rc-run-text");
+            var top = new VisualElement { pickingMode = PickingMode.Ignore };
+            top.AddToClassList("rc-run-top");
+            var km = UiExtensions.Text(FriendText.Km(r.DistanceM, unit: false) + "<size=14>km</size>", "rc-run-km");
+            top.Add(km);
+            bool verified = r.Verification == VerifyStatus.Verified;
+            if (verified)
+            {
+                var badge = new VisualElement { pickingMode = PickingMode.Ignore };
+                badge.AddToClassList("rc-run-badge");
+                top.Add(badge);
+            }
+            text.Add(top);
+            text.Add(UiExtensions.Text(RecordsText.RowDetail(r), "rc-run-detail"));
+            row.Add(text);
+            if (!verified)
+            {
+                var (label, _) = RunResultText.Chip(r.Verification);
+                var chip = FriendParts.Chip(label, FriendParts.ChipKind.Gray);
+                chip.EnableInClassList("rr-chip--warn", RunResultText.ChipWarn(r.Verification));
+                row.Add(chip);
+            }
+            var chev = new VisualElement { pickingMode = PickingMode.Ignore };
+            chev.AddToClassList("ui-chev");
+            row.Add(chev);
+            return row;
         }
 
         void Open(RunSummary r)
@@ -262,12 +304,37 @@ namespace Scrun.App
             if (Nav.Current == this) Nav.Push(RunResultScreen.Detail(r.RunId));
         }
 
-        // loaded: 받은 값이 있음(없으면 받는 중·실패 — 그때 보이는 건 공통 칸 state)
-        void ShowState(bool loaded)
+        static void BuildWeekdays(VisualElement row)
         {
-            bool none = loaded && hasAny == false;
-            scroll.SetVisible(loaded && !none);
-            empty.SetVisible(none);
+            foreach (var w in RecordsText.Weekdays) row.Add(UiExtensions.Text(w, "rc-cal-wd"));
+        }
+
+        // "적게 ■■■■ 많이   ┅ 점선 = 미인증"
+        static void BuildLegend(VisualElement row)
+        {
+            var heat = new VisualElement { pickingMode = PickingMode.Ignore };
+            heat.AddToClassList("rc-lg-group");
+            heat.Add(UiExtensions.Text(RecordsText.LegendFew, "rc-lg-text"));
+            for (int lv = 1; lv <= 4; lv++)
+            {
+                var sq = new VisualElement { pickingMode = PickingMode.Ignore };
+                sq.AddToClassList("rc-lg-sq");
+                sq.AddToClassList("rc-cal-day--lv" + lv);
+                sq.EnableInClassList("rc-lg-sq--first", lv == 1);
+                sq.EnableInClassList("rc-lg-sq--last", lv == 4);
+                heat.Add(sq);
+            }
+            heat.Add(UiExtensions.Text(RecordsText.LegendMany, "rc-lg-text"));
+            row.Add(heat);
+            var unv = new VisualElement { pickingMode = PickingMode.Ignore };
+            unv.AddToClassList("rc-lg-group");
+            var dash = new VisualElement { pickingMode = PickingMode.Ignore };
+            dash.AddToClassList("rc-lg-sq");
+            dash.AddToClassList("rc-lg-sq--unv");
+            dash.Add(new DashedBox { Radius = 3f, Dash = 2f, Gap = 1.6f });
+            unv.Add(dash);
+            unv.Add(UiExtensions.Text(RecordsText.LegendUnverified, "rc-lg-text"));
+            row.Add(unv);
         }
     }
 }

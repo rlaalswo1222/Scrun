@@ -166,12 +166,12 @@ namespace Scrun.App
             return row;
         }
 
-        // 러닝복 그림(우주 디자인, My.uss .my-set--N). 단계 1–6
+        // 러닝복 그림(우주 디자인, Space.uss .ui-outfit--N). 단계 1–6. 마이·레벨·D-08(RunReadyView)
         public static void SetOutfit(VisualElement art, int stage)
         {
             if (art == null) return;
             int s = Math.Max(1, Math.Min(MyText.LevelStartKm.Length, stage));
-            for (int i = 1; i <= MyText.LevelStartKm.Length; i++) art.EnableInClassList("my-set--" + i, i == s);
+            for (int i = 1; i <= MyText.LevelStartKm.Length; i++) art.EnableInClassList("ui-outfit--" + i, i == s);
         }
 
         // 켜기·끄기 줄. locked면 스위치를 흐리게 하고 누르면 onLocked("준비 중")

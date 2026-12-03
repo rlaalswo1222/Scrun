@@ -278,25 +278,18 @@ namespace Scrun.App
         }
     }
 
-    // 글자(Figma I-04·E-01을 아직 못 읽어 임시 → 읽은 뒤 맞춤·상준 확인)
-    // I-04·E-01 글자(계획 0057, Figma 611:2252·607:1054). Figma 문구 그대로인 것과 Figma에 없어 임시로 쓴 것(상준 확인)을 나눈다
+    // I-04·E-01 글자(계획 0057, Figma 611:2252·607:1054 → 0091 PR 3 프로토 12/03 home.js recoverSheet). 프로토 문구 그대로인 것과
+    // 프로토에 없어 임시로 쓴 것(상준 확인)을 나눈다
     public static class RecoveryText
     {
-        // ---- I-04 (Figma) ----
+        // ---- I-04 바텀 시트(프로토 12/03: 버리기 없이 "미인증으로 저장") ----
         public const string Title = "마지막 러닝이 중간에 종료됐어요";
         public const string Finish = "복구하고 인증하기";
-        public const string Discard = "기록 버리기";
+        public const string SaveUnverified = "미인증으로 저장";
 
-        // "1.8km · 10:12 기록이 저장되어 있어요. 이어서 인증할까요?"
+        // "1.8km · 10:12 기록이 저장되어 있어요.(줄바꿈)이어서 인증할까요?"
         public static string Body(int meters, int seconds) =>
-            $"{FriendText.KmShort(meters)} · {FriendText.Duration(seconds)} 기록이 저장되어 있어요. 이어서 인증할까요?";
-
-        // ---- 버리기 확인(Figma에 없음, 정할 것 3 가 · 임시) ----
-        public const string DiscardTitle = "이 러닝을 버릴까요?";
-        public const string DiscardBody = "기록이 지워지고 되돌릴 수 없어요.";
-        public const string DiscardConfirm = "버리기";
-        public const string Cancel = "취소";
-        public const string DiscardFailedTitle = "버리지 못했어요";
+            $"{FriendText.KmShort(meters)} · {FriendText.Duration(seconds)} 기록이 저장되어 있어요.\n이어서 인증할까요?";
 
         // ---- E-01 (Figma) ----
         public const string NavTitle = "러닝 종료";

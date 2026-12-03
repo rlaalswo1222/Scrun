@@ -162,10 +162,39 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void PromptBodyIsFigmaSentence()
+        public void PromptBodyIsPrototypeSentence()
         {
-            // Figma I-04 "1.8km · 10:12 기록이 저장되어 있어요. 이어서 인증할까요?"
-            Assert.AreEqual("1.8km · 10:12 기록이 저장되어 있어요. 이어서 인증할까요?", RecoveryText.Body(1850, 612));
+            // 프로토 12/03 recoverSheet "1.8km · 10:12 기록이 저장되어 있어요.<br>이어서 인증할까요?", 버튼 둘(버리기 없음)
+            Assert.AreEqual("1.8km · 10:12 기록이 저장되어 있어요.\n이어서 인증할까요?", RecoveryText.Body(1850, 612));
+            Assert.AreEqual("미인증으로 저장", RecoveryText.SaveUnverified);
+        }
+
+        // I-04 바텀 시트(프로토 12/03): 버튼 둘(버리기 없음), 고르지 않고 닫으면(뒤로·바깥) 다음에 홈에 올 때 다시 물음
+        [Test]
+        public void SheetHasNoDiscardAndAsksAgainWhenDismissed()
+        {
+            var home = new PlaceholderScreen("홈", "");
+            home.Create(null);
+            var run = RunRecovery.Pick(Record(), null, "u1", Now).Run;
+            try
+            {
+                RecoveryPrompt.Show(home, run, "u1");
+                Assert.IsTrue(RecoveryPrompt.IsOpen);
+                Assert.IsNotNull(home.Root.Q<Button>("recover-finish"));
+                Assert.IsNotNull(home.Root.Q<Button>("recover-unverified"));
+                Assert.IsNull(home.Root.Q<Button>("recover-discard"), "버리기 없음");
+                Assert.IsNull(RecoveryPrompt.Waiting);
+
+                RecoveryPrompt.Show(home, run, "u1"); // 다시 띄워 바꿈: 닫힘으로 세지 않음
+                Assert.IsNull(RecoveryPrompt.Waiting);
+                Assert.AreEqual(1, home.Root.Query(name: "recover-sheet").ToList().Count, "시트는 하나");
+
+                Assert.IsTrue(RecoveryPrompt.OnBack());
+                Assert.IsFalse(RecoveryPrompt.IsOpen);
+                Assert.AreSame(run, RecoveryPrompt.Waiting, "다음에 홈에 올 때 다시");
+                Assert.IsFalse(RecoveryPrompt.OnBack(), "닫힌 뒤엔 뒤로를 막지 않음");
+            }
+            finally { RecoveryPrompt.ResetForTest(); }
         }
 
         // ---------- 마무리 ----------
