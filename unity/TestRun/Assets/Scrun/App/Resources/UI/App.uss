@@ -59,10 +59,7 @@
     --hud-progress: rgb(61, 217, 255);
     --reward-xp: rgb(61, 217, 255);
     --bg-track: rgb(51, 69, 122);
-    --surface-plate: rgb(34, 50, 89);
-    --surface-plate-edge: rgb(10, 16, 32);
-    --surface-plate-highlight: rgb(86, 102, 143);
-    --surface-plate-pressed: rgb(59, 74, 108);
+    --tab-plate: rgba(26, 29, 50, 0.92);           /* 탭 바 판: 흰 유리(9% → 3.5%) + 어두운 층 rgb(10,12,36)·.5 + 흐림 16을 별 바탕 위에 미리 섞은 색(12/3 3차) */
     --surface-soft: rgb(215, 235, 232);
     --zone-sky: rgb(255, 200, 107);
     --zone-mars: rgb(255, 122, 77);
@@ -200,128 +197,72 @@
     white-space: normal;
 }
 
-/* ---- 아래 탭: C 콕핏(11/22 확정, Figma Game/Dock 865:3772, 미리보기 fx.css). 계기판 패널 위 키캡 4개 ----
-   패널 높이 84, 모서리 28, 1pt 바깥 선. 키캡 54(아래 두께 4), 고른 키는 2pt 눌린 채 파란 2pt 선 + LED 켜짐.
-   글로우·그라데이션·나사 홈은 USS가 못 그려 단색·테두리로. 탭 바 아래 여백은 SafeArea가 홈 바만큼 더함 */
+/* ---- 아래 탭: 유리 한 장(12/3 상준 "통일감 적용", 프로토 fx.css .tb-glass, 계획 0091) ----
+   판: 좌우 20, 높이 76, 안쪽 8, 모서리 28. 프로토는 흰 유리(위 9% → 아래 3.5%) 밑에 어두운 층(10,12,36 · 50%)과 흐림 16 →
+   USS는 흐림·그라데이션이 없고 선형 섞기라, 별 바탕 위에서 같은 색이 나오게 미리 섞은 거의 불투명한 색 + 위 가장자리 빛.
+   탭: 투명 알약(모서리 20 = 28 − 8), 글자는 다른 탭과 같은 --text-secondary·고르면 --text-primary(12/3 3차 상준 "그렇게 맞춰 줘"). 고른 탭은 흰 → 파랑 유리 + 아래 파란 빛 그림(TabPillOn, 2배, 가로만 늘림).
+   누르면 .96(150ms). */
 .tab-bar {
     background-color: rgba(0, 0, 0, 0);
 }
 
-.cockpit {
+.tab-glass {
     flex-direction: row;
-    height: 84px;
-    margin: 0 16px 8px 16px;
-    padding: 18px 8px 12px 8px;    /* 키 사이 8 = 키마다 좌우 4 */
+    height: 76px;
+    margin: 0 20px 4px 20px;
+    padding: 8px 6px;               /* 탭 사이 4 = 탭마다 좌우 2 */
     border-radius: 28px;
     border-width: 1px;
-    border-top-color: rgba(255, 255, 255, 0.16);
-    border-left-color: var(--surface-plate-edge);
-    border-right-color: var(--surface-plate-edge);
-    border-bottom-width: 3px;
-    border-bottom-color: var(--surface-plate-edge);
-    background-color: rgb(25, 38, 70);  /* surface/plate → bg/surface 그라데이션의 가운데 */
-    overflow: hidden;
-}
-
-.cockpit-screw {
-    position: absolute;
-    width: 7px;
-    height: 7px;
-    border-radius: 4px;
-    background-color: var(--text-tertiary);
-}
-
-.cockpit-ruler {
-    position: absolute;
-    left: 26px;
-    right: 26px;
-    top: 3px;
-    height: 4px;
-    flex-direction: row;
-    justify-content: space-between;
-}
-
-.cockpit-tick {
-    width: 1px;
-    height: 4px;
-    background-color: rgba(244, 246, 251, 0.22);
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    background-color: var(--tab-plate);
 }
 
 .tab {
     flex-grow: 1;
     flex-basis: 0;
-    height: 54px;
-    margin: 0 4px;
-    padding: 8px 0 0 0;
+    margin: 0 2px;
+    padding: 0;
     flex-direction: column;
     align-items: center;
-    justify-content: flex-start;
-    align-self: flex-end;
-    border-radius: 16px;
-    border-width: 1px;
-    border-color: var(--border-strong);
-    border-top-color: rgba(255, 255, 255, 0.14);
-    border-bottom-width: 4px;
-    border-bottom-color: var(--surface-plate-edge);
-    background-color: var(--surface-plate);
+    justify-content: center;
+    border-radius: 20px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
     overflow: visible;
-    transition-property: translate, border-bottom-width;
-    transition-duration: 0.1s;
+    transition-property: scale;
+    transition-duration: 0.15s;
     transition-timing-function: ease-out;
 }
 
 /* :hover는 터치 화면에서 마지막으로 누른 탭에 남으므로 색을 안 바꿈(11/10 아이폰) */
 .tab:hover {
-    background-color: var(--surface-plate);
+    background-color: rgba(0, 0, 0, 0);
 }
 
-/* 누르는 동안 3pt 눌림, 두께 1 */
 .tab:active {
-    background-color: var(--surface-plate);
-    translate: 0 3px;
-    border-bottom-width: 1px;
+    background-color: rgba(0, 0, 0, 0);
+    scale: 0.96 0.96;
 }
 
-/* 고른 키: 2pt 눌린 채 2pt 파란 선(안쪽 빛은 반투명 파랑 바탕으로) */
 .tab--selected {
-    translate: 0 2px;
-    border-width: 2px;
-    border-bottom-width: 2px;
-    border-color: var(--brand-primary);
-    background-color: rgb(32, 56, 112);
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabPillOn.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 40;
+    -unity-slice-right: 40;
+    -unity-slice-scale: 0.5px;
 }
 
 .tab--selected:hover,
 .tab--selected:active {
-    background-color: rgb(32, 56, 112);
-}
-
-.tab-led {
-    position: absolute;
-    top: -14px;
-    left: 50%;
-    width: 16px;
-    height: 4px;
-    margin-left: -8px;
-    border-radius: 2px;
-    background-color: var(--surface-plate-edge);
-}
-
-.tab--selected .tab-led {
-    top: -15px;
-    background-color: var(--brand-primary-highlight);
+    background-color: rgba(0, 0, 0, 0);
 }
 
 .tab-icon {
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
+    margin-top: -3px;
     -unity-background-scale-mode: scale-to-fit;
-    transition-property: scale;
-    transition-duration: 0.1s;
-}
-
-.tab:active .tab-icon {
-    scale: 0.86 0.86;
 }
 
 .tab-icon--home { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabHomeIdle.png"); }
@@ -334,7 +275,7 @@
 .tab--selected .tab-icon--me { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabMyActive.png"); }
 
 .tab-label {
-    margin: 2px 0 0 0;
+    margin: 1px 0 0 0;
     padding: 0;
     font-size: 11px;
     color: var(--text-secondary);

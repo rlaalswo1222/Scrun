@@ -5,32 +5,24 @@
     <ui:VisualElement name="app-root" class="app-root">
         <ui:VisualElement name="safe-area" class="safe-area">
             <ui:VisualElement name="screen-host" class="screen-host" />
-            <!-- 아래 탭: C 콕핏(11/22 확정, Figma Game/Dock 865:3772, 계획 0068). 계기판 패널(눈금·나사 4개) 위 키캡 4개, 홈·친구·기록·마이 순서.
-                 고른 키는 Navigator가 붙이는 선택 클래스로 LED 켜짐·파란 선. tab-bar 아래 여백은 SafeArea가 홈 바만큼 넣음 -->
+            <!-- 아래 탭: 유리 한 장(12/3 상준 "통일감 적용", 프로토 fx.css .tb-glass, 계획 0091). 다른 탭 카드와 같은 흰 유리 밑에 어두운 층,
+                 고른 탭만 유리 알약 + 아래 파란 빛. 홈·친구·기록·마이 순서. 고른 탭은 Navigator가 선택 클래스를 붙임.
+                 tab-bar 아래 여백은 SafeArea가 홈 바만큼 넣음 -->
             <ui:VisualElement name="tab-bar" class="tab-bar">
-              <ui:VisualElement class="cockpit">
-                <ui:VisualElement name="cockpit-ruler" class="cockpit-ruler" picking-mode="Ignore" />
-                <ui:VisualElement class="cockpit-screw" style="left: 9px; top: 9px;" picking-mode="Ignore" />
-                <ui:VisualElement class="cockpit-screw" style="right: 9px; top: 9px;" picking-mode="Ignore" />
-                <ui:VisualElement class="cockpit-screw" style="left: 9px; bottom: 9px;" picking-mode="Ignore" />
-                <ui:VisualElement class="cockpit-screw" style="right: 9px; bottom: 9px;" picking-mode="Ignore" />
+              <ui:VisualElement class="tab-glass">
                 <ui:Button name="tab-home" class="tab">
-                    <ui:VisualElement class="tab-led" picking-mode="Ignore" />
                     <ui:VisualElement class="tab-icon tab-icon--home" picking-mode="Ignore" />
                     <ui:Label text="홈" class="tab-label" picking-mode="Ignore" />
                 </ui:Button>
                 <ui:Button name="tab-friends" class="tab">
-                    <ui:VisualElement class="tab-led" picking-mode="Ignore" />
                     <ui:VisualElement class="tab-icon tab-icon--friends" picking-mode="Ignore" />
                     <ui:Label text="친구" class="tab-label" picking-mode="Ignore" />
                 </ui:Button>
                 <ui:Button name="tab-records" class="tab">
-                    <ui:VisualElement class="tab-led" picking-mode="Ignore" />
                     <ui:VisualElement class="tab-icon tab-icon--records" picking-mode="Ignore" />
                     <ui:Label text="기록" class="tab-label" picking-mode="Ignore" />
                 </ui:Button>
                 <ui:Button name="tab-me" class="tab">
-                    <ui:VisualElement class="tab-led" picking-mode="Ignore" />
                     <ui:VisualElement class="tab-icon tab-icon--me" picking-mode="Ignore" />
                     <ui:Label text="마이" class="tab-label" picking-mode="Ignore" />
                 </ui:Button>

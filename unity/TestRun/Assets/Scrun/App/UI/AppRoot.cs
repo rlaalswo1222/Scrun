@@ -65,7 +65,6 @@ namespace Scrun.App
             Nav = new Navigator(root.Q("screen-host"), tabBar, TabRoot) { Transitions = new ScreenTransitions() };
             Nav.Changed += OnScreenChanged;
             lastTab = null;
-            BuildCockpitRuler(root.Q("cockpit-ruler"));
             orientationApplied = false;
             rootClass = null;
             lastPanelSize = default;
@@ -161,25 +160,10 @@ namespace Scrun.App
             _ => new MyScreen(), // H-01(계획 0049)
         };
 
-        // 콕핏 탭 바 위 눈금(8pt 간격 1pt 선, 미리보기 fx.css .tb-ruler)
-        static void BuildCockpitRuler(VisualElement ruler)
-        {
-            if (ruler == null) return;
-            ruler.RegisterCallback<GeometryChangedEvent>(e =>
-            {
-                int n = Mathf.Max(2, Mathf.FloorToInt(e.newRect.width / 8f) + 1);
-                if (ruler.childCount == n) return;
-                ruler.Clear();
-                for (int i = 0; i < n; i++)
-                {
-                    var tick = new VisualElement { pickingMode = PickingMode.Ignore };
-                    tick.AddToClassList("cockpit-tick");
-                    ruler.Add(tick);
-                }
-            });
-        }
+        VisualElement TabIcon(AppTab tab) =>
+            tabBar?.Q<Button>("tab-" + tab.ToString().ToLowerInvariant())?.Q(className: "tab-icon");
 
-        // 탭을 고르면 그 키 아이콘이 통 튀고 LED가 두 번 깜빡이며 켜짐(Notion 디자인 스펙 7.11)
+        // 탭을 고르면 그 탭 아이콘이 통 튐(Notion 디자인 스펙 7.11, 프로토 tbPop). 유리 탭 바라 LED는 없음(12/3)
         void AnimateTab()
         {
             if (Nav == null || !Nav.InTabs || tabBar == null) return;
@@ -188,9 +172,7 @@ namespace Scrun.App
             bool first = lastTab == null;
             lastTab = tab;
             if (first) return; // 앱을 막 열었을 때는 가만히
-            var key = tabBar.Q<Button>("tab-" + tab.ToString().ToLowerInvariant());
-            UiMotion.Pop(key?.Q(className: "tab-icon"));
-            UiMotion.Flick(key?.Q(className: "tab-led"));
+            UiMotion.Pop(TabIcon(tab));
         }
 
         void OnScreenChanged(AppScreen screen)
