@@ -141,6 +141,10 @@ namespace Scrun.App.Editor
             // B 홈 무대(계획 0091 PR 3, unity/tools/home_stage_assets.py: 상준 프로토 렌더). 투명 배경이라 고품질 압축
             foreach (var name in new[] { "HomeStage", "HomeStageRail", "HomePlanets", "OrbDone" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
+            // H 마이 인증 마크 별(status_star)·G-04 친구 빈 화면 출발대 + 로켓(pad3_base_v5 + pad3_rocket_v5 한 장으로, 계획 0091 PR 5,
+            // 상준 프로토 렌더). 투명 배경이라 고품질 압축
+            foreach (var name in new[] { "StatusStar", "FriendsPad" })
+                SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
         }
 
         // 홈 무대 아바타(계획 0091 PR 3, HomeStage가 Resources에서 불러 씀): 아바타 v10(러닝복 6벌이 든 FBX) + 우주 루프 맵과 같은

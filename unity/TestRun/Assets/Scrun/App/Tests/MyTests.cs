@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using NUnit.Framework;
 using UnityEngine.UIElements;
@@ -49,7 +50,6 @@ namespace Scrun.App.Tests
             Assert.AreEqual("Lv.2 · 기능성 세트 (3km)", MyText.LevelRow(2));
             Assert.AreEqual("Lv.6 · 엘리트 세트 (100km)", MyText.LevelRow(6));
             Assert.AreEqual("엘리트 세트", MyText.Outfit(9), "Lv.6 뒤는 마지막 세트");
-            Assert.AreEqual("인증 마크 3개", MyText.Marks(3));
         }
 
         [Test]
@@ -88,6 +88,98 @@ namespace Scrun.App.Tests
             Assert.IsTrue(s.Root.Q("level-2").ClassListContains("my-row--current"));
             Assert.IsFalse(s.Root.Q("level-1").ClassListContains("my-row--locked"));
             Assert.IsTrue(s.Root.Q("level-3").ClassListContains("my-row--locked"));
+            Assert.IsNotNull(s.Root.Q("hero"));
+            Assert.IsNull(s.Root.Q("complete"));
+            Assert.IsFalse(s.Root.Q("foot").IsVisible(), "달리기 시작은 Lv.6 완성일 때만");
+        }
+
+        // 계획 0091 PR 5: H-05 Lv.6 완성(프로토 levels lv >= 6). 배지 프레임 문장·카드는 없음(서버 레벨이 6에서 끝남)
+        [Test]
+        public void LevelScreenShowsCompleteAtTheLastSet()
+        {
+            var lv6 = new Progress { Level = 6, XpM = 120000, NextLevelAtM = null, NextLevelRemainingM = null, OutfitStage = 6, VerifiedCount = 40 };
+            var s = new LevelScreen(lv6);
+            s.Create(null);
+            Assert.IsNotNull(s.Root.Q("complete"));
+            Assert.IsNull(s.Root.Q("hero"));
+            Assert.AreEqual("엘리트 세트 완성!", s.Root.Q<Label>(className: "my-complete-title").text);
+            Assert.AreEqual("러닝복 6세트를 모두 입었어요.", s.Root.Q<Label>(className: "my-complete-body").text);
+            Assert.IsTrue(s.Root.Q("foot").IsVisible());
+            Assert.AreEqual("달리기 시작", s.Root.Q<Button>("start").text);
+            Assert.IsTrue(s.Root.Q("level-6").ClassListContains("my-row--current"));
+        }
+
+        // 계획 0091 PR 5: H-01 프로필 카드·칸·줄 글자(프로토 12/03 myMix)
+        [Test]
+        public void ProfileCardTilesAndRowsText()
+        {
+            Assert.AreEqual("누적 인증 4.4km", MyText.XpTotal(Lv2));
+            Assert.AreEqual("Lv.3까지 <b>5.6km</b>", MyText.XpNext(Lv2));
+            Assert.AreEqual("최고 레벨", MyText.XpNext(new Progress { Level = 6, XpM = 120000 }));
+            Assert.AreEqual("Lv.2 기능성 세트 착용 중", MyText.Wearing(Lv2));
+            // 막대: 이번 레벨(3 → 10 km) 안에서 4.42 km → (4420 − 3000) / 7000. 서버 경계가 있으면 그것으로
+            Assert.AreEqual(1420f / 7000f, MyText.LevelProgress(Lv2), 1e-4f);
+            var custom = new Progress { Level = 2, XpM = 4420, NextLevelAtM = 6000, LevelStartsM = new List<int> { 0, 4000, 6000 } };
+            Assert.AreEqual(420f / 2000f, MyText.LevelProgress(custom), 1e-4f);
+            Assert.AreEqual(1f, MyText.LevelProgress(new Progress { Level = 6, XpM = 120000 }), "마지막 레벨은 가득");
+            Assert.AreEqual(0f, MyText.LevelProgress(null));
+
+            var g = new WeeklyGoal { TargetCount = 3, DoneCount = 5, DaysLeft = 3 };
+            Assert.AreEqual("3", MyText.WeeklyDone(g), "넘겨도 목표까지(프로토와 같음)");
+            Assert.AreEqual("/3회", MyText.WeeklyOf(g));
+            Assert.AreEqual("3일 남음", MyText.WeeklyFoot(g));
+            Assert.AreEqual("다음 주부터 주 4회", MyText.WeeklyFoot(new WeeklyGoal { TargetCount = 3, NextTargetCount = 4 }));
+            Assert.IsNull(MyText.WeeklyDone(new WeeklyGoal()), "목표 없음");
+            Assert.IsNull(MyText.WeeklyDone(null));
+
+            Assert.AreEqual(((float?)null, MyText.MarksNoImpacts), MyText.MarksProgress(Lv2), "서버 임팩트 목록이 비면 막대 없이");
+            var withImpacts = new Progress { VerifiedCount = 3, Impacts = new List<Impact>
+            {
+                new Impact { ImpactId = "a", UnlockAtCount = 1, Unlocked = true },
+                new Impact { ImpactId = "b", UnlockAtCount = 5 },
+                new Impact { ImpactId = "c", UnlockAtCount = 10 },
+            } };
+            var (bar, foot) = MyText.MarksProgress(withImpacts);
+            Assert.AreEqual(0.5f, bar.Value, 1e-4f, "1회 → 5회 사이 3회");
+            Assert.AreEqual("다음 임팩트까지 2회", foot);
+            withImpacts.VerifiedCount = 12;
+            Assert.AreEqual(((float?)1f, "임팩트를 모두 해금했어요"), MyText.MarksProgress(withImpacts));
+
+            var seoul = TimeZoneInfo.CreateCustomTimeZone("KST", TimeSpan.FromHours(9), "KST", "KST");
+            var at = new DateTime(2026, 11, 13, 3, 0, 0, DateTimeKind.Utc); // 서울 11/13(금) 12:00
+            Assert.AreEqual("마지막 보정 11.13 (금) · 21일 전", MyText.LastCalibrationAgo(at, new DateTime(2026, 12, 4, 3, 0, 0, DateTimeKind.Utc), seoul));
+            Assert.AreEqual("마지막 보정 11.13 (금) · 오늘", MyText.LastCalibrationAgo(at, at.AddHours(5), seoul));
+            Assert.AreEqual("아직 보정하지 않았어요", MyText.LastCalibrationAgo(null, at, seoul));
+        }
+
+        [Test]
+        public void MyScreenShowsProfileTilesAndRows()
+        {
+            var s = new MyScreen();
+            s.Create(null);
+            var me = new Me { UserId = "u1", Nickname = "러너123" };
+            s.Apply(me, Lv2, null, new WeeklyGoal { TargetCount = 3, DoneCount = 2, DaysLeft = 3 });
+            Assert.AreEqual("러너123", s.Root.Q<Label>("name").text);
+            Assert.AreEqual("Lv.2", s.Root.Q<Label>("level-pill").text);
+            Assert.AreEqual("기능성 세트", s.Root.Q<Label>("set-name").text);
+            Assert.IsTrue(s.Root.Q("set").ClassListContains("ui-outfit--2"));
+            Assert.AreEqual("2", s.Root.Q<Label>("weekly-num").text);
+            Assert.AreEqual(3, s.Root.Q("weekly-orbs").childCount);
+            Assert.IsTrue(s.Root.Q("weekly-orbs")[1].ClassListContains("ui-orb--done"));
+            Assert.IsTrue(s.Root.Q("weekly-orbs")[2].ClassListContains("ui-orb--next"));
+            Assert.IsFalse(s.Root.Q("weekly-none").IsVisible());
+            Assert.AreEqual("3", s.Root.Q<Label>("marks-num").text);
+            Assert.IsFalse(s.Root.Q("marks-bar").IsVisible(), "임팩트 목록이 없으면 막대 없음");
+
+            s.Apply(me, Lv2, null, new WeeklyGoal());
+            Assert.IsTrue(s.Root.Q("weekly-none").IsVisible());
+            Assert.AreEqual("목표 정하기", s.Root.Q<Label>("weekly-foot").text);
+            Assert.IsTrue(s.Root.Q("weekly-foot").ClassListContains("my-tile-foot--brand"));
+
+            s.Apply(me, Lv2, null, null);
+            Assert.AreEqual("", s.Root.Q<Label>("weekly-none").text, "못 받은 것(null)은 목표 없음으로 보이지 않음");
+            Assert.IsFalse(s.Root.Q("weekly-foot").ClassListContains("my-tile-foot--brand"));
+            Assert.That(http.Sent, Is.Empty);
         }
 
         [Test]

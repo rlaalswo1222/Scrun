@@ -28,101 +28,279 @@
 
 /* ---- 러닝복 그림(단계별)은 Space.uss .ui-outfit--N(D-08과 같이 씀) ---- */
 
-/* ---- H-01 프로필 카드(높이 150): 닉네임 22 · Lv 칩(하늘색)·인증 마크 칩 · 다음 레벨까지, 오른쪽에 지금 러닝복 캐릭터 ---- */
+/* ---- H-01(계획 0091 PR 5, 프로토 12/03 myMix fx.css .mm-*) ---- */
 .my-header {
     margin-bottom: 0;
 }
 
-.my-profile {
-    flex-direction: row;
+/* 오른쪽 위 설정 톱니(프로토 circ-btn, 바탕 없음) 44 */
+.my-gear {
+    width: 44px;
+    height: 44px;
+    margin: 0 -10px 0 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 22px;
+    background-color: rgba(0, 0, 0, 0);
     align-items: center;
-    height: 150px;
-    margin: 12px 0 0 0;
-    padding: 20px 16px 20px 24px;
-    overflow: hidden;
-    border-width: 1px;
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    border-radius: 20px;
-    background-color: var(--glass-fill);
-    -unity-text-align: upper-left;
-    transition-property: scale, background-color;
+    justify-content: center;
+    transition-property: scale;
     transition-duration: 0.15s;
-    transition-timing-function: ease-out;
 }
 
-.my-profile:hover {
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    background-color: var(--glass-fill);
+.my-gear:hover {
+    background-color: rgba(0, 0, 0, 0);
 }
 
-.my-profile:active {
-    scale: 0.98 0.98;
-    background-color: var(--glass-pressed);
+.my-gear:active {
+    scale: 0.96 0.96;
 }
 
-/* 머리는 미리보기에 없음(캐릭터 그림이 대신) */
-.my-profile-head {
-    display: none;
+.my-gear-icon {
+    width: 24px;
+    height: 24px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/settings-line.svg");
+    -unity-background-image-tint-color: var(--text-primary);
 }
 
-/* 미리보기처럼 크게(머리–무릎), 아래는 카드가 자름 */
-.my-profile-set {
+/* 프로필 카드(최소 168, 안쪽 18, 사이 10): 오른쪽 위 캐릭터, 이름·Lv 알약, 아래 구분선 위 누적 · 다음 레벨까지 + 막대 */
+.my .my-prof {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 168px;
+    margin: 12px 0 0 0;
+    padding: 18px;
+    overflow: hidden;
+    -unity-text-align: upper-left;
+}
+
+/* 캐릭터 칸 128×124(오른쪽 6, 위 0): 프로토는 236 정사각 렌더(여백 포함)를 왼쪽 −54·위 −24에 둠 → 그 안 캐릭터 자리
+   (위 12, 키 171, 가운데 64.6)에 앱 그림(캐릭터만 자른 SetLvN)을 맞춰 두고 칸이 자름(머리–허리).
+   프로토는 칸 68% 아래부터 흐려지는 마스크(124에서 다 사라짐) → USS에 없어 칸을 구분선 위(104)에서 자름(아래 줄 글자를 안 가리게) */
+.my-prof-art {
     position: absolute;
-    right: 36px;
-    top: 8px;
-    width: 96px;
-    height: 220px;
+    right: 6px;
+    top: 0;
+    width: 128px;
+    height: 104px;
+    overflow: hidden;
+}
+
+/* 캐릭터 뒤 푸른 빛(프로토 radial bg-sky-end 70%): 그라데이션이 없어 옅은 원 */
+.my-prof-glow {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50px;
+    background-color: var(--prof-glow);
+}
+
+.my-prof-set {
+    position: absolute;
+    left: 23.6px;
+    top: 12px;
+    width: 82px;
+    height: 171px;
     -unity-background-scale-mode: scale-to-fit;
 }
 
-.my-profile-text {
-    flex-grow: 1;
-    flex-shrink: 1;
-    min-width: 0;
-    padding-right: 96px;
+.my-prof-who {
+    padding-right: 116px;
 }
 
-.my-profile-chev {
-    position: absolute;
-    right: 12px;
-    top: 64px;
-}
-
-.my-badges {
+.my-prof-lv-row {
     flex-direction: row;
-    margin-top: 8px;
+    align-items: center;
+    margin-top: 6px;
 }
 
-/* 칩(미리보기 .chip 28): 기본은 유리, Lv는 하늘색 */
-.my .my-chip {
-    height: 28px;
+/* Lv 알약 22(하늘색 경험치 색, 글자 12 Bold) */
+.my .my-lv {
+    height: 22px;
     margin-right: 6px;
-    padding: 0 12px;
-    border-radius: 14px;
-    border-top-width: 1px;
-    border-top-color: var(--glass-control-edge);
-    background-color: var(--glass-control);
+    padding: 0 8px;
+    border-radius: 11px;
+    background-color: var(--reward-xp);
     font-size: 12px;
-    color: var(--text-primary);
-    -unity-text-align: middle-center;
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
-}
-
-.my .my-chip--level {
-    border-top-width: 0;
-    background-color: var(--brand-accent);
     color: var(--text-on-accent);
+    -unity-text-align: middle-center;
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
-.my .my-next {
+.my .my-set-name {
+    flex-shrink: 1;
+    color: var(--text-secondary);
+}
+
+.my-xp {
+    margin-top: 22px;
+    padding-top: 12px;
+    border-top-width: 1px;
+    border-top-color: var(--glass-divider);
+}
+
+.my .my-xp-next {
+    color: var(--text-primary);
+}
+
+/* 막대 6(트랙 bg-track, 채움 경험치 색) */
+.my-bar {
+    height: 6px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: var(--bg-track);
+}
+
+.my-bar-fill {
+    height: 100%;
+    width: 3%;
+    border-radius: 3px;
+    background-color: var(--reward-xp);
+}
+
+/* 묶음 이름(프로토 .my-sec t-body-s): 16 SemiBold, 위 24, 아래 카드와 8 */
+.my .my-sec {
+    margin: 24px 0 0 0;
+    font-size: 16px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.my .my-sec-next {
+    margin-top: 8px;
+}
+
+/* 칸 둘(사이 12, 높이 최소 132, 안쪽 14 16, 사이 8) */
+.my-tiles {
+    flex-direction: row;
+}
+
+.my .my-tile {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 132px;
+    margin: 0;
+    padding: 14px 16px;
+    -unity-text-align: upper-left;
+}
+
+.my .my-tile--right {
+    margin-left: 12px;
+}
+
+.my .my-tile > * {
+    margin-top: 8px;
+}
+
+.my .my-tile > .my-tile-cap {
+    margin-top: 0;
+}
+
+.my-tile-has {
+    align-self: stretch;
+}
+
+.my-num-row {
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+/* 큰 숫자 28 ExtraBold + 단위 14 Bold secondary(바닥 맞춤) */
+.my .my-num {
+    font-size: 28px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
+}
+
+.my .my-num-unit {
+    margin: 0 0 5px 2px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.my .my-num-sm {
+    font-size: 18px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+/* 인증 마크 별 36(숫자 옆, 프로토 status_star) */
+.my-star {
+    width: 36px;
+    height: 36px;
+    margin: 0 2px -2px -6px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/StatusStar.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 이번 주 구슬 14(사이 7, 프로토 fx.css .mm-orbs). 모양은 Space.uss .ui-orb*. 주 7회면 7칸이 타일 안쪽(138)에 딱 맞아
+   마지막 칸 오른쪽 여백만 넘침 → 줄바꿈 없이 한 줄(프로토 inline-flex와 같음) */
+.my-orbs {
+    flex-wrap: nowrap;
+    margin-top: 6px;
+}
+
+.my-orbs > .ui-orb {
+    width: 14px;
+    height: 14px;
+    margin-right: 7px;
+}
+
+.my .my-tile > .my-tile-bar {
+    align-self: stretch;
     margin-top: 12px;
 }
 
-.my-stats {
-    margin-top: 12px;
+/* 아래 줄은 칸 맨 아래에(프로토 .t-cap:last-child margin-top auto) */
+.my .my-tile > .my-tile-foot {
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.my .my-tile-foot--brand {
+    color: var(--text-brand);
+}
+
+/* 아이콘 줄(프로토 .my-ic 36, 둥근 12, 유리 조작 바탕, 아이콘 하늘색 20). 러닝복은 그림 썸네일 */
+.my-ic {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    margin-right: 12px;
+    border-radius: 12px;
+    background-color: var(--glass-control);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.my-ic-glyph {
+    width: 20px;
+    height: 20px;
+    -unity-background-image-tint-color: var(--icon-brand);
+}
+
+.my-ic--user .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/user-line.svg"); }
+.my-ic--gauge .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/gauge-line.svg"); }
+.my-ic--headphones .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/headphones-line.svg"); }
+.my-ic--bell .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/bell-line.svg"); }
+.my-ic--sparkles .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/sparkles-line.svg"); }
+.my-ic--activity .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/activity-line.svg"); }
+
+/* 러닝복 썸네일: 프로토는 정사각 렌더를 220%로 키워 50% 14% → 캐릭터 자리(위 6, 키 57, 가운데 18)에 앱 그림을 맞춤(얼굴·어깨만 보임) */
+.my-ic-thumb {
+    position: absolute;
+    left: 2.5px;
+    top: 6px;
+    width: 31px;
+    height: 57px;
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 /* ---- 메뉴·설정 카드(미리보기 card list, 안쪽 위아래 4): 줄 60(제목 16 SemiBold + 설명 12), 사이 구분선, 오른쪽 꺾쇠·값·토글 ---- */
@@ -271,6 +449,29 @@
     -unity-background-scale-mode: scale-to-fit;
 }
 
+/* H-05 Lv.6 완성 카드 240: 가운데 큰 캐릭터(프로토 160×230 칸 안 렌더의 캐릭터 자리: 위 35, 키 197), 왼쪽 위 "완성" 칩 */
+.my-hero--complete {
+    height: 240px;
+    padding: 16px;
+}
+
+.my-hero-set--complete {
+    left: 50%;
+    right: auto;
+    top: 35px;
+    width: 100px;
+    height: 197px;
+    translate: -50% 0;
+}
+
+.my .my-complete-title {
+    margin-top: 16px;
+}
+
+.my .my-complete-body {
+    margin-top: 4px;
+}
+
 .my .my-hero-name {
     margin-top: 12px;
     padding-right: 110px;
@@ -312,22 +513,6 @@
     border-radius: 24px;
 }
 
-.my-level-done {
-    position: absolute;
-    right: -4px;
-    bottom: -4px;
-    width: 18px;
-    height: 18px;
-    border-radius: 9px;
-    background-color: var(--status-success-solid);
-    background-image: url("project://database/Assets/Scrun/App/UI/Icons/check-line.svg");
-    background-size: 12px 12px;
-    background-repeat: no-repeat;
-    background-position-x: center;
-    background-position-y: center;
-    -unity-background-image-tint-color: var(--text-on-status);
-}
-
 .my-group--levels > .my-row {
     border-bottom-width: 0;
 }
@@ -336,8 +521,13 @@
     color: var(--brand-accent);
 }
 
-.my-row--locked {
-    opacity: 0.55;
+/* 아직 못 입은 단계(프로토 levels: 얼굴 opacity .45, 글자 c2) */
+.my-row--locked .my-level-face {
+    opacity: 0.45;
+}
+
+.my .my-row--locked .my-row-title {
+    color: var(--text-secondary);
 }
 
 /* ---- H-09 값 표(미리보기 li 48): 이름 14 secondary, 값 14 SemiBold ---- */

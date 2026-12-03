@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Scrun.App
 {
     // H-10 설정(계획 0049, Figma 610:2647). 알림·공개·연결·데이터 줄 + 아래 로그아웃·계정 삭제.
-    // 되는 것: 친구에게 러닝 피드 공개(feedShareDefault, PATCH /users/me/settings), 이어폰 지금 상태, 약관 문서 열기, 로그아웃.
+    // 되는 것: 친구에게 러닝 기록 보이기(feedShareDefault, PATCH /users/me/settings), 이어폰 지금 상태, 약관 문서 열기, 로그아웃.
     // 주간 목표 리마인더(BL-46, 계획 0079)는 이 기기 스위치(WeeklyReminder). 켤 때 알림 권한이 없으면 묻고, 거부했으면 iOS 설정으로.
     // 아직 없는 것(정할 것 1 나): "친구가 달릴 때"(서버 푸시)·공동 맵 인증 마크 보이기(API 없음)는 잠긴 스위치 + "준비 중". 계정 삭제는 계획 0058(확인 시트 → DELETE /users/me).
     // 개발 빌드면 맨 아래 "네이티브 점검"(예전 마이 자리에서 옮김)
@@ -35,7 +35,7 @@ namespace Scrun.App
             MyParts.MarkLast(alerts);
 
             var open = MyParts.Group(content, "공개 설정");
-            var feed = MyParts.SwitchRow("친구에게 러닝 피드 공개", "새로 달린 기록을 친구 피드에 보여줘요", false, SetFeedShare);
+            var feed = MyParts.SwitchRow("친구에게 러닝 기록 보이기", "새로 달린 기록을 친구 프로필에 보여줘요", false, SetFeedShare);
             feed.name = "feed-share";
             feedSwitch = feed.Q<VisualElement>("switch");
             feedSwitch.AddToClassList("my-switch--locked"); // 서버 값을 받기 전엔 흐리게(켜짐·꺼짐을 지어내지 않음)

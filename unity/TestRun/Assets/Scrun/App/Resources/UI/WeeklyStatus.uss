@@ -24,35 +24,7 @@
 }
 
 .wg-dots {
-    flex-direction: row;
-    flex-wrap: wrap;
     margin-top: 12px;
-}
-
-.wg-dot {
-    width: 30px;
-    height: 30px;
-    margin-right: 8px;
-    border-radius: 15px;
-    border-width: 1px;
-    border-color: var(--glass-control);
-    background-color: var(--glass-well);
-}
-
-/* 한 번: 하늘색 + 체크(흰 선 아이콘을 어둡게) */
-.wg-dot--done {
-    border-width: 0;
-    background-color: var(--brand-accent);
-    background-image: url("project://database/Assets/Scrun/App/UI/Icons/check-line.svg");
-    background-size: 16px 16px;
-    background-repeat: no-repeat;
-    background-position-x: center;
-    background-position-y: center;
-    -unity-background-image-tint-color: var(--text-on-accent);
-}
-
-.wg .wg-dot-mark {
-    display: none;
 }
 
 .wg .wg-next {
@@ -94,7 +66,7 @@
     justify-content: flex-end;
 }
 
-/* 미달성 = 진한 남색, 달성 = 파랑 + 위에 흰 체크, 이번 주 = 하늘색 */
+/* 미달성 = 진한 남색, 달성 = 파랑 + 위에 구슬(프로토 12/03), 이번 주 = 하늘색 */
 .wg-bar {
     width: 28px;
     min-height: 8px;
@@ -104,12 +76,17 @@
 
 .wg-bar--achieved {
     background-color: var(--brand-primary);
-    background-image: url("project://database/Assets/Scrun/App/UI/Icons/check-line.svg");
-    background-size: 20px 20px;
-    background-repeat: no-repeat;
-    background-position-x: center;
-    background-position-y: top 4px;
-    -unity-background-image-tint-color: var(--text-on-brand);
+}
+
+/* 구슬 22: 막대 위 끝에 반쯤 걸침(프로토 top -11) */
+.wg-bar-orb {
+    position: absolute;
+    left: 3px;
+    top: -11px;
+    width: 22px;
+    height: 22px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/OrbDone.png");
+    -unity-background-scale-mode: scale-to-fit;
 }
 
 .wg-bar--current {
@@ -118,6 +95,7 @@
 
 .wg .wg-bar-label {
     margin-top: 8px;
+    white-space: nowrap;
     font-size: 11px;
     color: var(--text-tertiary);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");

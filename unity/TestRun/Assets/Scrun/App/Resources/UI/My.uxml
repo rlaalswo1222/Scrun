@@ -1,43 +1,74 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
-    <!-- H-01 마이 메인(계획 0049, Figma 610:1894). 프로필 카드(누르면 H-11)·누적 거리·인증·레벨, 메뉴는 MyScreen이 코드로.
-         모양은 상준 우주 디자인 미리보기(계획 0068, js/views/my.js my): 카드 오른쪽에 지금 러닝복 캐릭터, 세 칸은 ui-stats -->
+    <!-- H-01 마이 메인(계획 0049 → 0091 PR 5, 상준 프로토 12/03 my.js myMix): 위 "마이" + 설정 톱니,
+         프로필 카드(오른쪽 위 러닝복 캐릭터, 닉네임, Lv 알약 + 세트, 누적 인증 · 다음 레벨까지 + 막대, 누르면 H-04),
+         "목표와 인증" 칸 둘(이번 주 목표 → H-07, 인증 마크), "내 캐릭터"·"설정" 줄 묶음(MyScreen이 코드로) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/My.uss" />
     <ui:VisualElement class="fr my ui-screen">
         <ui:VisualElement class="ui-row ui-row--between fr-header my-header">
             <ui:Label text="마이" class="ui-title" />
-        </ui:VisualElement>
-        <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
-            <!-- 공통 상태(계획 0056): 프로필·숫자를 처음 받는 동안 스켈레톤, 실패하면 여기에. 메뉴(설정·로그아웃)는 그대로 씀 -->
-            <ui:VisualElement name="state" />
-            <ui:Button name="profile" class="my-profile">
-                <ui:VisualElement name="set" class="my-profile-set ui-outfit--1" picking-mode="Ignore" />
-                <ui:VisualElement name="head" class="my-profile-head" picking-mode="Ignore" />
-                <ui:VisualElement class="my-profile-text" picking-mode="Ignore">
-                    <ui:Label name="name" class="ui-heading my-name" picking-mode="Ignore" />
-                    <ui:VisualElement class="my-badges" picking-mode="Ignore">
-                        <ui:Label name="level-chip" class="my-chip my-chip--level" picking-mode="Ignore" />
-                        <ui:Label name="marks-chip" class="my-chip" picking-mode="Ignore" />
-                    </ui:VisualElement>
-                    <ui:Label name="next" class="ui-sm my-next" picking-mode="Ignore" />
-                </ui:VisualElement>
-                <ui:VisualElement class="ui-chev my-profile-chev" picking-mode="Ignore" />
+            <ui:Button name="settings" class="my-gear">
+                <ui:VisualElement class="my-gear-icon" picking-mode="Ignore" />
             </ui:Button>
-            <ui:VisualElement name="stats" class="ui-stats my-stats">
-                <ui:VisualElement class="ui-stat ui-stat--first">
-                    <ui:Label text="누적 거리" class="ui-stat-key" />
-                    <ui:Label name="stat-distance" class="ui-stat-value" />
+        </ui:VisualElement>
+        <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 공통 상태(계획 0056): 프로필·칸을 처음 받는 동안 스켈레톤, 실패하면 여기에. 아래 줄 묶음(설정)은 그대로 씀 -->
+            <ui:VisualElement name="state" />
+            <ui:Button name="profile" class="ui-card ui-card--tap my-prof">
+                <ui:VisualElement class="my-prof-art" picking-mode="Ignore">
+                    <ui:VisualElement class="my-prof-glow" picking-mode="Ignore" />
+                    <ui:VisualElement name="set" class="my-prof-set ui-outfit--1" picking-mode="Ignore" />
                 </ui:VisualElement>
-                <ui:VisualElement class="ui-stat">
-                    <ui:Label text="인증" class="ui-stat-key" />
-                    <ui:Label name="stat-verified" class="ui-stat-value" />
+                <ui:VisualElement class="my-prof-who" picking-mode="Ignore">
+                    <ui:Label name="name" class="ui-heading my-name" picking-mode="Ignore" />
+                    <ui:VisualElement class="my-prof-lv-row" picking-mode="Ignore">
+                        <ui:Label name="level-pill" class="my-lv" picking-mode="Ignore" />
+                        <ui:Label name="set-name" class="ui-sm ui-c2 my-set-name" picking-mode="Ignore" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement class="ui-stat">
-                    <ui:Label text="레벨" class="ui-stat-key" />
-                    <ui:Label name="stat-level" class="ui-stat-value" />
+                <ui:VisualElement class="my-xp" picking-mode="Ignore">
+                    <ui:VisualElement class="ui-row ui-row--between" picking-mode="Ignore">
+                        <ui:Label name="xp-total" class="ui-cap ui-c2" picking-mode="Ignore" />
+                        <ui:Label name="xp-next" class="ui-cap my-xp-next" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="my-bar" picking-mode="Ignore">
+                        <ui:VisualElement name="xp-fill" class="my-bar-fill" picking-mode="Ignore" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
+            </ui:Button>
+            <ui:VisualElement name="tiles-block">
+                <ui:Label text="목표와 인증" class="my-sec" />
+                <ui:VisualElement class="my-tiles my-sec-next">
+                    <ui:Button name="weekly" class="ui-card ui-card--tap my-tile">
+                        <ui:Label text="이번 주 목표" class="ui-cap ui-c2 my-tile-cap" picking-mode="Ignore" />
+                        <ui:VisualElement name="weekly-has" class="my-tile-has" picking-mode="Ignore">
+                            <ui:VisualElement class="my-num-row" picking-mode="Ignore">
+                                <ui:Label name="weekly-num" class="my-num" picking-mode="Ignore" />
+                                <ui:Label name="weekly-of" class="my-num-unit" picking-mode="Ignore" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="weekly-orbs" class="ui-orbs my-orbs" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label name="weekly-none" class="my-num-sm" picking-mode="Ignore" />
+                        <ui:Label name="weekly-foot" class="ui-cap ui-c2 my-tile-foot" picking-mode="Ignore" />
+                    </ui:Button>
+                    <ui:Button name="marks" class="ui-card ui-card--tap my-tile my-tile--right">
+                        <ui:Label text="인증 마크" class="ui-cap ui-c2 my-tile-cap" picking-mode="Ignore" />
+                        <ui:VisualElement class="my-num-row" picking-mode="Ignore">
+                            <ui:VisualElement class="my-star" picking-mode="Ignore" />
+                            <ui:Label name="marks-num" class="my-num" picking-mode="Ignore" />
+                            <ui:Label text="개" class="my-num-unit" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:VisualElement name="marks-bar" class="my-bar my-tile-bar" picking-mode="Ignore">
+                            <ui:VisualElement name="marks-fill" class="my-bar-fill" picking-mode="Ignore" />
+                        </ui:VisualElement>
+                        <ui:Label name="marks-foot" class="ui-cap ui-c2 my-tile-foot" picking-mode="Ignore" />
+                    </ui:Button>
+                </ui:VisualElement>
+                <ui:Label text="내 캐릭터" class="my-sec" />
+                <ui:VisualElement name="character" class="my-group my-sec-next" />
             </ui:VisualElement>
-            <ui:VisualElement name="menu" class="my-group" />
+            <ui:Label text="설정" class="my-sec" />
+            <ui:VisualElement name="menu" class="my-group my-sec-next" />
         </ui:ScrollView>
     </ui:VisualElement>
 </ui:UXML>

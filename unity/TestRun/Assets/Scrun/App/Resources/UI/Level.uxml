@@ -12,5 +12,9 @@
         <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
             <ui:VisualElement name="content" />
         </ui:ScrollView>
+        <!-- Lv.6 완성일 때만: 달리기 시작(프로토 levels foot) -->
+        <ui:VisualElement name="foot" class="ui-foot">
+            <ui:Button name="start" class="btn btn-primary" />
+        </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>
