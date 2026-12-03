@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using UnityEngine.UIElements.Experimental;
 
 namespace Scrun.App
 {
@@ -16,6 +17,14 @@ namespace Scrun.App
         public static readonly Vector2Int PortraitReference = new Vector2Int(390, 844);
 
         public static Navigator Nav { get; private set; }
+
+        static AppRoot current;   // 친구 탭 LIVE 숫자처럼 화면이 탭 바를 건드릴 때
+        static int friendsLive;   // 마지막으로 알려 준 지금 달리는 친구 수(탭 바를 다시 만들 때도 유지)
+        static float friendsLiveAt = float.NegativeInfinity; // 그 숫자를 받은 시각(realtimeSinceStartup)
+        const float FriendsLiveStaleS = 30f; // 기록·마이 탭으로 옮길 때 이보다 오래된 숫자면 다시 받음
+        bool friendsLiveLoading;
+        IVisualElementScheduledItem livePing; // LIVE 둘레 퍼짐(숫자가 0이면 멈춤)
+        ValueAnimation<float> wiggleAnim, scrollAnim; // 재선택 연타 때 앞 움직임을 멈추려고
 
         UIDocument doc;
         PanelSettings panel; // 실행 중에만 쓰는 복사본(원본 에셋을 바꾸지 않게)
@@ -64,8 +73,11 @@ namespace Scrun.App
             tabBar = root.Q("tab-bar");
             Nav = new Navigator(root.Q("screen-host"), tabBar, TabRoot) { Transitions = new ScreenTransitions() };
             Nav.Changed += OnScreenChanged;
+            Nav.Reselected += OnTabReselected;
+            current = this;
             lastTab = null;
-            BuildCockpitRuler(root.Q("cockpit-ruler"));
+            livePing = null; // 탭 바를 새로 펼쳤으면 옛 요소의 일정은 패널에서 떨어져 끝남
+            ApplyFriendsLive();
             orientationApplied = false;
             rootClass = null;
             lastPanelSize = default;
@@ -115,6 +127,7 @@ namespace Scrun.App
             Feedback.Detach();
             Nav?.Dispose(); // 화면마다 OnHide·OnDestroy(구독 해제)가 불리게
             Nav = null;
+            if (current == this) current = null;
         }
 
         void OnSessionExpired() => GoToLogin("다시 로그인해 주세요.");
@@ -126,6 +139,8 @@ namespace Scrun.App
             Feedback.HideError();
             try { Api.Session.Clear(); } catch (Exception e) { Debug.LogException(e); } // 만료된 가입용 토큰까지 정리. 실패해도 로그인 화면으로는 간다
             Onboarding.ForgetNewUser(); // 가입 직후 주간 목표는 그 사람 것. 다음에 로그인하는 사람이 이어받지 않게
+            SetFriendsLive(0); // 앞 사람의 LIVE 숫자가 다음 사람 탭 바에 남지 않게
+            friendsLiveAt = float.NegativeInfinity;
             if (!Nav.InTabs && Nav.Current is LoginScreen) return;
             Nav.StartFlow(new LoginScreen(notice));
         }
@@ -161,25 +176,56 @@ namespace Scrun.App
             _ => new MyScreen(), // H-01(계획 0049)
         };
 
-        // 콕핏 탭 바 위 눈금(8pt 간격 1pt 선, 미리보기 fx.css .tb-ruler)
-        static void BuildCockpitRuler(VisualElement ruler)
+        // 친구 탭 LIVE 숫자(프로토 tabbar.js refreshBadge): 지금 달리는 친구 수. 홈·친구 화면이 받을 때마다 알려 줌, 0이면 숨김
+        public static void SetFriendsLive(int count)
         {
-            if (ruler == null) return;
-            ruler.RegisterCallback<GeometryChangedEvent>(e =>
-            {
-                int n = Mathf.Max(2, Mathf.FloorToInt(e.newRect.width / 8f) + 1);
-                if (ruler.childCount == n) return;
-                ruler.Clear();
-                for (int i = 0; i < n; i++)
-                {
-                    var tick = new VisualElement { pickingMode = PickingMode.Ignore };
-                    tick.AddToClassList("cockpit-tick");
-                    ruler.Add(tick);
-                }
-            });
+            friendsLive = Mathf.Max(0, count);
+            friendsLiveAt = Time.realtimeSinceStartup;
+            current?.ApplyFriendsLive();
         }
 
-        // 탭을 고르면 그 키 아이콘이 통 튀고 LED가 두 번 깜빡이며 켜짐(Notion 디자인 스펙 7.11)
+        void ApplyFriendsLive()
+        {
+            var badge = tabBar?.Q("tab-friends-live");
+            if (badge == null) return;
+            bool on = friendsLive > 0;
+            badge.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            var count = badge.Q<Label>("tab-friends-live-count");
+            if (count != null) count.text = friendsLive > 99 ? "99+" : friendsLive.ToString();
+            if (!on) { livePing?.Pause(); return; }
+            if (livePing == null) livePing = UiMotion.Ping(badge.Q("tab-friends-live-ring"));
+            else livePing.Resume();
+        }
+
+        // 프로토는 화면이 바뀔 때마다 배지를 새로 셈. 앱은 홈·친구 화면이 받을 때만 알려 주므로, 기록·마이 탭으로 옮길 때
+        // 숫자가 30초보다 오래됐으면 조용히 다시 받는다(실패하면 지난 숫자 그대로, 안내 없음)
+        async void RefreshFriendsLiveIfStale()
+        {
+            if (friendsLiveLoading || Time.realtimeSinceStartup - friendsLiveAt < FriendsLiveStaleS) return;
+            if (!Api.Session.IsLoggedIn) return;
+            friendsLiveLoading = true;
+            try
+            {
+                var got = await Api.Friends.RunningAsync();
+                if (got != null && current == this && Nav != null && Nav.InTabs) SetFriendsLive(got.Count);
+            }
+            catch (ApiException) { }
+            finally { friendsLiveLoading = false; }
+        }
+
+        VisualElement TabIcon(AppTab tab) =>
+            tabBar?.Q<Button>("tab-" + tab.ToString().ToLowerInvariant())?.Q(className: "tab-icon");
+
+        // 지금 탭의 첫 화면에서 다시 누르면 아이콘이 흔들리고 목록이 맨 위로(프로토 tabbar.js).
+        // 가로 칩 목록이 먼저 있어도 세로 목록을 올림. 연타하면 앞 움직임을 멈추고 다시
+        void OnTabReselected(AppTab tab)
+        {
+            wiggleAnim = UiMotion.Wiggle(TabIcon(tab), wiggleAnim);
+            var scroll = Nav?.Current?.Root?.Query<ScrollView>().Where(v => v.mode != ScrollViewMode.Horizontal).First();
+            scrollAnim = UiMotion.ScrollToTop(scroll, scrollAnim);
+        }
+
+        // 탭을 고르면 그 탭 아이콘이 통 튐(Notion 디자인 스펙 7.11, 프로토 tbPop). 유리 탭 바라 LED는 없음(12/3)
         void AnimateTab()
         {
             if (Nav == null || !Nav.InTabs || tabBar == null) return;
@@ -188,9 +234,8 @@ namespace Scrun.App
             bool first = lastTab == null;
             lastTab = tab;
             if (first) return; // 앱을 막 열었을 때는 가만히
-            var key = tabBar.Q<Button>("tab-" + tab.ToString().ToLowerInvariant());
-            UiMotion.Pop(key?.Q(className: "tab-icon"));
-            UiMotion.Flick(key?.Q(className: "tab-led"));
+            UiMotion.Pop(TabIcon(tab));
+            if (tab == AppTab.Records || tab == AppTab.Me) RefreshFriendsLiveIfStale(); // 홈·친구는 화면이 직접 받음
         }
 
         void OnScreenChanged(AppScreen screen)

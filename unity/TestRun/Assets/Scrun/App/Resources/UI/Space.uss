@@ -198,6 +198,53 @@
     border-color: var(--border-focus);
 }
 
+/* 밤 유리(11/30 프로토 fx.css .ng): 코스·인증·가로 맵 위 카드. 흰 유리(위 8% → 아래 2%) 밑에 밤 보라 rgb(22,14,58) 62%, 테는 연보라 12%.
+   흐림·그라데이션이 없어 별 바탕 위에 미리 섞은 색. 경고·오류·정보 카드는 제 색을 지킴(프로토 :not(.warnbox)), 고른 카드는 파란 테.
+   화면 Root(또는 본문)에 ui-ng를 붙여 씀. 가로 맵 위(흐린 3D 위)는 ui-ng-thick(76%) */
+.ui-ng .ui-card,
+.ui-ng .ui-stat {
+    border-color: rgba(186, 168, 255, 0.06);
+    border-top-color: rgba(255, 255, 255, 0.07);
+    background-color: rgba(30, 24, 66, 0.86);
+    color: var(--ng-t1);
+}
+
+.ui-ng-thick .ui-card,
+.ui-ng-thick .ui-stat {
+    background-color: rgba(28, 22, 62, 0.93);
+}
+
+.ui-ng .ui-card--tap:active {
+    background-color: rgba(42, 36, 78, 0.9);         /* 프로토 --glass-pressed를 밤 보라 위에 섞은 값 */
+}
+
+.ui-ng .ui-card--warn {
+    border-color: rgba(0, 0, 0, 0);
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--status-warn-bg);
+}
+
+.ui-ng .ui-card--error {
+    border-color: rgba(0, 0, 0, 0);
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--status-error-bg);
+}
+
+.ui-ng .ui-card--info {
+    border-color: rgba(0, 0, 0, 0);
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--status-info-bg);
+}
+
+.ui-ng .ui-card--sel {
+    border-width: 2px;
+    border-color: var(--border-focus);
+}
+
+.ui-ng .ui-c2 {
+    color: var(--ng-t2);
+}
+
 /* 카드 사이 12 */
 .ui-stack > * {
     margin-top: 12px;

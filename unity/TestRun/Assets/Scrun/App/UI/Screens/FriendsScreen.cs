@@ -153,6 +153,7 @@ namespace Scrun.App
 
         void BuildRunning()
         {
+            AppRoot.SetFriendsLive(running.Count); // 친구 탭 LIVE 숫자
             runningList.Clear();
             runningTitle.text = running.Count > 0 ? $"지금 달리는 친구 {running.Count}" : "지금 달리는 친구";
             foreach (var f in running)

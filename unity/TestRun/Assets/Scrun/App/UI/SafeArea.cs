@@ -25,12 +25,16 @@ namespace Scrun.App
             float bottom = Mathf.Max(0, full.y - bottomRight.y);
             bool barShown = bottomBar != null && BarShown(bottomBar);
             target.style.paddingBottom = barShown ? 0 : bottom;
-            if (bottomBar != null) bottomBar.style.paddingBottom = barShown ? bottom : 0;
+            // 탭 바가 숨는 중(내려가며 흐려짐)에도 제 여백은 그대로 둔다: 0으로 바꾸면 화면 아래에 붙은 판이 홈 바만큼 덜컥 내려감
+            bool barDisplayed = bottomBar != null && bottomBar.style.display.value != DisplayStyle.None;
+            if (bottomBar != null) bottomBar.style.paddingBottom = barDisplayed ? bottom : 0;
             return true;
         }
 
         // Navigator가 탭 바를 style.display로 켜고 끈다(값이 없으면 보임)
-        public static bool BarShown(VisualElement bar) => bar.style.display.value != DisplayStyle.None;
+        // 숨는 중(Navigator.TabBarLeaving, 아래로 내려가며 흐려짐)이면 이미 안 보이는 것으로 본다
+        public static bool BarShown(VisualElement bar) =>
+            bar.style.display.value != DisplayStyle.None && !bar.ClassListContains(Navigator.TabBarLeaving);
     }
 
     public static class AppOrientation

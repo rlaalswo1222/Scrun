@@ -180,6 +180,7 @@ namespace Scrun.App
         void BuildFriends(List<RunningFriend> list)
         {
             running = list;
+            AppRoot.SetFriendsLive(list.Count); // 친구 탭 LIVE 숫자
             bool any = list.Count > 0;
             friendsTitle.text = any ? HomeText.FriendsTitle : HomeText.NoFriendsSection;
             friends.SetVisible(any);
