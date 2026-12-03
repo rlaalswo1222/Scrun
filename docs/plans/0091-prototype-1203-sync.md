@@ -131,3 +131,17 @@
 - G-04 둥실은 G-04가 보이는 동안만(탭 화면은 숨겨도 패널에 남아 `UiMotion.Float`가 스스로 안 멈춤 → 돌려받아 Pause·Resume)
 - null 친구·달리는 친구 줄 건너뜀, 토큰 밖 색을 `App.uss` 토큰으로(`--orb-rest`·`--pad-spot`·`--prof-glow`), 안 쓰는 `MyText.Marks`·`Count`·클래스 지움, 설정 공개 줄 문구, 테스트 `FriendsListPutsRunningFirstThenLastRun`
 - 남긴 것(판단): `Api.Friends.FeedAsync`와 피드 DTO(서버 API는 그대로, 친구 프로필에 다시 쓸 수 있음), `IconRow` 안을 클래스 이름으로 찾는 것, 0–1 자르기가 세 곳, G-04 빛 사다리꼴 알파(프로토 16%를 그대로, 정지 캡처 못 봄 → 아이폰에서)
+
+## 아이폰 확인에서 나온 고칠 것 (맥 12/04, 아이폰 13 mini, develop `2fb5e26` 개발 빌드)
+윈도우에서 계획을 짜 고칠 것. 맥은 원인만 찾았고 코드는 안 고침.
+
+1. **앱을 켤 때마다 개발 콘솔에 빨간 오류**: `ArgumentException: 'InputUpdateType.None' is not a valid update mask` / `while executing 'InputSystem.onDeviceChange' callbacks`. 홈·기록 상세 모두 아래에 뜸(출시 빌드는 콘솔이 안 보이지만 오류는 그대로 남)
+   - 원인(패키지 코드를 읽고 판단, 폰에서 순서를 찍어 보지는 않음): 계획 0089로 들어온 `com.unity.ai.inference 2.6.1`이 `com.unity.dt.app-ui 2.2.4`를 끌고 옴. App UI는 `RuntimeInitializeLoadType.SubsystemRegistration`에서 모바일이면 `EnhancedTouchSupport.Enable()`(`AppUI.cs` `RunInitializeInPlayer` → `AppUIInput.Initialize`). Input System 1.20.1도 같은 단계에서 `Touch.InitializeGlobalTouchState()`로 터치 상태를 새로 만듦. 둘의 순서가 정해져 있지 않아 App UI가 먼저 돌면 `playerState.updateMask`가 None으로 지워지고 `onDeviceChange` 연결만 남음 → 터치스크린이 장치로 잡힐 때 `Finger` 생성자에서 예외
+   - 영향: 우리 코드는 EnhancedTouch를 안 씀(UI Toolkit 터치는 따로라 버튼·스크롤 정상). 깨지는 건 App UI 핀치 인식뿐(안 씀)
+   - 고칠 방향 후보: (가) `BeforeSceneLoad` 이후 우리 시작 코드에서 EnhancedTouch 상태를 다시 세우기(`Disable`·`Enable` 짝, 콜백이 두 번 붙지 않는지 확인) (나) App UI·Inference 새 판에 고친 것이 있는지 보고 올리기
+   - 참고: 맥에서 develop을 받은 뒤 Unity가 새 패키지를 바로 안 받아 `PhoneReader.cs`가 `Scrun.ConsoleOcr`·`Unity.InferenceEngine`을 못 찾는 컴파일 오류가 났음 → `PackageManager.Client.Resolve()`로 해결. 다른 팀원도 같은 일을 겪을 수 있음
+2. **F-03 기록 상세 위 카드 글자 겹침**: 미인증이면 단위가 "km · 센서 값"(`RunResultText.Unit`)으로 길어지는데 오른쪽 `.rr-companions`가 `flex-shrink: 0`이라, 단위가 "함께 달린 러너"·"페이스 6:40 외 4명" 밑으로 파고듦(`RunResult.uss` `.rr-distance`·`.rr-unit`·`.rr-companions`)
+3. **함께 달린 러너 머리가 모두 "페"**: 봇 닉네임이 "페이스 6:40"처럼 같은 글자로 시작해 `FriendParts.Head(c.Nickname)` 첫 글자가 다 같음. 봇은 다른 머리(아이콘·속도 숫자 등)가 필요 — 모양은 상준 확인
+4. **속도 변화 그래프 가로축**: 18초 기록인데 오른쪽 끝이 "1분". `RunResultText.GraphMinutes` = max(1, round(초/60))(프로토 규칙)이라 1분 미만도 1분으로 적고, 선은 18초 전체를 꽉 채움. 짧은 기록은 초 단위 눈금이나 실제 길이 표시가 필요
+5. **한글 줄바꿈이 단어 중간에서 끊김**: 미인증 안내 "…반영되지 않 / 아요". UI Toolkit이 한글을 글자 단위로 줄바꿈. 다른 화면 긴 문구도 같은 문제일 수 있음
+6. (작은 것) 그래프 카드 오른쪽 위 "평균 4.9 · 최고 9.6 km/h" 바로 아래에 세로축 단위 "km/h"가 또 있어 단위가 두 번 보임
