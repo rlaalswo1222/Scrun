@@ -41,8 +41,9 @@ namespace Scrun.App
         // 큰 숫자 "3.02"(기록 목록·피드와 같은 반올림)
         public static string BigKm(int meters) => FriendText.Km(meters, unit: false);
 
-        // 단위: 인증 완료면 "km", 아니면 E-14 "km · 센서 값"
-        public static string Unit(string verification) => IsVerified(verification) ? "km" : "km · 센서 값";
+        // 단위 아래 줄: 인증 완료가 아니면 E-14 "센서 값", 인증 완료면 없음(null). 예전엔 단위 옆에 "km · 센서 값"으로 붙였는데
+        // 오른쪽 "함께 달린 러너"가 안 줄어들어 아이폰 mini에서 단위가 그 밑으로 겹침(계획 0093 2번) → 숫자 옆엔 "km"만, 이건 숫자 아래 작은 줄
+        public static string UnitNote(string verification) => IsVerified(verification) ? null : "센서 값";
 
         // 목표 칸: "3.0km"·"30분", 목표 없음은 "없음"(임시)
         public static string Goal(RunGoalBody g)

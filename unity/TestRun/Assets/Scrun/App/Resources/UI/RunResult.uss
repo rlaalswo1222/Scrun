@@ -116,6 +116,16 @@
     font-size: 18px;
 }
 
+/* 거리 칸은 줄어들 수 있게(오른쪽 함께 달린 러너는 안 줄어듦), 미인증 "센서 값"은 숫자 아래 */
+.rr-dist-col {
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.rr-unit-note {
+    margin-top: -4px;
+}
+
 .rr-companions {
     align-items: center;
     flex-shrink: 0;

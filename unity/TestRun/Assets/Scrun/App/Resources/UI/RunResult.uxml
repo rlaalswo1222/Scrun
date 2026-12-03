@@ -24,9 +24,13 @@
                 </ui:VisualElement>
 
                 <ui:VisualElement class="ui-card rr-hero">
-                    <ui:VisualElement class="rr-distance">
-                        <ui:Label name="km" class="ui-num-xl rr-km" />
-                        <ui:Label name="unit" class="ui-unit rr-unit" />
+                    <!-- 거리: 숫자 + "km", 미인증이면 그 아래 "센서 값"(계획 0093: 단위 옆에 붙이면 함께 달린 러너와 겹침) -->
+                    <ui:VisualElement class="rr-dist-col">
+                        <ui:VisualElement class="rr-distance">
+                            <ui:Label name="km" class="ui-num-xl rr-km" />
+                            <ui:Label text="km" class="ui-unit rr-unit" />
+                        </ui:VisualElement>
+                        <ui:Label name="unit-note" class="ui-cap ui-c2 rr-unit-note" />
                     </ui:VisualElement>
                     <ui:VisualElement name="companions" class="rr-companions">
                         <ui:Label text="함께 달린 러너" class="ui-cap ui-c2" />

@@ -20,7 +20,7 @@ namespace Scrun.App
         RunDetail detail;
         VisualElement content, chip, companions, heads, graphCard, shareSwitch;
         StateView state;
-        Label date, chipText, km, unit, companionLine, time, pace, goal, shareSub, note, graphSum;
+        Label date, chipText, km, unitNote, companionLine, time, pace, goal, shareSub, note, graphSum;
         Button share;
         SpeedGraph graph;
         bool loading, sharing, revealed;
@@ -75,7 +75,7 @@ namespace Scrun.App
             chip = Q<VisualElement>("chip");
             chipText = Q<Label>("chip-text");
             km = Q<Label>("km");
-            unit = Q<Label>("unit");
+            unitNote = Q<Label>("unit-note");
             companions = Q<VisualElement>("companions");
             heads = Q<VisualElement>("companion-heads");
             companionLine = Q<Label>("companion-line");
@@ -190,7 +190,9 @@ namespace Scrun.App
             chip.EnableInClassList("fr-chip--success", verified);
             chip.EnableInClassList("rr-chip--warn", RunResultText.ChipWarn(d.Verification));
             km.text = RunResultText.BigKm(d.DistanceM);
-            unit.text = RunResultText.Unit(d.Verification);
+            string sensorNote = RunResultText.UnitNote(d.Verification);
+            unitNote.text = sensorNote ?? "";
+            unitNote.SetVisible(sensorNote != null);
 
             string line = RunResultText.CompanionLine(d.Companions);
             companions.SetVisible(line != null);

@@ -20,8 +20,8 @@ namespace Scrun.App.Tests
         public void DistanceAndUnitFollowVerification()
         {
             Assert.AreEqual("3.02", RunResultText.BigKm(3029), "버림(목록·피드와 같게)");
-            Assert.AreEqual("km", RunResultText.Unit("VERIFIED"));
-            Assert.AreEqual("km · 센서 값", RunResultText.Unit("UNVERIFIED"), "E-14");
+            Assert.IsNull(RunResultText.UnitNote("VERIFIED"));
+            Assert.AreEqual("센서 값", RunResultText.UnitNote("UNVERIFIED"), "E-14(숫자 아래 줄)");
             Assert.AreEqual(("인증 완료", true), RunResultText.Chip("VERIFIED"));
             Assert.AreEqual(("미인증", false), RunResultText.Chip("UNVERIFIED"));
             Assert.AreEqual(("인증 대기", false), RunResultText.Chip("PENDING"));
@@ -164,6 +164,7 @@ namespace Scrun.App.Tests
             Assert.AreEqual("3.0km", s.Root.Q<Label>("goal").text);
             Assert.IsTrue(Shown("companions") && Shown("share"));
             Assert.IsFalse(Shown("note"));
+            Assert.IsFalse(Shown("unit-note"), "인증 완료면 숫자 아래 줄 없음");
             Assert.IsFalse(Shown("graph-card"), "E-12엔 속도 그래프 없음(12/2 상준)");
             Assert.IsNull(s.Root.Q("compare"), "E-15 대조 없음");
             Assert.AreEqual(RunResultText.ShareTitle, s.Root.Q<Label>("share-title").text);
@@ -173,7 +174,8 @@ namespace Scrun.App.Tests
             d.Console = null;
             d.Companions.Clear();
             s.Show(d);
-            Assert.AreEqual("km · 센서 값", s.Root.Q<Label>("unit").text, "E-14");
+            Assert.AreEqual("센서 값", s.Root.Q<Label>("unit-note").text, "E-14(숫자 아래 줄)");
+            Assert.IsTrue(Shown("unit-note"));
             Assert.AreEqual(RunResultText.UnverifiedNote, s.Root.Q<Label>("note").text);
             Assert.IsFalse(Shown("companions"));
 
