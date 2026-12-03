@@ -10,6 +10,7 @@ namespace Scrun.App
     //  - StatusIn: 큰 상태 그림이 들어올 때 튀고(.6 → 1, 520ms), 경고·오류면 한 번 흔들리고, 그 뒤 4px 둥실(ui.css st3d)
     //  - Rise: 아래 12에서 올라오며 나타남(500ms, 늦게 시작, ui.css rise)
     //  - CountUp: 숫자가 0에서 올라감(1초)
+    //  - Wiggle: 지금 탭을 다시 누르면 아이콘이 흔들림(400ms, fx.css tbWig), ScrollToTop: 목록 맨 위로(250ms)
     // 모두 그 요소가 패널에서 떨어지면 멈춘다(화면이 없어지면 따라 없어짐)
     public static class UiMotion
     {
@@ -92,6 +93,33 @@ namespace Scrun.App
                     el.style.opacity = StyleKeyword.Null;
                     el.style.translate = StyleKeyword.Null;
                 })).ExecuteLater(delayMs);
+        }
+
+        // 0 → −12° → 9° → −5° → 0, 400ms(fx.css tbWig). CSS처럼 ease-out은 키프레임 구간마다 건다.
+        // 연타하면 앞 움직임을 멈추고 처음부터(돌려준 것을 다음 호출에 넘김)
+        public static ValueAnimation<float> Wiggle(VisualElement el, ValueAnimation<float> previous = null)
+        {
+            previous?.Stop();
+            if (el == null) return null;
+            return el.experimental.animation.Start(0f, 1f, 400, (e, t) =>
+            {
+                float a = t < 0.25f ? Mathf.Lerp(0f, -12f, EaseOut(t / 0.25f))
+                        : t < 0.5f ? Mathf.Lerp(-12f, 9f, EaseOut((t - 0.25f) / 0.25f))
+                        : t < 0.75f ? Mathf.Lerp(9f, -5f, EaseOut((t - 0.5f) / 0.25f))
+                        : Mathf.Lerp(-5f, 0f, EaseOut((t - 0.75f) / 0.25f));
+                e.style.rotate = new Rotate(new Angle(a, AngleUnit.Degree));
+            }).Ease(Easing.Linear).OnCompleted(() => el.style.rotate = StyleKeyword.Null);
+        }
+
+        // 스크롤을 맨 위로 부드럽게(250ms ease-out). 이미 맨 위면 그대로. 연타하면 앞 움직임을 멈추고 지금 자리에서 다시
+        public static ValueAnimation<float> ScrollToTop(ScrollView scroll, ValueAnimation<float> previous = null)
+        {
+            previous?.Stop();
+            if (scroll == null) return null;
+            var from = scroll.scrollOffset;
+            if (from.y <= 0.5f) return null;
+            return scroll.experimental.animation.Start(0f, 1f, 250, (e, t) =>
+                scroll.scrollOffset = new Vector2(from.x, Mathf.Lerp(from.y, 0f, t))).Ease(EaseOut);
         }
 
         // 숫자가 from에서 to로 올라감(format이 글자로). 1초, ease-out

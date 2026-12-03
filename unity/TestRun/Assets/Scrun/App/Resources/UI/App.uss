@@ -201,9 +201,27 @@
    판: 좌우 20, 높이 76, 안쪽 8, 모서리 28. 프로토는 흰 유리(위 9% → 아래 3.5%) 밑에 어두운 층(10,12,36 · 50%)과 흐림 16 →
    USS는 흐림·그라데이션이 없고 선형 섞기라, 별 바탕 위에서 같은 색이 나오게 미리 섞은 거의 불투명한 색 + 위 가장자리 빛.
    탭: 투명 알약(모서리 20 = 28 − 8), 글자는 다른 탭과 같은 --text-secondary·고르면 --text-primary(12/3 3차 상준 "그렇게 맞춰 줘"). 고른 탭은 흰 → 파랑 유리 + 아래 파란 빛 그림(TabPillOn, 2배, 가로만 늘림).
-   누르면 .96(150ms). */
+   누르면 .96(150ms). 숨을 땐 아래로 160 내려가며 흐려짐(Navigator.SetTabBar) */
 .tab-bar {
     background-color: rgba(0, 0, 0, 0);
+    transition-property: translate, opacity;
+    transition-duration: 0.25s, 0.15s;
+    transition-timing-function: ease-out, linear;
+}
+
+/* 숨는 중: 자리를 바로 내주고(화면이 덜컥 늘지 않게) 아래로 내려가며 흐려짐 */
+.tab-bar--leaving {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    translate: 0 160px;
+    opacity: 0;
+}
+
+.tab-bar--entering {
+    translate: 0 160px;
+    opacity: 0;
 }
 
 .tab-glass {

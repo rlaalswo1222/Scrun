@@ -146,6 +146,42 @@ namespace Scrun.App.Tests
             CollectionAssert.DoesNotContain(log, "A:show");
             CollectionAssert.AreEqual(new[] { "B:hide", "B:destroy", "A:destroy", "Home:show" }, log);
         }
+
+        [Test]
+        public void 첫_화면에서_지금_탭을_다시_누르면_재선택만_알린다()
+        {
+            var got = new List<AppTab>();
+            nav.Reselected += got.Add;
+            nav.ShowTabs(AppTab.Records);
+            log.Clear();
+            nav.SelectTab(AppTab.Records);
+            CollectionAssert.AreEqual(new[] { AppTab.Records }, got);
+            CollectionAssert.IsEmpty(log, "화면은 다시 만들거나 보이지 않음");
+            Assert.AreEqual("Records", Top);
+        }
+
+        [Test]
+        public void 쌓인_화면이_있으면_첫_화면으로만_가고_재선택은_안_알린다()
+        {
+            var got = new List<AppTab>();
+            nav.Reselected += got.Add;
+            nav.ShowTabs(AppTab.Home);
+            nav.Push(new Probe("상세", log));
+            nav.SelectTab(AppTab.Home);
+            Assert.AreEqual("Home", Top);
+            CollectionAssert.IsEmpty(got);
+        }
+
+        [Test]
+        public void 숨는_중인_탭_바는_안_보이는_것으로_본다()
+        {
+            Assert.IsTrue(SafeArea.BarShown(tabBar));
+            tabBar.AddToClassList(Navigator.TabBarLeaving);
+            Assert.IsFalse(SafeArea.BarShown(tabBar), "내려가는 동안 아래 여백은 화면 쪽으로");
+            tabBar.RemoveFromClassList(Navigator.TabBarLeaving);
+            tabBar.style.display = DisplayStyle.None;
+            Assert.IsFalse(SafeArea.BarShown(tabBar));
+        }
     }
 }
 

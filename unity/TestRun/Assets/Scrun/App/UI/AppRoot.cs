@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UIElements;
+using UnityEngine.UIElements.Experimental;
 
 namespace Scrun.App
 {
@@ -16,6 +17,8 @@ namespace Scrun.App
         public static readonly Vector2Int PortraitReference = new Vector2Int(390, 844);
 
         public static Navigator Nav { get; private set; }
+
+        ValueAnimation<float> wiggleAnim, scrollAnim; // 재선택 연타 때 앞 움직임을 멈추려고
 
         UIDocument doc;
         PanelSettings panel; // 실행 중에만 쓰는 복사본(원본 에셋을 바꾸지 않게)
@@ -64,6 +67,7 @@ namespace Scrun.App
             tabBar = root.Q("tab-bar");
             Nav = new Navigator(root.Q("screen-host"), tabBar, TabRoot) { Transitions = new ScreenTransitions() };
             Nav.Changed += OnScreenChanged;
+            Nav.Reselected += OnTabReselected;
             lastTab = null;
             orientationApplied = false;
             rootClass = null;
@@ -162,6 +166,15 @@ namespace Scrun.App
 
         VisualElement TabIcon(AppTab tab) =>
             tabBar?.Q<Button>("tab-" + tab.ToString().ToLowerInvariant())?.Q(className: "tab-icon");
+
+        // 지금 탭의 첫 화면에서 다시 누르면 아이콘이 흔들리고 목록이 맨 위로(프로토 tabbar.js).
+        // 가로 칩 목록이 먼저 있어도 세로 목록을 올림. 연타하면 앞 움직임을 멈추고 다시
+        void OnTabReselected(AppTab tab)
+        {
+            wiggleAnim = UiMotion.Wiggle(TabIcon(tab), wiggleAnim);
+            var scroll = Nav?.Current?.Root?.Query<ScrollView>().Where(v => v.mode != ScrollViewMode.Horizontal).First();
+            scrollAnim = UiMotion.ScrollToTop(scroll, scrollAnim);
+        }
 
         // 탭을 고르면 그 탭 아이콘이 통 튐(Notion 디자인 스펙 7.11, 프로토 tbPop). 유리 탭 바라 LED는 없음(12/3)
         void AnimateTab()
