@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Scrun.App.Tests
 {
-    // 계획 0053: 기록 탭(F-01·F-02)·기록 상세(F-03·F-04, RunResultScreen 상세 모양)·고스트로 달리기 연결
+    // 계획 0053 → 0091 PR 4: 기록 탭(F-01 누적·달력)·기록 상세(F-03·F-04, RunResultScreen 상세 모양)·고스트로 달리기 연결
     public class RecordsTests
     {
         static readonly TimeZoneInfo Seoul = TimeZoneInfo.CreateCustomTimeZone("KST", TimeSpan.FromHours(9), "KST", "KST");
@@ -17,128 +17,176 @@ namespace Scrun.App.Tests
             RunId = id, StartedAt = startedUtc, DistanceM = m, DurationS = s, AvgPaceSPerKm = pace, Verification = verification,
         };
 
+        // ---- 누적 기록 카드(계획 0091 PR 4, 프로토 12/03 .rc-sum) ----
         [Test]
-        public void MonthChipsAreThisLastAndAllInMyTimeZone()
+        public void TotalsTexts()
         {
-            var chips = RecordsText.MonthChips(Utc(2026, 11, 18, 3), Seoul);
-            Assert.AreEqual(("11월", "2026-11"), chips[0]);
-            Assert.AreEqual(("10월", "2026-10"), chips[1]);
-            Assert.AreEqual(("전체", (string)null), chips[2]);
+            Assert.AreEqual("12.3", RecordsText.TotalKm(12399), "소수 한 자리 버림");
+            Assert.AreEqual("0.0", RecordsText.TotalKm(0));
+            Assert.AreEqual("4<size=12>회</size>", RecordsText.Runs(4));
+            Assert.AreEqual("1<size=12>시간</size> 5<size=12>분</size>", RecordsText.TotalTime(3900));
+            Assert.AreEqual("59<size=12>분</size>", RecordsText.TotalTime(3599), "분은 버림(59분 59초가 60분이 되지 않게)");
+            Assert.AreEqual("0<size=12>분</size>", RecordsText.TotalTime(0));
+            Assert.AreEqual("10'00\"", RecordsText.AvgPace(3000, 1800));
+            Assert.AreEqual("–", RecordsText.AvgPace(0, 0), "거리가 없으면 줄표");
 
-            var jan = RecordsText.MonthChips(Utc(2027, 1, 2), Seoul);
-            Assert.AreEqual(("1월", "2027-01"), jan[0]);
-            Assert.AreEqual(("12월", "2026-12"), jan[1], "1월이면 지난해 12월");
+            Assert.AreEqual(RecordsText.NoteNone, RecordsText.TotalsNote(0, new Progress()));
+            Assert.AreEqual(RecordsText.NoteNone, RecordsText.TotalsNote(3, null), "progress를 못 받았으면 일반 안내");
+            Assert.AreEqual("인증 완료 2회 · 8.4km만 레벨과 인증 마크에 반영돼요",
+                            RecordsText.TotalsNote(3, new Progress { VerifiedCount = 2, XpM = 8460 }));
+        }
 
-            // UTC로는 10/31 16시지만 서울은 11/1 1시 → 이번 달은 11월
-            Assert.AreEqual("2026-11", RecordsText.MonthChips(Utc(2026, 10, 31, 16), Seoul)[0].month);
+        // ---- 달력 ----
+        [Test]
+        public void HeatLevelsFollowTheTeamSteps()
+        {
+            Assert.AreEqual(1, RecordsText.HeatLevel(0));
+            Assert.AreEqual(1, RecordsText.HeatLevel(2499));
+            Assert.AreEqual(2, RecordsText.HeatLevel(2500));
+            Assert.AreEqual(2, RecordsText.HeatLevel(3499));
+            Assert.AreEqual(3, RecordsText.HeatLevel(3500));
+            Assert.AreEqual(3, RecordsText.HeatLevel(4999));
+            Assert.AreEqual(4, RecordsText.HeatLevel(5000));
+            Assert.AreEqual(4, RecordsText.HeatLevel(21000));
         }
 
         [Test]
-        public void WeekStartsOnMondayMidnight()
+        public void MonthDaysGroupRunsByMyLocalDay()
         {
-            var monday = Utc(2026, 11, 15, 15); // 11/16(월) 0시 KST
-            Assert.AreEqual(monday, RecordsText.WeekStartUtc(Utc(2026, 11, 18, 1), Seoul), "수요일");
-            Assert.AreEqual(monday, RecordsText.WeekStartUtc(Utc(2026, 11, 22, 14), Seoul), "일요일 밤 11시도 같은 주");
-            Assert.AreEqual(monday, RecordsText.WeekStartUtc(Utc(2026, 11, 15, 15), Seoul), "월요일 0시 정각");
-            Assert.AreEqual(Utc(2026, 11, 22, 15), RecordsText.WeekStartUtc(Utc(2026, 11, 22, 15), Seoul), "다음 월요일 0시면 새 주");
-        }
-
-        // 11/19 민재 결정: 주간 목표가 있으면 요약 세 칸이 모두 그 주기(설정한 날부터 7일), 셋째 칸은 서버가 센 "N/목표"
-        [Test]
-        public void WithAGoalTheWeekIsTheGoalCycle()
-        {
-            var goal = new WeeklyGoal { TargetCount = 3, CycleStart = new DateTime(2026, 11, 19), DoneCount = 2 };
-            Assert.AreEqual(Utc(2026, 11, 18, 15), RecordsText.WeekStartUtc(Utc(2026, 11, 20, 3), goal, Seoul), "목요일에 정했으면 목요일 0시부터");
-            Assert.AreEqual("2/3", RecordsText.VerifiedCell(1, goal), "앱이 센 인증 횟수가 아니라 서버 doneCount(5분 이상만)");
-
-            var none = new WeeklyGoal { TargetCount = null, DoneCount = 0 };
-            Assert.AreEqual(Utc(2026, 11, 15, 15), RecordsText.WeekStartUtc(Utc(2026, 11, 20, 3), none, Seoul), "목표가 없으면 월요일");
-            Assert.AreEqual(Utc(2026, 11, 15, 15), RecordsText.WeekStartUtc(Utc(2026, 11, 20, 3), (WeeklyGoal)null, Seoul), "못 받았으면 월요일");
-            Assert.AreEqual("1회", RecordsText.VerifiedCell(1, none));
-        }
-
-        [Test]
-        public void WeekSummaryCountsThisWeekOnly()
-        {
-            var start = Utc(2026, 11, 15, 15);
             var runs = new List<RunSummary>
             {
-                Run("a", Utc(2026, 11, 18, 11), 3510, "VERIFIED"),
-                Run("b", Utc(2026, 11, 16, 22), 3020, "UNVERIFIED"),
-                Run("c", Utc(2026, 11, 15, 15), 2400, "PENDING"), // 월요일 0시 정각은 이번 주
-                Run("d", Utc(2026, 11, 15, 14, 59), 5000, "VERIFIED"), // 지난주 일요일 밤
+                Run("a", Utc(2026, 11, 30, 16), 3000, "VERIFIED"),     // 서울 12/1 01시 → 12월 1일
+                Run("b", Utc(2026, 12, 3, 10, 12), 2000, "UNVERIFIED", 1815, 565), // 서울 12/3 19:12
+                Run("c", Utc(2026, 12, 3, 1), 4200, "PENDING"),        // 서울 12/3 10시(먼저 달림)
+                Run("d", Utc(2026, 12, 9, 2), 2600, "UNVERIFIED"),
+                Run("x", Utc(2026, 11, 30, 14), 9000, "VERIFIED"),     // 서울 11/30 23시 → 버림
+                Run("y", Utc(2026, 12, 31, 15), 9000, "VERIFIED"),     // 서울 1/1 0시 → 버림
             };
-            var w = RecordsText.Summarize(runs, start);
-            Assert.AreEqual(3, w.Count);
-            Assert.AreEqual(8930, w.DistanceM, "미인증·대기도 거리에 넣음(Figma F-01 3.51 + 3.02 + 2.40 = 8.9)");
-            Assert.AreEqual(1, w.Verified);
-            Assert.AreEqual("3회", RecordsText.Count(w.Count));
-            Assert.AreEqual("8.9km", RecordsText.WeekKm(w.DistanceM));
-            Assert.AreEqual(0, RecordsText.Summarize(null, start).Count);
+            var days = RecordsText.MonthDays(2026, 12, runs, Seoul);
+            Assert.AreEqual(31, days.Count);
+            Assert.AreEqual(1, days[0].Runs.Count);
+            Assert.AreEqual(1, days[0].Verified);
+            Assert.IsFalse(days[0].AllUnverified);
 
-            Assert.IsFalse(RecordsText.WeekNeedsMore(runs, "next", start), "마지막이 지난주면 더 안 받음");
-            Assert.IsTrue(RecordsText.WeekNeedsMore(runs.GetRange(0, 3), "next", start), "마지막까지 이번 주고 다음 쪽이 있음");
-            Assert.IsFalse(RecordsText.WeekNeedsMore(runs.GetRange(0, 3), null, start), "다음 쪽이 없음");
+            var d3 = days[2];
+            Assert.AreEqual(new[] { "c", "b" }, d3.Runs.ConvertAll(r => r.RunId).ToArray(), "그날 안에선 시작 순");
+            Assert.AreEqual(6200, d3.Meters);
+            Assert.IsTrue(d3.AllUnverified, "인증 대기·미인증만 → 점선");
+            Assert.IsTrue(days[8].AllUnverified);
+            Assert.IsFalse(days[30].HasRuns, "다른 달로 넘어간 기록은 버림");
+
+            Assert.AreEqual("러닝 <b>4</b>회 · <b>11.8</b>km · 인증 완료 <b>1</b>회", RecordsText.MonthSummary(days));
+            Assert.AreEqual(9, RecordsText.DefaultDay(days), "그 달 마지막으로 달린 날");
+            Assert.IsNull(RecordsText.DefaultDay(RecordsText.MonthDays(2026, 12, null, Seoul)));
+
+            Assert.AreEqual("12월 3일 (목) · 2회", RecordsText.DayTitle(d3));
+            Assert.AreEqual("6.2<size=13>km</size>", RecordsText.DayTotal(d3));
+            Assert.AreEqual("12월 1일 (화)", RecordsText.DayTitle(days[0]), "한 번이면 횟수 없음");
+            Assert.AreEqual("", RecordsText.DayTotal(days[0]), "한 번이면 아래 줄과 같아 뺌");
+            Assert.AreEqual("오후 7:12 · 30:15 · 9'25\"/km", RecordsText.RowDetail(runs[1], Seoul));
+            Assert.AreEqual("오전 10:00 · 30:00 · 10'00\"/km", RecordsText.RowDetail(runs[2], Seoul));
+
+            Assert.AreEqual(2, RecordsText.LeadBlanks(2026, 12), "2026년 12월 1일은 화요일(일요일 시작)");
+            Assert.AreEqual("2026년 12월", RecordsText.MonthTitle(2026, 12));
+            Assert.AreEqual("2026-01", RecordsText.MonthParam(2026, 1));
         }
 
         [Test]
-        public void CardAndEmptyTexts()
+        public void MonthMovesBetweenTheFirstRunAndNow()
         {
-            Assert.AreEqual("33:02 · 평균 9'25\"/km", RecordsText.CardDetail(Run("a", Utc(2026, 11, 5), 3510, "VERIFIED", 1982, 565)));
-            Assert.AreEqual("00:40", RecordsText.CardDetail(Run("b", Utc(2026, 11, 5), 0, "UNVERIFIED", 40, null)), "페이스를 모르면 시간만");
-            Assert.AreEqual("11월에는 기록이 없어요", RecordsText.EmptyMonth("11월", "2026-11"));
-            Assert.AreEqual(RecordsText.EmptyTitle, RecordsText.EmptyMonth(RecordsText.AllLabel, null));
-            Assert.IsTrue(RunResultText.ChipWarn("UNVERIFIED"));
-            Assert.IsFalse(RunResultText.ChipWarn("PENDING"), "인증 대기는 회색(목록·상세 같게)");
-            Assert.IsFalse(RunResultText.ChipWarn("VERIFIED"));
+            var now = Utc(2026, 12, 3, 3);
+            var totals = new RunTotals { Runs = 5, FirstStartedAt = Utc(2026, 9, 30, 16), LastStartedAt = Utc(2026, 11, 30, 16) };
+            Assert.AreEqual((2026, 12), RecordsText.DefaultMonth(totals, now, Seoul), "마지막 기록(서울 12/1)이 있는 달");
+            Assert.AreEqual((2026, 11), RecordsText.DefaultMonth(new RunTotals { LastStartedAt = Utc(2026, 11, 20) }, now, Seoul));
+            Assert.AreEqual((2026, 12), RecordsText.DefaultMonth(null, now, Seoul), "옛 서버·기록 없음이면 이번 달");
+
+            Assert.IsTrue(RecordsText.CanGoPrev((2026, 11), totals, now, Seoul));
+            Assert.IsFalse(RecordsText.CanGoPrev((2026, 10), totals, now, Seoul), "첫 기록(서울 10/1)이 있는 달까지");
+            Assert.IsFalse(RecordsText.CanGoPrev((2026, 12), new RunTotals(), now, Seoul), "기록이 없으면 이번 달에서 못 감");
+            Assert.IsTrue(RecordsText.CanGoNext((2026, 11), now, Seoul));
+            Assert.IsFalse(RecordsText.CanGoNext((2026, 12), now, Seoul), "이번 달 뒤로는 못 감");
+
+            Assert.AreEqual((2025, 12), RecordsText.Shift((2026, 1), -1));
+            Assert.AreEqual((2027, 1), RecordsText.Shift((2026, 12), 1));
         }
 
         static bool Shown(AppScreen s, string name) => s.Root.Q(name).style.display != DisplayStyle.None;
 
+        // 폰 시간대 그 달 d일 h시(테스트가 어느 시간대에서 돌든 같은 날에 들어가게)
+        static DateTime LocalUtc(int y, int mo, int d, int h) => new DateTime(y, mo, d, h, 0, 0, DateTimeKind.Local).ToUniversalTime();
+
         [Test]
-        public void ListShowsCardsSummaryAndEmptyState()
+        public void ScreenShowsTotalsCalendarAndThePickedDay()
         {
             var s = new RecordsScreen();
             s.Create(null);
-            Assert.AreEqual(3, s.Root.Q("months").childCount);
-            Assert.IsTrue(s.Root.Q("months")[0].ClassListContains("rc-month--on"), "처음은 이번 달(Figma F-01)");
-            Assert.IsFalse(Shown(s, "scroll") || Shown(s, "empty") || Shown(s, "state"), "받기 전엔 아무것도");
+            Assert.IsFalse(Shown(s, "scroll"), "받기 전엔 안 보임");
 
-            var start = DateTime.UtcNow.AddDays(-1);
-            var recent = new List<RunSummary>
+            var nowLocal = DateTime.Now;
+            int y = nowLocal.Year, m = nowLocal.Month;
+            var runs = new List<RunSummary>
             {
-                Run("a", DateTime.UtcNow, 3510, "VERIFIED"),
-                Run("b", DateTime.UtcNow.AddHours(-2), 2400, "UNVERIFIED"),
-                Run("c", DateTime.UtcNow.AddDays(-9), 3100, "VERIFIED"),
-                Run("p", DateTime.UtcNow.AddDays(-10), 2000, "PENDING"),
+                Run("a", LocalUtc(y, m, 1, 9), 5200, "VERIFIED"),
+                Run("b", LocalUtc(y, m, 1, 20), 1200, "UNVERIFIED"),
+                Run("u", LocalUtc(y, m, 2, 9), 2600, "PENDING"),
             };
-            s.Show(recent, new RunListPage { Items = recent, NextCursor = "c2" }, start);
+            var p = new Progress
+            {
+                VerifiedCount = 1, XpM = 5200,
+                Totals = new RunTotals { Runs = 3, DistanceM = 9000, DurationS = 5400, FirstStartedAt = runs[0].StartedAt, LastStartedAt = runs[2].StartedAt },
+            };
+            s.Show(p, (y, m), runs);
             Assert.IsTrue(Shown(s, "scroll"));
-            Assert.IsFalse(Shown(s, "empty"));
-            Assert.AreEqual(4, s.Root.Q("list").childCount);
-            Assert.AreEqual("2회", s.Root.Q<Label>("week-count").text);
-            Assert.AreEqual("5.9km", s.Root.Q<Label>("week-km").text);
-            Assert.AreEqual("1회", s.Root.Q<Label>("week-verified").text);
-            Assert.IsTrue(Shown(s, "more"), "다음 쪽이 있으면 더 보기");
-            Assert.IsFalse(Shown(s, "month-empty"));
-            var card = s.Root.Q("run-b");
-            Assert.AreEqual("2.40km", card.Q<Label>(className: "fr-record-km").text);
-            Assert.AreEqual("미인증", card.Q<Label>(className: "fr-chip-text").text);
-            Assert.IsTrue(card.Q(className: "fr-chip").ClassListContains("rr-chip--warn"));
-            var pending = s.Root.Q("run-p");
+            Assert.AreEqual("9.0", s.Root.Q<Label>("total-km").text);
+            Assert.AreEqual(RecordsText.Runs(3), s.Root.Q<Label>("total-runs").text);
+            Assert.AreEqual(RecordsText.TotalTime(5400), s.Root.Q<Label>("total-time").text);
+            Assert.AreEqual("10'00\"", s.Root.Q<Label>("total-pace").text);
+            Assert.AreEqual(RecordsText.TotalsNote(3, p), s.Root.Q<Label>("totals-note").text);
+            Assert.AreEqual(RecordsText.MonthTitle(y, m), s.Root.Q<Label>("month-title").text);
+            Assert.IsFalse(s.Root.Q<Button>("prev").enabledSelf, "첫 기록이 이번 달이면 이전 달 없음");
+            Assert.IsFalse(s.Root.Q<Button>("next").enabledSelf);
+            Assert.AreEqual(7, s.Root.Q("weekdays").childCount);
+
+            var grid = s.Root.Q("grid");
+            Assert.AreEqual(RecordsText.LeadBlanks(y, m) + DateTime.DaysInMonth(y, m), grid.childCount);
+            var day1 = s.Root.Q("day-1").Q(className: "rc-cal-day");
+            var day2 = s.Root.Q("day-2").Q(className: "rc-cal-day");
+            Assert.IsNull(s.Root.Q("day-3"), "기록 없는 날은 누를 수 없음");
+            Assert.IsTrue(day1.ClassListContains("rc-cal-day--lv4"), "6.4km → 4단계");
+            Assert.IsFalse(day1.ClassListContains("rc-cal-day--unv"));
+            Assert.IsNull(day1.Q<DashedBox>());
+            Assert.IsTrue(day2.ClassListContains("rc-cal-day--lv2") && day2.ClassListContains("rc-cal-day--unv"));
+            Assert.IsNotNull(day2.Q<DashedBox>(), "인증 완료가 없는 날은 점선");
+
+            // 처음은 그 달 마지막으로 달린 날(2일)
+            Assert.AreEqual(2, s.SelectedDay);
+            Assert.IsTrue(day2.ClassListContains("rc-cal-day--on"));
+            Assert.AreEqual(1, s.Root.Q("day-runs").childCount);
+            var pending = s.Root.Q("run-u");
             Assert.AreEqual("인증 대기", pending.Q<Label>(className: "fr-chip-text").text);
             Assert.IsFalse(pending.Q(className: "fr-chip").ClassListContains("rr-chip--warn"), "대기는 회색");
+            Assert.IsFalse(Shown(s, "month-empty"));
 
-            // 기록은 있는데 고른 달엔 없음 → 목록 화면에 안내
-            s.Show(recent, new RunListPage(), start);
-            Assert.IsTrue(Shown(s, "scroll") && Shown(s, "month-empty"));
-            Assert.IsFalse(Shown(s, "more"));
+            s.SelectDay(1);
+            Assert.AreEqual(1, s.SelectedDay);
+            Assert.IsTrue(s.Root.Q("day-1").Q(className: "rc-cal-day").ClassListContains("rc-cal-day--on"));
+            Assert.AreEqual(2, s.Root.Q("day-runs").childCount);
+            Assert.IsTrue(s.Root.Q("day-runs")[0].ClassListContains("rc-run--first"));
+            Assert.IsNotNull(s.Root.Q("run-a").Q(className: "rc-run-badge"), "인증 완료는 마크");
+            Assert.IsNull(s.Root.Q("run-a").Q(className: "fr-chip"));
+            Assert.IsTrue(s.Root.Q("run-b").Q(className: "fr-chip").ClassListContains("rr-chip--warn"), "미인증은 경고 칩");
+            Assert.AreEqual("6.4<size=13>km</size>", s.Root.Q<Label>("day-total").text, "여러 번이면 그날 합");
 
-            // 기록이 하나도 없음 → F-02
-            s.Show(new List<RunSummary>(), new RunListPage(), start);
-            Assert.IsTrue(Shown(s, "empty"));
-            Assert.IsFalse(Shown(s, "scroll"));
-            Assert.AreEqual(RecordsText.EmptyAction, s.Root.Q<Button>("start").text);
+            // 기록이 하나도 없어도 빈 화면이 아니라 누적 0 + 이번 달 달력 + 안내 한 줄
+            s.Show(new Progress(), (y, m), new List<RunSummary>());
+            Assert.IsTrue(Shown(s, "scroll"));
+            Assert.AreEqual("0.0", s.Root.Q<Label>("total-km").text);
+            Assert.AreEqual("–", s.Root.Q<Label>("total-pace").text);
+            Assert.AreEqual(RecordsText.NoteNone, s.Root.Q<Label>("totals-note").text);
+            Assert.IsNull(s.SelectedDay);
+            Assert.IsTrue(Shown(s, "month-empty"));
+            Assert.IsFalse(Shown(s, "day-head"));
+            Assert.AreEqual(0, s.Root.Q("day-runs").childCount);
         }
 
         [Test]
@@ -210,33 +258,6 @@ namespace Scrun.App.Tests
             Assert.AreEqual("Records", nav.Current.ToString(), "결과까지 쌓였던 기록 탭도 목록으로");
         }
 
-        // #94 리뷰: "더 보기"로 펼친 목록은 다시 보일 때 첫 쪽만 합침(있던 카드는 그 자리에서 바뀌고 새 기록은 맨 위)
-        [Test]
-        public void ReshowKeepsLoadedPagesAndMergesTheFirstPage()
-        {
-            var s = new RecordsScreen();
-            s.Create(null);
-            var start = DateTime.UtcNow.AddDays(-1);
-            var loaded = new List<RunSummary>
-            {
-                Run("a", Utc(2026, 11, 5), 3000, "PENDING"),
-                Run("b", Utc(2026, 11, 4), 3000, "VERIFIED"),
-                Run("c", Utc(2026, 11, 3), 3000, "VERIFIED"),
-            };
-            s.Show(loaded, new RunListPage { Items = loaded, NextCursor = "c3" }, start);
-            var firstPage = new List<RunSummary> { Run("n", Utc(2026, 11, 6), 2000, "PENDING"), Run("a", Utc(2026, 11, 5), 3000, "VERIFIED") };
-            s.Show(firstPage, new RunListPage { Items = firstPage, NextCursor = "c2" }, start, keepLoaded: true);
-            var list = s.Root.Q("list");
-            Assert.AreEqual(4, list.childCount, "받아 둔 쪽을 버리지 않음");
-            Assert.AreEqual("run-n", list[0].name, "새 기록은 맨 위");
-            Assert.AreEqual("run-a", list[1].name);
-            Assert.AreEqual(RunResultText.Chip("VERIFIED").text, list[1].Q<Label>(className: "fr-chip-text").text, "있던 카드는 새 상태로");
-            Assert.AreEqual("run-c", list[3].name);
-
-            s.Show(firstPage, new RunListPage { Items = firstPage, NextCursor = "c2" }, start); // 당겨 새로고침·칩 바꿈
-            Assert.AreEqual(2, s.Root.Q("list").childCount, "처음부터");
-        }
-
         [Test]
         public void SeeRecordsGoesToTheListEvenIfAnOldDetailWasOpen()
         {
@@ -267,7 +288,7 @@ namespace Scrun.App.Tests
                              new RunSetupPrefs(new MemoryPrefs()), ghost);
             Assert.IsTrue(host.Q("ghost-switch").ClassListContains("ghost-switch--on"), "고스트가 켜진 채");
             Assert.IsTrue(host.Q("ghost-picked").IsVisible());
-            Assert.AreEqual("5.1km · 31:20", host.Q<Label>("ghost-summary").text);
+            Assert.AreEqual(MyText.DateWithDay(ghost.StartedAt) + " · 5.1km · 31:20", host.Q<Label>("ghost-summary").text);
 
             var list = new CourseListScreen(ghost);
             list.Create(null);

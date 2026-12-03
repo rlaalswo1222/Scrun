@@ -4,11 +4,13 @@ using UnityEngine.UIElements;
 
 namespace Scrun.App
 {
-    // E-12 운동 결과·E-14 미인증(계획 0051, Figma 607:1673·699:2563). 기록 ID로 GET /v1/runs/{id}를 받아 그림.
-    // 피드 공유(PATCH), 대조 자세히(E-15 시트, 계기판 값이 있을 때만), 닫기·홈으로 → 홈 탭, "기록 보기" → 기록 탭(F-01, 계획 0053).
-    // 기록을 서버에 못 올렸으면(오프라인 종료) 이 폰의 값으로 간이 결과(정할 것 1 가): 공유·그래프·러너·대조 없이 안내만.
-    // 기록 상세(F-03·F-04, 계획 0053 정할 것 2 가)도 이 화면(Detail): 내용은 같고 위는 ‹ 기록 상세(뒤로 → 목록), 아래는
-    // "이 기록으로 고스트 달리기"(→ 코스 목록 → 코스 상세 → 러닝 설정에 고스트를 켜고 이 기록, 정할 것 3 가)
+    // E-12 운동 결과·E-14 미인증(계획 0051 → 0091 PR 4, 상준 프로토 12/03 result). 기록 ID로 GET /v1/runs/{id}를 받아 그림.
+    // 친구에게 기록 보이기(PATCH), 닫기·홈으로 → 홈 탭, "기록 보기" → 기록 탭(F-01, 계획 0053).
+    // 속도 그래프·센서와 계기판 대조(E-15)는 결과에서 뺌(12/2 상준 "측정 정확도는 빼 줘").
+    // 기록을 서버에 못 올렸으면(오프라인 종료) 이 폰의 값으로 간이 결과(정할 것 1 가): 공유·러너 없이 안내만.
+    // 기록 상세(F-03·F-04, 계획 0053 정할 것 2 가)도 이 화면(Detail): 위는 ‹ 기록 상세(뒤로 → 목록), 시간 칸 아래에 속도 변화 그래프
+    // (평균·최고·눈금, 프로토 recordDetail speedChart), 아래는 "이 기록으로 고스트 달리기"
+    // (→ 코스 목록 → 코스 상세 → 러닝 설정에 고스트를 켜고 이 기록, 정할 것 3 가)
     public sealed class RunResultScreen : AppScreen
     {
         readonly string runId;
@@ -18,10 +20,9 @@ namespace Scrun.App
         RunDetail detail;
         VisualElement content, chip, companions, heads, graphCard, shareSwitch;
         StateView state;
-        Label date, chipText, km, unit, companionLine, time, pace, goal, shareSub, note;
-        Button share, compare;
+        Label date, chipText, km, unit, companionLine, time, pace, goal, shareSub, note, graphSum;
+        Button share;
         SpeedGraph graph;
-        FriendParts.Sheet sheet;
         bool loading, sharing, revealed;
 
         public RunResultScreen(string runId, Task before = null) : this(runId, before, asRecord: false) { }
@@ -86,9 +87,12 @@ namespace Scrun.App
             shareSub = Q<Label>("share-sub");
             shareSwitch = Q<VisualElement>("share-switch");
             note = Q<Label>("note");
-            compare = Q<Button>("compare");
+            note.EnableInClassList("rr-note--detail", asRecord);
+            Q<Label>("share-title").text = RunResultText.ShareTitle;
+            Q<Label>("graph-title").text = RunResultText.GraphTitle;
+            Q<Label>("graph-note").text = RunResultText.GraphNote;
+            graphSum = Q<Label>("graph-sum");
             graph = new SpeedGraph();
-            graph.style.flexGrow = 1;
             Q<VisualElement>("graph").Add(graph);
 
             var back = Q<Button>("back");
@@ -110,7 +114,6 @@ namespace Scrun.App
             ghost.SetEnabled(false); // 기록을 받은 뒤에(Render) 켬. 그 전엔 넘길 기록이 없음
             records.SetVisible(!asRecord && !offline); // 서버에 못 올린 기록은 아직 목록에 없음
             share.clicked += ToggleShare;
-            compare.clicked += OpenCompare;
 
             content.SetVisible(false);
             if (detail != null) Render();
@@ -124,9 +127,8 @@ namespace Scrun.App
         // 뒤로(아이폰 밀기·Esc) = 닫기. 코스 상세로 돌아가 같은 기록을 다시 볼 일이 없음. 기록 상세면 그냥 목록으로
         protected internal override bool OnBack()
         {
-            if (sheet?.Open == true) sheet.Close();
-            else if (asRecord) return false;
-            else GoHome();
+            if (asRecord) return false;
+            GoHome();
             return true;
         }
 
@@ -207,9 +209,13 @@ namespace Scrun.App
             goal.text = RunResultText.Goal(d.Goal);
 
             Q<Button>("ghost").SetEnabled(asRecord && !offline);
-            graph.Set(d.SpeedSeries?.SpeedsKmh);
+            // 그래프는 기록 상세(F-03)만. 칸 간격을 모르면 기록 시간으로 가로축
+            var series = asRecord ? d.SpeedSeries : null;
+            int n = series?.SpeedsKmh?.Count ?? 0;
+            graph.Set(series?.SpeedsKmh, series != null && series.IntervalS > 0 ? n * series.IntervalS : d.DurationS);
             graphCard.SetVisible(graph.HasData);
-            if (!revealed && graph.HasData) // 처음 그릴 때만 왼쪽부터 그려짐(미리보기 chartReveal). 다시 받아 그릴 땐 그대로
+            graphSum.text = RunResultText.GraphSummary(graph.Avg, graph.Max);
+            if (!revealed && graph.HasData) // 처음 그릴 때만 왼쪽부터 그려짐(프로토 chartReveal). 다시 받아 그릴 땐 그대로
             {
                 revealed = true;
                 graph.Reveal();
@@ -219,11 +225,12 @@ namespace Scrun.App
             shareSub.text = RunResultText.ShareSub(d.Verification);
             shareSwitch.EnableInClassList("my-switch--on", d.Shared);
 
-            string text = offline ? RunResultText.OfflineNote : verified ? null : RunResultText.UnverifiedNote;
+            // 미인증만 안내(인증 대기는 아직 인증할 수 있어 "반영되지 않아요"가 사실이 아님)
+            bool unverified = d.Verification == VerifyStatus.Unverified;
+            string text = offline ? RunResultText.OfflineNote
+                : !unverified ? null : asRecord ? RunResultText.DetailUnverifiedNote : RunResultText.UnverifiedNote;
             note.SetVisible(text != null);
             note.text = text ?? "";
-
-            compare.SetVisible(!offline && d.Console != null && d.Sensor != null);
         }
 
         // 바로 바꿔 보이고, 실패하면 되돌리고 안내
@@ -239,40 +246,6 @@ namespace Scrun.App
             if (Root.panel == null) return;
             if (ok && got != null) detail.Shared = got.Shared;
             shareSwitch.EnableInClassList("my-switch--on", detail.Shared);
-        }
-
-        // E-15 센서·계기판 대조
-        void OpenCompare()
-        {
-            if (detail?.Console == null || sheet?.Open == true) return;
-            sheet = new FriendParts.Sheet(Root);
-            sheet.Body.AddToClassList("rr");
-            sheet.Body.Add(UiExtensions.Text(RunResultText.CompareTitle, "fr-sheet-title"));
-            var table = new VisualElement { pickingMode = PickingMode.Ignore }; // 표는 유리 카드 안(미리보기 compareTable)
-            table.AddToClassList("ui-card");
-            table.AddToClassList("rr-compare");
-            table.Add(CompareRow("항목", "센서 추정", "계기판", "차이", head: true));
-            bool first = true;
-            foreach (var (item, s, c, diff) in RunResultText.Compare(detail.Sensor, detail.Console))
-            {
-                var row = CompareRow(item, s, c, diff, head: false);
-                if (first) row.AddToClassList("rr-compare-row--first"); // 머리 바로 아래 줄은 구분선 없음
-                first = false;
-                table.Add(row);
-            }
-            sheet.Body.Add(table);
-            sheet.Info(RunResultText.IsVerified(detail.Verification) ? RunResultText.CompareOk : RunResultText.CompareBad);
-            sheet.Button("닫기", "btn-secondary", sheet.Close, "compare-close");
-        }
-
-        static VisualElement CompareRow(string a, string b, string c, string d, bool head)
-        {
-            var row = new VisualElement { pickingMode = PickingMode.Ignore };
-            row.AddToClassList("rr-compare-row");
-            if (head) row.AddToClassList("rr-compare-row--head");
-            foreach (var t in new[] { a, b, c, d }) row.Add(UiExtensions.Text(t, "rr-compare-cell"));
-            if (!head) row[0].AddToClassList("rr-compare-cell--item");
-            return row;
         }
     }
 }

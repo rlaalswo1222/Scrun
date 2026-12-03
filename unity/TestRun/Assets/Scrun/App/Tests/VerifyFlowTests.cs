@@ -365,6 +365,47 @@ namespace Scrun.App.Tests
             Assert.AreEqual("RETAKE_GIVEN_UP", f.SavingReason);
         }
 
+        // E-16(프로토 12/03 exitSheet): E-05b·07·09에서도 뒤로 → 나가기 확인, "계속 인증하기"는 그 화면으로
+        [Test]
+        public void Back_on_read_and_retake_screens_asks_before_leaving()
+        {
+            var f = AtRead();
+            f.Back();
+            Assert.AreEqual(VerifyStep.ConfirmLeave, f.Step);
+            Assert.AreEqual(VerifyStep.ReadConfirm, f.LeaveFrom);
+            f.Back();
+            Assert.AreEqual(VerifyStep.ReadConfirm, f.Step, "계속 인증하기 → 읽은 값 확인 그대로");
+            Assert.IsTrue(f.HasPhoto, "사진·값을 버리지 않음");
+
+            var u = PhoneSaid(Unreadable);
+            Assert.AreEqual(VerifyStep.Unreadable, u.Step);
+            u.Back();
+            Assert.AreEqual(VerifyStep.ConfirmLeave, u.Step);
+            u.Back();
+            Assert.AreEqual(VerifyStep.Unreadable, u.Step);
+            u.Back();
+            Assert.IsTrue(u.SaveUnverified());
+            Assert.AreEqual("RETAKE_GIVEN_UP", u.SavingReason, "폰 시도가 있으면 그만둔 것");
+
+            var n = PhoneSaid(Unsupported);
+            n.Back();
+            Assert.AreEqual(VerifyStep.Unsupported, n.LeaveFrom);
+            Assert.AreEqual(VerifyStep.Unsupported, n.Shown);
+            Assert.IsTrue(n.CanRetake, "시트 아래 E-09는 다시 찍기가 남은 그대로");
+            Assert.IsFalse(n.OpenCamera(T0), "시트가 열린 동안은 카메라를 안 엶");
+            n.Tick(Deadline);
+            Assert.AreEqual(VerifyStep.TimeOver, n.Step, "시트를 열어 둔 채 마감이 지나면 E-10");
+
+            // 서버가 이미 정한 E-09(계기판 판정): 이어 갈 인증이 없어 E-16 없음
+            var done = AtRead();
+            Assert.IsTrue(done.AnswerRead(true));
+            done.Answer(R(VerifyStatus.Unverified, VerifyReason.Unsupported));
+            Assert.AreEqual(VerifyStep.Unsupported, done.Step);
+            Assert.IsFalse(done.CanLeave);
+            done.Back();
+            Assert.AreEqual(VerifyStep.Unsupported, done.Step, "확인으로만 나감");
+        }
+
         [Test]
         public void Back_on_guide_asks_before_leaving_unverified()
         {
@@ -413,6 +454,8 @@ namespace Scrun.App.Tests
             f.Answer(R(VerifyStatus.Verified)); // 보내기 전 답은 무시
             Assert.AreEqual(VerifyStep.Reading, f.Step);
             f.PhoneDone(Read());
+            f.Back();
+            Assert.AreEqual(VerifyStep.ConfirmLeave, f.Step, "E-05b 뒤로는 E-16(프로토 12/03)");
             f.Back();
             Assert.AreEqual(VerifyStep.ReadConfirm, f.Step);
             f.PhoneDone(Unreadable); // 읽는 중이 아니면 무시

@@ -112,15 +112,15 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- E-02에서 뒤로: 인증하지 않고 나가기(미리보기 E-16처럼 안내 위에 아래 시트) -->
+        <!-- E-16 인증 나가기: E-02·05b·07·09에서 뒤로(상준 프로토 12/03 exitSheet, 그 화면 위에 아래 시트) -->
         <ui:VisualElement name="leave" class="vf-leave">
             <ui:VisualElement class="ui-scrim" />
             <ui:VisualElement class="ui-sheet vf-sheet">
                 <ui:VisualElement class="ui-sheet-handle" />
-                <ui:Label text="인증하지 않고 나갈까요?" class="ui-heading" />
-                <ui:Label text="이번 기록은 미인증으로 저장되고, 나중에 인증할 수 없어요" class="ui-text ui-c2 vf-sheet-text" />
+                <ui:Label text="인증을 그만둘까요?" class="ui-heading" />
+                <ui:Label name="leave-text" class="ui-text ui-c2 vf-sheet-text" />
                 <ui:Button name="leave-stay" text="계속 인증하기" class="btn btn-primary" />
-                <ui:Button name="leave-save" text="미인증으로 저장" class="btn btn-ghost" />
+                <ui:Button name="leave-save" text="미인증으로 저장하고 나가기" class="btn btn-ghost" />
             </ui:VisualElement>
         </ui:VisualElement>
     </ui:VisualElement>
