@@ -12,7 +12,7 @@ namespace Scrun.App
     public sealed class SpeedGraph : VisualElement
     {
         public const float AxisW = 24f;   // 오른쪽 눈금 숫자 칸(프로토 321 − 297)
-        public const float TopPad = 8f;   // 위 "km/h" 자리(프로토 viewBox -8)
+        public const float TopPad = 8f;   // 위 여백(프로토 viewBox -8, 맨 위 눈금 숫자가 잘리지 않게)
         const int MaxPoints = 120;
         static readonly Color Line = new Color32(125, 184, 255, 255);        // --text-brand
         static readonly Color Fill = new Color32(125, 184, 255, 41);         // --text-brand 16%
@@ -56,8 +56,7 @@ namespace Scrun.App
             (bot, top) = RunResultText.GraphRange(points);
             ticks = RunResultText.SpeedTicks(bot, top);
 
-            yLabels.Clear();
-            yLabels.Add(UiExtensions.Text("km/h", "rr-graph-unit"));
+            yLabels.Clear(); // 세로축 위 "km/h"는 뺌: 카드 머리 "평균 · 최고 km/h"와 두 번 보였음(계획 0093 6번)
             foreach (var v in ticks) yLabels.Add(UiExtensions.Text(v.ToString(), "rr-graph-y"));
 
             xRow.Clear();
@@ -81,7 +80,7 @@ namespace Scrun.App
             if (float.IsNaN(h) || h <= TopPad) return;
             for (int i = 0; i < ticks.Count; i++)
             {
-                var l = yLabels[i + 1];
+                var l = yLabels[i];
                 l.style.top = Y(ticks[i], h) - 8f; // 숫자 가운데를 선에(글자 12px, 줄 높이 16)
             }
         }

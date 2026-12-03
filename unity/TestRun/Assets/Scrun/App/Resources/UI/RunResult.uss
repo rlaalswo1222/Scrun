@@ -197,7 +197,6 @@
     width: 24px;
 }
 
-.rr .rr-graph-unit,
 .rr .rr-graph-y {
     position: absolute;
     right: 0;
@@ -206,11 +205,6 @@
     color: var(--text-secondary);
     -unity-text-align: middle-right;
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
-}
-
-.rr .rr-graph-unit {
-    top: -10px;
-    font-size: 11px;
 }
 
 .rr-graph-x {
