@@ -48,6 +48,7 @@ namespace Scrun.App.Editor
             EnsureOrientationSettings();
             EnsureFontAssets();
             EnsureAppImages();
+            EnsureHomeAvatar();
             EnsureLaunchScreen();
             var theme = EnsureTheme();
             EnsurePanelSettings(theme);
@@ -112,7 +113,7 @@ namespace Scrun.App.Editor
                                          "Zone4", "Zone5", "DockHome", "DockFriends", "DockRecords", "DockMe" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
             // 우주 디자인 전체(계획 0068, Figma 원본): 바탕 넷은 무압축(2배), 탭 키 아이콘은 고품질 압축
-            foreach (var name in new[] { "BgBase", "BgHome", "BgCelebrate", "BgLogin" })
+            foreach (var name in new[] { "BgBase", "BgCelebrate", "BgLogin" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: true);
             foreach (var tab in new[] { "Home", "Friends", "Records", "My" })
                 foreach (var state in new[] { "Idle", "Active" })
@@ -128,12 +129,70 @@ namespace Scrun.App.Editor
                                          "FaceLv1", "FaceLv2", "FaceLv3", "FaceLv4", "FaceLv5", "FaceLv6", "GuideTreadmill" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
             // A 온보딩·B 홈·C 코스·I 예외(계획 0068): 상태 3D 셋·기쁜 포즈는 Figma 원본, 나머지는 미리보기 webp를 PNG로 바꾼 임시 그림
-            // (이어폰 안내 GuideEarbuds, 준비 끝 우주인 AstroReady, 로켓 우주인 AstroRocket, 흐린 맵 하늘 MapSkyBlur, 목표 달성 행성 HomeHeroDone →
+            // (이어폰 안내 GuideEarbuds, 준비 끝 우주인 AstroReady, 로켓 우주인 AstroRocket, 흐린 맵 하늘 MapSkyBlur →
             // Figma 원본으로 바꿀 것). 흐린 하늘은 그라데이션이라 무압축, 나머지는 투명 배경이라 고품질 압축
             foreach (var name in new[] { "StatusOk", "StatusSensor", "StatusCrowd", "PoseJoy",
-                                         "GuideEarbuds", "AstroReady", "AstroRocket", "HomeHeroDone" })
+                                         "GuideEarbuds", "AstroReady", "AstroRocket" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
             SetImage($"{ImageDir}/Space/MapSkyBlur.png", uncompressed: true);
+            // D 러닝 준비(계획 0091 PR 2, Figma 원본 D-05 Guide / mount·D-06 Step 1–4). 투명 배경이라 고품질 압축
+            foreach (var name in new[] { "GuideMount", "RunStep1", "RunStep2", "RunStep3", "RunStep4" })
+                SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
+            // B 홈 무대(계획 0091 PR 3, unity/tools/home_stage_assets.py: 상준 프로토 렌더). 투명 배경이라 고품질 압축
+            foreach (var name in new[] { "HomeStage", "HomeStageRail", "HomePlanets", "OrbDone" })
+                SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
+        }
+
+        // 홈 무대 아바타(계획 0091 PR 3, HomeStage가 Resources에서 불러 씀): 아바타 v10(러닝복 6벌이 든 FBX) + 우주 루프 맵과 같은
+        // 걷기·달리기 애니메이터(Idle·Walk·Run, SpeedKmh). 그림자는 안 씀(바닥이 그림), 화면 밖 카메라(RenderTexture)라 늘 움직이게.
+        // 아바타 레이어 "HomeStage"(다른 카메라에 안 걸리게)도 여기서 만든다
+        const string HomeAvatarPath = "Assets/Scrun/App/Resources/Home/HomeAvatar.prefab";
+        const string AvatarFbx = "Assets/Scrun/Characters/NewAvatar/avatar_lowpoly_rigged_v10.fbx";
+        const string AvatarController = "Assets/Scrun/Experiments/AvatarGait/AvatarGait_NewAvatarV5Fix.controller";
+        public const string HomeStageLayer = "HomeStage";
+
+        public static void EnsureHomeAvatar()
+        {
+            EnsureLayer(HomeStageLayer);
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(HomeAvatarPath) != null) return;
+            var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(AvatarFbx);
+            var controller = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(AvatarController);
+            if (fbx == null || controller == null)
+            {
+                Debug.LogError($"[AppScene] 홈 아바타 재료가 없음: {AvatarFbx}, {AvatarController}");
+                return;
+            }
+            Directory.CreateDirectory(Path.GetDirectoryName(HomeAvatarPath));
+            var go = Object.Instantiate(fbx);
+            go.name = "HomeAvatar";
+            var animator = go.GetComponent<Animator>() ?? go.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                if (r is SkinnedMeshRenderer smr) smr.updateWhenOffscreen = true;
+            }
+            PrefabUtility.SaveAsPrefabAsset(go, HomeAvatarPath);
+            Object.DestroyImmediate(go);
+        }
+
+        static void EnsureLayer(string layer)
+        {
+            if (LayerMask.NameToLayer(layer) >= 0) return;
+            var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tags.FindProperty("layers");
+            for (int i = 31; i >= 8; i--)
+            {
+                var p = layers.GetArrayElementAtIndex(i);
+                if (!string.IsNullOrEmpty(p.stringValue)) continue;
+                p.stringValue = layer;
+                tags.ApplyModifiedProperties();
+                return;
+            }
+            Debug.LogError($"[AppScene] 빈 레이어가 없어 '{layer}'를 못 만듦");
         }
 
         static void SetImage(string path, bool uncompressed)

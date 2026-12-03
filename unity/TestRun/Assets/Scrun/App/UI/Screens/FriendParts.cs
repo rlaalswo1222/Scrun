@@ -140,7 +140,15 @@ namespace Scrun.App
             // 저장 중처럼 바깥을 눌러 닫히면 안 될 때(닫힌 뒤 실패하면 "다시 시도"가 갈 곳이 없음, #95 리뷰). Close()는 그대로 닫음
             public bool Locked { get; set; }
 
-            public void Close() => Dim.RemoveFromHierarchy();
+            public void Close()
+            {
+                if (Dim.parent == null) return;
+                Dim.RemoveFromHierarchy();
+                Closed?.Invoke();
+            }
+
+            // 바깥을 누르거나 Close()로 닫힌 뒤 한 번
+            public event Action Closed;
 
             // 머리 + 제목·설명 + (오른쪽 칩)
             public void Head(string nickname, string title, string sub, VisualElement chip = null)

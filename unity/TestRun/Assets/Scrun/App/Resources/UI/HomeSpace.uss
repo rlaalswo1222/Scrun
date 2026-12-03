@@ -1,6 +1,6 @@
 /* 홈 B-01–B-04, 코스 C-01 목록·C-02 상세·C-05 목록 실패(계획 0062 → 0068). 모양은 상준 미리보기 js/views/home.js(home·courses·course)와
    ui.css(.lvcard·.hero-card·.card·.chip.live·.stat·.pills). 공통 부품은 Space.uss(ui-*)·App.uss(btn), 값은 App.uss 토큰만.
-   바탕은 app-root--home·app-root--course-detail(App.uss). 그림: 홈 행성(HomeHero·HomeHeroShort, 0062 Figma), 목표 달성 행성(HomeHeroDone)·기쁜 포즈(PoseJoy),
+   바탕은 기본(BgBase)·app-root--course-detail(App.uss). 그림: 홈 무대(HomeStage·HomeStageRail·HomePlanets·OrbDone, 0091 PR 3),
    코스 그림(CourseThumb·CourseHero), 구간 행성(Zone1–5), 레벨 얼굴(FaceLv1–6) */
 
 .bc {
@@ -21,24 +21,24 @@
 }
 
 /* ---- 공통 부품 ---- */
-/* 유리 카드(미리보기 .card): 별이 비치는 흰빛, 위 가장자리 1px 빛 */
+/* 카드: 밤 유리(프로토 11/30 "질감" .ng, 코스 고르기부터 — Space.uss .ui-ng와 같은 값). 옛 흰 유리는 우주 코스 그림 위 보조 글자가 흐렸음 */
 .bc .bc-card {
     border-width: 1px;
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
+    border-color: rgba(186, 168, 255, 0.06);
+    border-top-color: rgba(255, 255, 255, 0.07);
     border-radius: 20px;
-    background-color: var(--glass-fill);
+    background-color: rgba(30, 24, 66, 0.86);
     transition-property: scale, background-color;
     transition-duration: 0.15s;
     transition-timing-function: ease-out;
 }
 
 .bc .bc-card:hover {
-    background-color: var(--glass-fill);
+    background-color: rgba(30, 24, 66, 0.86);
 }
 
 .bc .bc-card:active {
-    background-color: var(--glass-pressed);
+    background-color: rgba(42, 36, 78, 0.9);
     scale: 0.98 0.98;
 }
 
@@ -167,200 +167,325 @@
 .hs-face--5 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv5.png"); }
 .hs-face--6 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv6.png"); }
 
-/* ---- B 홈: 레벨 카드(미리보기 .lvcard: 안쪽 12·16, 얼굴 46, → H-04) ---- */
-.hs-profile {
-    -unity-text-align: middle-left; /* 버튼 기본 가운데 정렬이 안쪽 글자로 물려 내려가지 않게 */
-    flex-direction: row;
-    align-items: center;
-    margin: 0;
-    padding: 12px 16px;
-}
-
-/* 얼굴 렌더를 미리보기 .av처럼 확대(138.9%, 위 21.4%)해 얼굴만 */
-.hs-portrait {
-    width: 46px;
-    height: 46px;
-    flex-shrink: 0;
-    border-radius: 23px;
-    background-size: 139% 139%;
-    background-position-x: center;
-    background-position-y: 21%;
-}
-
-.hs-profile-text {
+/* ---- B 홈(계획 0091 PR 3, 프로토 12/03 fx.css .earth·mood-space·mood-spacet): 이번 주 궤도 카드 → 행성 층 → 지구·러닝머신 무대 → 이름판 → 달리기 시작.
+   카드는 화면 Root의 ui-ng(밤 유리), 이름판은 밝은 지구 위라 두껍게(ui-ng-thick 값). 흐림·그림자 빛이 없어 미리 섞은 색 */
+.hs {
     flex-grow: 1;
-    flex-shrink: 1;
-    margin-left: 12px;
+    padding: 0 20px 16px 20px;
 }
 
-.hs-name-row {
+.hs .unity-label {
+    margin: 0;
+    padding: 0;
+}
+
+.hs-state {
+    flex-shrink: 0;
+}
+
+/* 이번 주 궤도 카드(.eo-card: 위 12, 안쪽 14·18, 모서리 22) */
+.hs .hs-week {
+    flex-shrink: 0;
+    margin: 12px 0 0 0;
+    padding: 14px 18px 14px 18px;
+    border-radius: 22px;
+    flex-direction: column;
+    align-items: stretch;
+    -unity-text-align: middle-left;
+}
+
+.hs .hs-week:active {
+    scale: 0.96 0.96;
+}
+
+.hs-week-head {
     flex-direction: row;
-    align-items: center;
+    justify-content: space-between;
 }
 
-.bc .hs-name {
-    font-size: 16px;
-    color: var(--text-primary);
+.hs .hs-week-cap {
+    font-size: 12px;
+    color: var(--ng-t2);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
 }
 
-/* Lv 칩(유리 칩, 높이 22, Bold) */
-.bc .hs-lv {
-    height: 22px;
-    margin-left: 8px;
-    padding: 0 8px;
-    border-radius: 11px;
-    border-top-width: 1px;
-    border-top-color: var(--glass-control-edge);
-    background-color: var(--glass-control);
-    color: var(--text-primary);
-    font-size: 12px;
-    -unity-text-align: middle-center;
+.hs-week-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 2px;
+}
+
+.hs-week-count {
+    flex-direction: row;
+    align-items: flex-end;
+    flex-shrink: 0;
+    margin-right: 16px;
+}
+
+.hs .hs-week-done {
+    font-size: 32px;
+    color: var(--ng-t1);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
+}
+
+.hs .hs-week-target {
+    margin: 0 0 5px 3px;
+    font-size: 15px;
+    color: var(--ng-t2);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+/* 목표 없음: 숫자 자리에 "목표 정하기 ›"(높이 36, 18 Bold) */
+.hs-week-set {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    height: 36px;
+    margin-right: 16px;
+}
+
+.hs .hs-week-set-text {
+    font-size: 18px;
+    color: var(--ng-t1);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
-.bc .hs-level-line {
-    margin-top: 2px;
-    font-size: 12px;
-    color: var(--text-secondary);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+.hs-week-chev {
+    width: 20px;
+    height: 20px;
+    margin-left: 2px;
+    -unity-background-image-tint-color: var(--ng-t2);
 }
 
-.hs-level-track {
+.hs-orbit-slot {
+    flex-grow: 1;
+    height: 44px;
+}
+
+.hs-orbit {
+    flex-grow: 1;
+}
+
+.hs-orb {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/OrbDone.png");
+}
+
+.hs .hs-week-msg {
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--ng-t1);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+/* 행성 층(home_planets_1203): 카드 바로 아래, 화면 폭. 높이 0이라 자리를 차지하지 않음 */
+.hs-planets {
+    height: 0;
+    flex-shrink: 0;
+    overflow: visible;
+}
+
+.hs-planets-img {
+    position: absolute;
+    left: -20px;
+    right: -20px;
+    top: 0;
+    height: 328px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomePlanets.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 무대(.estage 350, 좌우 끝까지). 남는 높이가 모자라면 줄어듦(프로토 fitHomeStack --cut 최대 160), 남으면 늘어나고
+   그림은 늘어난 만큼 내려가 이름판에 붙음(HomeStage.FitImage: 긴 화면에서 달리기 시작 아래가 비지 않게) */
+.hs-stage {
+    flex-grow: 1;
+    flex-shrink: 1;
+    height: 350px;
+    min-height: 190px;
+    margin: 0 -20px;
+    overflow: visible;
+}
+
+/* 646 상자(.eimg: 가운데, 위 −50) → 시안 D "멀리"(.far: 위로 44, 0.8배, 기준 50% 70%) */
+.hs-stage-img {
+    position: absolute;
+    left: 50%;
+    top: -50px;
+    width: 646px;
+    height: 646px;
+    margin-left: -323px;
+    transform-origin: 50% 70%;
+    translate: 0 -44px;
+    scale: 0.8 0.8;
+}
+
+.hs-stage-bg {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeStage.png");
+}
+
+.hs-stage-rail {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeStageRail.png");
+}
+
+.hs .hs-stage-hit {
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 40px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* 말풍선(.char-bubble: 안쪽 8·14, 모서리 16, 시트 유리, 14 SemiBold). 왼쪽 가운데 기준으로 .6 → 1 */
+.hs .hs-bubble {
+    position: absolute;
+    padding: 8px 14px 8px 14px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.06);
+    border-top-color: rgba(255, 255, 255, 0.16);
+    background-color: var(--glass-sheet);
+    font-size: 14px;
+    color: var(--text-primary);
+    white-space: nowrap;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+    translate: 0 -50%;
+    transform-origin: 0 50%;
+    scale: 0.6 0.6;
+    opacity: 0;
+    transition-property: opacity, scale;
+    transition-duration: 0.15s, 0.22s;
+    transition-timing-function: ease-out, ease-out-back;
+}
+
+.hs .hs-bubble--on {
+    scale: 1 1;
+    opacity: 1;
+}
+
+/* 이름판(.eplate: 가운데 296, 위 8, 알약, 안쪽 8, 사이 10) */
+.hs .hs-plate {
+    flex-shrink: 0;
+    align-self: center;
+    width: 296px;
+    margin: 8px 0 0 0;
+    padding: 8px;
+    flex-direction: row;
+    align-items: center;
+    border-radius: 29px;   /* 높이(8 + Lv 40 + 8 + 테 2)의 절반, 999는 타원으로 그려짐 */
+    border-width: 1px;
+    border-color: rgba(186, 168, 255, 0.06);
+    border-top-color: rgba(255, 255, 255, 0.16);
+    background-color: rgba(28, 22, 62, 0.93);
+    -unity-text-align: middle-left;
+    transition-property: scale;
+    transition-duration: 0.15s;
+}
+
+.hs .hs-plate:active {
+    scale: 0.96 0.96;
+    background-color: rgba(42, 36, 78, 0.93);
+}
+
+/* Lv 동그라미(40, 우물 + 시안 테 1.5) */
+.hs .hs-plate-lv {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    margin-right: 10px;
+    border-radius: 20px;
+    border-width: 1.5px;
+    border-color: var(--brand-accent);
+    background-color: rgba(6, 3, 26, 0.5);
+    font-size: 12px;
+    color: var(--ng-t1);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
+}
+
+.hs-plate-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-right: 8px;
+}
+
+.hs-plate-row {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.hs .hs-plate-name {
+    flex-shrink: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 15px;
+    color: var(--ng-t1);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.hs .hs-plate-next {
+    flex-shrink: 0;
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--ng-t2);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.hs-plate-track {
     height: 6px;
-    margin-top: 8px;
+    margin-top: 6px;
     border-radius: 3px;
-    background-color: var(--bg-track);
+    background-color: rgba(6, 3, 26, 0.5);
     overflow: hidden;
 }
 
-.hs-level-fill {
-    height: 6px;
-    min-width: 4%;
+.hs-plate-fill {
+    height: 100%;
     border-radius: 3px;
     background-color: var(--reward-xp);
 }
 
-.bc .hs-headline {
-    margin-top: 28px;
-}
-
-/* 내 행성 카드(미리보기 .hero-card: 높이 230, 모서리 28, 유리 + 그림), 목표 없음 160, 목표 달성은 캐릭터 없는 행성 + 기쁜 포즈 */
-.hs-hero {
-    height: 230px;
-    margin-top: 20px;
-    padding: 16px;
-    overflow: hidden;
+/* 달리기 시작(.erun: 위 16, 높이 64, 알약, 재생 아이콘 20 + 사이 10 + 20 ExtraBold). 위 1px 빛·아래 2px 진한 테로 프로토 안쪽 빛을 대신 */
+.hs .hs-run {
+    flex-shrink: 0;
+    height: 64px;
+    margin: 16px 0 0 0;
+    padding: 0;
+    flex-direction: row;
+    justify-content: center;
+    align-items: center;
+    border-radius: 32px;
     border-width: 1px;
-    border-radius: 28px;
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    background-color: var(--glass-fill);
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeHero.png");
-    -unity-background-scale-mode: scale-and-crop;
+    border-color: rgba(140, 180, 255, 0.28);
+    border-top-color: rgba(255, 255, 255, 0.38);
+    border-bottom-width: 2px;
+    border-bottom-color: rgb(30, 78, 176);
+    background-color: rgb(62, 125, 236);
+    transition-property: scale, background-color;
+    transition-duration: 0.15s;
 }
 
-.hs-hero--short {
-    height: 160px;
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeHeroShort.png");
+.hs .hs-run:active {
+    scale: 0.96 0.96;
+    background-color: var(--brand-primary-pressed);
 }
 
-.hs-hero--done {
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeHeroDone.png");
+.hs-run-icon {
+    width: 20px;
+    height: 20px;
+    margin: 0 10px 0 1px; /* 삼각형은 무게중심이 왼쪽이라 1pt 오른쪽으로 */
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/play-fill.svg");
 }
 
-.hs-joy {
-    display: none;
-    position: absolute;
-    left: 150px;
-    top: 18px;
-    width: 110px;
-    height: 150px;
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/PoseJoy.png");
-    -unity-background-scale-mode: scale-to-fit;
-}
-
-.hs-hero--done .hs-joy {
-    display: flex;
-}
-
-/* 왼쪽 위 이번 주: 고리 32 · 이번 주 · 2/3 · 회(사이 8) */
-.hs-ring-row {
-    flex-direction: row;
-    align-items: center;
-    height: 32px;
-}
-
-.mini-ring {
-    width: 32px;
-    height: 32px;
-}
-
-.bc .hs-week {
-    margin-left: 8px;
-    font-size: 12px;
-    color: var(--text-secondary);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
-}
-
-.bc .hs-count {
-    margin-left: 8px;
-    font-size: 22px;
-    color: var(--text-primary);
+.hs .hs-run-text {
+    font-size: 20px;
+    color: var(--text-on-brand);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
-}
-
-/* 친구 줄(미리보기 .card.tap.rowx: 안쪽 12·16, → G-03 / 친구 없음 → G-05) */
-.hs-friend {
-    -unity-text-align: middle-left;
-    flex-direction: row;
-    align-items: center;
-    min-height: 64px;
-    margin: 12px 0 0 0;
-    padding: 12px 16px;
-}
-
-/* 얼굴 둘(28, 겹침 8, 바탕색 테 2) */
-.hs-avatars {
-    flex-direction: row;
-    width: 48px;
-    height: 28px;
-    margin-right: 12px;
-}
-
-.hs-avatar {
-    position: absolute;
-    top: 0;
-    width: 28px;
-    height: 28px;
-    border-radius: 14px;
-    border-width: 2px;
-    border-color: var(--bg-app);
-}
-
-.hs-avatar--2 {
-    left: 20px;
-}
-
-.hs-friend-text {
-    flex-grow: 1;
-    flex-shrink: 1;
-}
-
-.bc .hs-friend-title {
-    font-size: 16px;
-    color: var(--text-primary);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
-}
-
-.bc .hs-friend-sub {
-    font-size: 12px;
-    color: var(--text-secondary);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
-}
-
-.hs-friend .bc-live {
-    margin: 0 8px 0 12px;
 }
 
 /* ---- C-01 코스 목록 ---- */
@@ -376,43 +501,9 @@
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
 }
 
-/* 알약(미리보기 .pills: 36, 사이 8, 위아래 16) */
-.cl-chips {
-    flex-direction: row;
-    margin: 16px 0 0 0;
-    align-items: center;
-}
-
-.bc .cl-chip {
-    height: 36px;
-    margin: 0 8px 0 0;
-    padding: 0 14px;
-    border-width: 0;
-    border-top-width: 1px;
-    border-top-color: var(--glass-control-edge);
-    border-radius: 18px;
-    background-color: var(--glass-control);
-    color: var(--text-primary);
-    font-size: 14px;
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
-    transition-property: scale, background-color;
-    transition-duration: 0.15s;
-}
-
-.bc .cl-chip:hover {
-    background-color: var(--glass-control);
-}
-
-.bc .cl-chip:active {
-    scale: 0.96 0.96;
-}
-
-.bc .cl-chip--active,
-.bc .cl-chip--active:hover,
-.bc .cl-chip--active:active {
-    border-top-width: 0;
-    background-color: var(--brand-primary);
-    color: var(--text-on-brand);
+/* 목록: 제목 묶음 아래 24(프로토 12/03, 칩을 뺌) */
+.cl-list {
+    margin-top: 24px;
 }
 
 /* 코스 카드(유리, 안쪽 여백 없음): 그림 136 + 정보(안쪽 14·16·16, 사이 8). 카드 사이 16 */
@@ -474,7 +565,7 @@
 .bc .cl-meta {
     margin-top: 8px;
     font-size: 14px;
-    color: var(--text-secondary);
+    color: var(--ng-t2);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
 }
 
@@ -502,16 +593,33 @@
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
 }
 
-.cl-zones {
+/* 이 코스를 달리는 친구 줄(얼굴 28 둘 겹침 + 12 SemiBold, 사이 8) */
+.cl-friends {
     flex-direction: row;
+    align-items: center;
     margin-top: 8px;
 }
 
-.cl-zone {
-    width: 22px;
-    height: 22px;
-    margin-right: 6px;
-    -unity-background-scale-mode: scale-to-fit;
+.cl-friend-faces {
+    flex-direction: row;
+    margin-left: 8px;
+    margin-right: 8px;
+}
+
+.cl-friend-face {
+    width: 28px;
+    height: 28px;
+    margin-left: -8px;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: rgb(24, 16, 60);
+}
+
+.bc .cl-friends-text {
+    flex-shrink: 1;
+    font-size: 12px;
+    color: var(--ng-t1);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
 }
 
 .zone-1 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/Zone1.png"); }

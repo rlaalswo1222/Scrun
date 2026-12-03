@@ -43,7 +43,43 @@ namespace Scrun.App
             return row;
         }
 
-        // 구간 행성 5개(시안 그대로): 카드는 아이콘만, 상세는 아이콘 + 이름
+        // C-03 보정 필요 시트(프로토 12/03 calibSheet). 문구는 앱 보정의 실제 내용(프로토 "6·8·10 km/h 1분씩·약 3분"은 앱 사다리와 달라 안 씀, 계획 0091 표):
+        // 제목 · 안내(A-11과 같은 문장) · 사다리 칩 · 거치 한 줄 · 보정 시작 / 닫기. 바깥을 누르면 닫힘
+        public static FriendParts.Sheet CalibrationSheet(VisualElement screenRoot, System.Action start)
+        {
+            var sheet = new FriendParts.Sheet(screenRoot);
+            sheet.Dim.name = "calib-sheet";
+            sheet.Body.Add(UiExtensions.Text(CourseText.CalibTitle, "fr-sheet-title"));
+            sheet.Body.Add(UiExtensions.Text(CalibrationCopy.IntroLead + "\n" + CourseText.CalibOnce, "fr-sheet-body"));
+            var chips = Part("fr-sheet-chips");
+            var ladder = CalibrationLadder.SpeedsKmh;
+            chips.Add(UiExtensions.Text(CalibrationCopy.IntroRange(ladder[0], ladder[ladder.Length - 1]), "fr-sheet-chip"));
+            chips.Add(UiExtensions.Text(CalibrationCopy.IntroStages(ladder.Length), "fr-sheet-chip"));
+            chips.Add(UiExtensions.Text(CalibrationCopy.IntroTimes(CalibrationLadder.StageSec), "fr-sheet-chip"));
+            sheet.Body.Add(chips);
+            sheet.Body.Add(UiExtensions.Text(CourseText.CalibMount, "fr-sheet-note"));
+            sheet.Button(CalibrationCopy.IntroStart, "btn-primary", start, "calib-start");
+            sheet.Button(CourseText.Close, "btn-ghost", sheet.Close, "calib-close");
+            return sheet;
+        }
+
+        // 코스 카드 친구 줄: 얼굴 둘(28, 겹침) + "지민 · 하준 달리는 중"(계획 0091 PR 3)
+        public static VisualElement FriendsRunning(System.Collections.Generic.IReadOnlyList<RunningFriend> list)
+        {
+            var row = Part("cl-friends");
+            var faces = Part("cl-friend-faces");
+            for (int i = 0; i < System.Math.Min(2, list.Count); i++)
+            {
+                var f = Part("bc-face");
+                f.AddToClassList("cl-friend-face");
+                faces.Add(f);
+            }
+            row.Add(faces);
+            row.Add(UiExtensions.Text(CourseText.FriendsRunning(list), "cl-friends-text"));
+            return row;
+        }
+
+        // 구간 행성 5개(시안 그대로): 상세는 아이콘 + 이름
         public static VisualElement Zones(string rowClass, string iconClass, bool labels = false)
         {
             var row = Ignore(new VisualElement());

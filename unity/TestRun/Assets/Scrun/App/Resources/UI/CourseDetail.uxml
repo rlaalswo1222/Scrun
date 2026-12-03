@@ -2,6 +2,8 @@
     <!-- C-02 코스 상세(모양은 상준 미리보기 course 계획 0068). 값은 GET /v1/courses/{courseId}, 친구 칸은 지금 달리는 친구 중 이 코스(GET /v1/friends/running).
          "맵 입장"을 누르면 가로 맵 화면이 입장(POST /entries)·로딩(I-10)을 맡는다. 맨 위 그림·구간 행성 5개는 시안 그대로(모든 코스 같음, 계획 0062 정할 것 2) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/HomeSpace.uss" />
+    <!-- C-03 보정 필요 시트(FriendParts.Sheet 모양) -->
+    <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <ui:VisualElement class="bc">
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="bc-scroll">
             <ui:VisualElement name="content" class="cd-content">

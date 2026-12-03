@@ -516,6 +516,20 @@
     -unity-text-align: upper-center;
 }
 
+/* I-07 인터넷 없음(Offline.uxml): 어리둥절한 포즈 200 높이(프로토 pose_puzzled), 다시 시도해도 망이 없으면 그 아래 한 줄 */
+.ob .ob-offline-pose {
+    height: 200px;
+    margin-top: 16px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/PosePuzzled.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.ob .ob-offline-still {
+    margin-top: 16px;
+    color: var(--brand-accent);
+    -unity-text-align: upper-center;
+}
+
 .ob .ob-denied-lead {
     margin-top: 8px;
     color: var(--text-secondary);

@@ -4,8 +4,9 @@ using System.Linq;
 
 namespace Scrun.App
 {
-    // 홈 B-01–B-04(계획 0057) 상태 고르기와 글자. 문구는 우주 시안 B · 홈(825:571, 계획 0062). 화면 없이 EditMode로 확인한다.
-    // 시안 문구 그대로인 것과 시안에 없어 임시로 쓴 것(상준 확인)을 나눠 적는다.
+    // 홈 B-01–B-04 상태 고르기와 글자(계획 0057 → 0091 PR 3 프로토 12/03 "지구 위 러닝머신" 홈). 화면 없이 EditMode로 확인한다.
+    // 큰 제목은 없어지고(화면 낭독기용 이름만) 이번 주 궤도 카드 한 줄·캐릭터 말풍선이 상태를 말한다. 문구는 프로토 home.js 그대로,
+    // 프로토와 다르게 둔 것은 그 줄에 적음(상준 확인 표는 계획 0091)
     public static class HomeText
     {
         public enum State
@@ -23,68 +24,46 @@ namespace Scrun.App
             return h.WeeklyGoal.DoneCount >= h.WeeklyGoal.TargetCount ? State.Done : State.Progress;
         }
 
-        // ---- 시안 그대로 ----
-        public const string FirstTitle = "첫 러닝을 시작해 볼까요?";
-        public const string FirstSub = "끝나면 기록과 인증이 쌓여요";
-        public const string NoGoalTitle = "목표가 없어도\n달릴 수 있어요";
-        public const string NoGoalSub = "주 1–7회 중에서 골라요";
-        public const string DoneTitle = "이번 주 목표 달성!\n꾸준했어요";
-        public const string SetGoal = "이번 주 목표 정하기";
+        public const string ScreenName = "홈";
         public const string Start = "달리기 시작";
-        public const string FriendsTitle = "지금 달리는 친구";
-        public const string NoFriendsSection = "친구";
-        public const string NoFriendsTitle = "친구와 같이 달려 볼까요?";
-        public const string NoFriendsBody = "친구 추가";
+        public const string FailTitle = "홈을 불러오지 못했어요"; // 프로토에 없음(앱 공통 상태 칸)
 
-        // ---- 시안에 없어 임시(상준 확인) ----
-        public const string FailTitle = "홈을 불러오지 못했어요";
+        // ---- 이번 주 궤도 카드 ----
+        public const string WeekLabel = "이번 주 목표";
+        public const string EmptyRange = "주 1–7회";
+        public const string EmptySet = "목표 정하기";
+        public const string EmptyMsg = "목표가 없어도 달릴 수 있어요";
 
-        public static string Title(State s, WeeklyGoal g) => s switch
+        // 주간 목표에 세는 러닝(서버 growth.py counts_weekly: 인증 완료 + 공식 시간 5분 이상)
+        public const int WeeklyMinS = 300;
+
+        // 서버 daysLeft(오늘 포함, 목표가 있으면 1–7). 없으면 비움(앱이 지어내지 않음)
+        public static string DaysLeft(WeeklyGoal g) => g?.DaysLeft is int d ? $"{d}일 남음" : "";
+
+        public const string DefaultName = "러너"; // 닉네임을 못 받았을 때
+
+        // "2" + "/3회"
+        public static string CountDone(WeeklyGoal g) => Math.Max(0, g?.DoneCount ?? 0).ToString();
+        public static string CountTarget(WeeklyGoal g) => $"/{g?.TargetCount ?? 0}회";
+
+        public static string WeekMessage(WeeklyGoal g, bool ranToday)
         {
-            State.First => FirstTitle,
-            State.NoGoal => NoGoalTitle,
-            State.Done => DoneTitle,
-            _ => ProgressTitle(g),
-        };
-
-        // 시안은 "한 번만 더 달리면 / 이번 주 목표를 채워요", 두 번 이상 남으면 "N번 더 달리면"(임시)
-        public static string ProgressTitle(WeeklyGoal g)
-        {
-            int left = Math.Max(0, (g?.TargetCount ?? 0) - (g?.DoneCount ?? 0));
-            return (left <= 1 ? "한 번만 더 달리면" : $"{left}번 더 달리면") + "\n이번 주 목표를 채워요";
+            int n = g?.TargetCount ?? 0, done = g?.DoneCount ?? 0, left = Math.Max(0, n - done);
+            if (done >= n) return "이번 주 목표를 채웠어요";
+            if (ranToday) return $"오늘 달렸어요. {left}번 더 달리면 목표 달성";
+            return left == 1 ? "오늘 달리면 목표 달성" : $"{left}번 더 달리면 목표 달성";
         }
 
-        public static string Sub(State s) => s switch
-        {
-            State.First => FirstSub,
-            State.NoGoal => NoGoalSub,
-            _ => "",
-        };
+        // 오늘(폰 시간대) 주간 목표에 세는 러닝을 했는지. 홈 응답의 최근 기록 3개로만 봄: 오늘 그 뒤에 짧은·미인증 러닝을 3번 넘게 하면
+        // 놓침(서버가 판정 필드를 주면 그것으로, 계획 0091 PR 3 표)
+        public static bool RanToday(IEnumerable<RunSummary> recent, DateTime nowLocal) =>
+            (recent ?? Enumerable.Empty<RunSummary>()).Any(r => r != null && RunResultText.IsVerified(r.Verification)
+                && r.DurationS >= WeeklyMinS && r.StartedAt.ToLocalTime().Date == nowLocal.Date);
 
-        // 위 카드 "이번 주 2/3 회"
-        public static string Count(WeeklyGoal g) => $"{WeeklyGoalText.Done(g)}/{g?.TargetCount ?? 0}";
-
-        // 고리 채움 0–1
-        public static float Ring(WeeklyGoal g)
-        {
-            int target = g?.TargetCount ?? 0;
-            return target <= 0 ? 0f : Math.Min(1f, (g?.DoneCount ?? 0) / (float)target);
-        }
-
-        // 친구 줄 "지민 · 하준"(앞 두 명, 셋 이상이면 "지민 · 하준 외 1명"은 임시), "2명 달리는 중"
-        public static string FriendNames(IReadOnlyList<RunningFriend> list)
-        {
-            var named = (list ?? new List<RunningFriend>()).Where(f => f != null && !string.IsNullOrEmpty(f.Nickname)).ToList();
-            if (named.Count == 0) return "";
-            var names = string.Join(" · ", named.Take(2).Select(f => f.Nickname));
-            return named.Count > 2 ? $"{names} 외 {named.Count - 2}명" : names;
-        }
-
-        public static string FriendCount(int n) => $"{Math.Max(0, n)}명 달리는 중";
-
-        // 프로필 카드 "기능성 세트 · 다음 레벨까지 5.6km"(시안 "기능성 러닝 세트" → 마이 탭 MyText와 같게, 상준에게 하나로)
-        public static string LevelLine(Progress p) =>
-            p == null ? "" : MyText.Outfit(p.OutfitStage) + " · " + MyText.NextLevel(p.NextLevelRemainingM);
+        // ---- 이름판 ----
+        // "다음 옷까지 0.4km"(레벨마다 러닝복 한 벌, BL-34), 마지막이면 "모든 러닝복을 모았어요"
+        public static string NextOutfit(Progress p) =>
+            p?.NextLevelRemainingM is int m ? "다음 옷까지 " + MyText.KmLeft(m) : "모든 러닝복을 모았어요";
 
         // 레벨 막대 0–1: 이번 레벨 시작부터 다음 레벨까지 중 얼마나. 마지막 레벨이면 가득
         public static float LevelFill(Progress p)
@@ -104,5 +83,31 @@ namespace Scrun.App
             i = Math.Max(0, Math.Min(MyText.LevelStartKm.Length - 1, i));
             return MyText.LevelStartKm[i] * 1000;
         }
+
+        // ---- 캐릭터 말풍선(누르면 한마디, 프로토 CHAR_SAY·padPose) ----
+        // 첫 이용은 프로토에서 '손 흔들기' 자세라 "오늘 잘 달렸어요!"가 나오는데 달린 적이 없어 맞지 않음 → "안녕하세요!"
+        public static string Say(HomeData h, DateTime nowLocal)
+        {
+            var s = Pick(h);
+            if (s == State.First) return "안녕하세요!";
+            if (s == State.Done) return Celebrate;
+            var last = h.RecentRuns.Where(r => r != null).Select(r => r.StartedAt.ToLocalTime()).DefaultIfEmpty(DateTime.MinValue).Max();
+            if (last.Date == nowLocal.Date) return "오늘 잘 달렸어요!";
+            if (last != DateTime.MinValue && nowLocal - last > TimeSpan.FromDays(3)) return "기다리고 있었어요";
+            return s == State.Progress ? "준비됐어요!" : "안녕하세요!";
+        }
+
+        // 들어올 때 한 번: 첫 이용이면 인사(이 기기·계정에 한 번), 이번 주 목표를 처음 채웠으면 축하(그 주기에 한 번). 없으면 null
+        public const string Greet = "반가워요! 같이 달려요";
+        public const string Celebrate = "이번 주 목표 달성!";
+
+        public static string EnterLine(HomeData h, bool greeted, string celebratedCycle) => Pick(h) switch
+        {
+            State.First when !greeted => Greet,
+            State.Done when CycleKey(h.WeeklyGoal) != celebratedCycle => Celebrate,
+            _ => null,
+        };
+
+        public static string CycleKey(WeeklyGoal g) => g?.CycleStart?.ToString("yyyy-MM-dd") ?? "";
     }
 }

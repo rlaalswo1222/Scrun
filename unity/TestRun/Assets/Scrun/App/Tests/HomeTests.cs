@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Scrun.App.Tests
 {
-    // 계획 0057(홈 B-01–B-04, 모양은 우주 시안 계획 0062): 상태 고르기·글자·레벨 막대·친구 줄·코스 글자. 서버 호출 없이(Show에 응답을 바로 넣음)
+    // 계획 0057 → 0091 PR 3(홈 B-01–B-04, 프로토 12/03): 상태 고르기·궤도 카드·이름판·말풍선·코스 글자. 서버 호출 없이(Show에 응답을 바로 넣음)
     public class HomeTests
     {
         static readonly RunSummary OneRun = new RunSummary { RunId = "run_1", StartedAt = DateTime.UtcNow, Verification = VerifyStatus.Unverified };
@@ -61,94 +61,109 @@ namespace Scrun.App.Tests
             Assert.IsNull(RunResultText.AvgPace(0, 100));
         }
 
-        // ---------- 레벨 줄 ----------
+        // ---------- 이름판(계획 0091 PR 3) ----------
         [Test]
-        public void LevelLineAndFill()
+        public void PlateNextOutfitAndFill()
         {
             var p = Data().Progress;
-            Assert.AreEqual("기능성 세트 · 다음 레벨까지 5.6km", HomeText.LevelLine(p));
+            Assert.AreEqual("다음 옷까지 5.6km", HomeText.NextOutfit(p));
+            Assert.AreEqual("모든 러닝복을 모았어요", HomeText.NextOutfit(new Progress { Level = 6, XpM = 120000, OutfitStage = 6 }));
             Assert.AreEqual((4400 - 3000) / 7000f, HomeText.LevelFill(p), 1e-4);
             Assert.AreEqual(1f, HomeText.LevelFill(new Progress { Level = 6, XpM = 120000, NextLevelAtM = null, OutfitStage = 6 }), "마지막 레벨은 가득");
             Assert.AreEqual(0f, HomeText.LevelFill(null));
-        }
 
-        // ---------- 화면(우주 시안 B-01–B-04, 계획 0062) ----------
-        [Test]
-        public void FirstUseShowsFirstTitleAndRingWhenGoalSet()
-        {
-            var s = Screen(Data(3, 0, runs: false));
-            Assert.AreEqual(HomeText.State.First, s.Shown);
+            var s = Screen(Data(3, 2));
             Assert.AreEqual("러너123", Text(s, "name"));
-            Assert.AreEqual(HomeText.FirstTitle, Text(s, "title"));
-            Assert.AreEqual(HomeText.FirstSub, Text(s, "sub"));
-            Assert.IsTrue(Shown(s, "count-row"), "목표가 있으면 첫 이용도 0/3(시안 B-04)");
-            Assert.AreEqual("0/3", Text(s, "done"));
-            Assert.AreEqual(HomeText.Start, s.Root.Q<Button>("start").text);
-            Assert.IsFalse(Shown(s, "set-goal"));
+            Assert.AreEqual("Lv.2", Text(s, "plate-lv"));
+            Assert.AreEqual("다음 옷까지 5.6km", Text(s, "plate-next"));
+        }
 
-            var noGoal = Screen(Data(runs: false));
-            Assert.IsFalse(Shown(noGoal, "count-row"), "목표가 없으면 진행 칸 없음");
+        // ---------- 이번 주 궤도 카드(프로토 orbitCard·orbitEmptyCard) ----------
+        [Test]
+        public void WeekCardWithGoal()
+        {
+            var g = new WeeklyGoal { TargetCount = 3, DoneCount = 2, DaysLeft = 3 };
+            var h = Data(3, 2);
+            h.WeeklyGoal = g;
+            var s = Screen(h);
+            Assert.AreEqual(HomeText.State.Progress, s.Shown);
+            Assert.AreEqual("이번 주 목표", Text(s, "week-label"));
+            Assert.AreEqual("3일 남음", Text(s, "week-left"));
+            Assert.IsTrue(Shown(s, "week-count"));
+            Assert.IsFalse(Shown(s, "week-set"));
+            Assert.AreEqual("2", Text(s, "week-done"));
+            Assert.AreEqual("/3회", Text(s, "week-target"));
+            Assert.AreEqual("오늘 달리면 목표 달성", Text(s, "week-msg"), "OneRun은 미인증이라 오늘 센 러닝이 아님");
+            var orbit = s.Root.Q<HomeOrbit>();
+            Assert.AreEqual(3, orbit.Target);
+            Assert.AreEqual(2, orbit.Done);
+            Assert.AreEqual(2, s.Root.Query(className: "hs-orb").ToList().Count, "달린 칸만 구슬");
         }
 
         [Test]
-        public void NoGoalOffersSetGoalWithShortCard()
+        public void WeekMessages()
+        {
+            WeeklyGoal G(int n, int d) => new WeeklyGoal { TargetCount = n, DoneCount = d };
+            Assert.AreEqual("이번 주 목표를 채웠어요", HomeText.WeekMessage(G(3, 3), false));
+            Assert.AreEqual("이번 주 목표를 채웠어요", HomeText.WeekMessage(G(3, 4), true));
+            Assert.AreEqual("오늘 달렸어요. 1번 더 달리면 목표 달성", HomeText.WeekMessage(G(3, 2), true));
+            Assert.AreEqual("오늘 달리면 목표 달성", HomeText.WeekMessage(G(3, 2), false));
+            Assert.AreEqual("3번 더 달리면 목표 달성", HomeText.WeekMessage(G(5, 2), false));
+            Assert.AreEqual("1일 남음", HomeText.DaysLeft(new WeeklyGoal { TargetCount = 3, DaysLeft = 1 }), "서버 값 그대로(오늘 포함)");
+            Assert.AreEqual("", HomeText.DaysLeft(new WeeklyGoal { TargetCount = 3 }), "서버가 안 주면 지어내지 않음");
+        }
+
+        // 오늘 센 러닝 = 인증 완료 + 5분 이상 + 오늘(폰 시간대). 서버 주간 횟수와 같은 기준
+        [Test]
+        public void RanTodayCountsOnlyWeeklyRuns()
+        {
+            var now = new DateTime(2026, 12, 3, 21, 0, 0, DateTimeKind.Local);
+            RunSummary R(DateTime at, int sec, string v) => new RunSummary { StartedAt = at.ToUniversalTime(), DurationS = sec, Verification = v };
+            Assert.IsTrue(HomeText.RanToday(new[] { R(now.AddHours(-2), 300, VerifyStatus.Verified) }, now));
+            Assert.IsFalse(HomeText.RanToday(new[] { R(now.AddHours(-2), 299, VerifyStatus.Verified) }, now), "5분 미만");
+            Assert.IsFalse(HomeText.RanToday(new[] { R(now.AddHours(-2), 900, VerifyStatus.Unverified) }, now), "미인증");
+            Assert.IsFalse(HomeText.RanToday(new[] { R(now.AddDays(-1), 900, VerifyStatus.Verified) }, now), "어제");
+            Assert.IsFalse(HomeText.RanToday(null, now));
+        }
+
+        [Test]
+        public void WeekCardWithoutGoalOffersSetGoal()
         {
             var s = Screen(Data());
-            Assert.AreEqual(HomeText.NoGoalTitle, Text(s, "title"));
-            Assert.AreEqual(HomeText.NoGoalSub, Text(s, "sub"));
-            Assert.IsTrue(Shown(s, "set-goal"));
-            Assert.AreEqual(HomeText.SetGoal, s.Root.Q<Button>("set-goal").text);
-            Assert.IsTrue(s.Root.Q("top-card").ClassListContains("hs-hero--short"));
-            Assert.IsFalse(Shown(s, "count-row"));
+            Assert.AreEqual(HomeText.State.NoGoal, s.Shown);
+            Assert.IsFalse(Shown(s, "week-count"));
+            Assert.IsTrue(Shown(s, "week-set"));
+            Assert.AreEqual("목표 정하기", Text(s, "week-set-text"));
+            Assert.AreEqual("주 1–7회", Text(s, "week-left"));
+            Assert.AreEqual("목표가 없어도 달릴 수 있어요", Text(s, "week-msg"));
+            Assert.AreEqual(0, s.Root.Q<HomeOrbit>().Target, "빈 궤도");
         }
 
+        // ---------- 캐릭터 말풍선(프로토 padPose·CHAR_SAY, 첫 이용은 "안녕하세요!") ----------
         [Test]
-        public void ProgressShowsRingAndRemainingTitle()
+        public void CharacterLines()
         {
-            var s = Screen(Data(3, 2));
-            Assert.IsTrue(Shown(s, "count-row"));
-            Assert.AreEqual("2/3", Text(s, "done"));
-            Assert.AreEqual("한 번만 더 달리면\n이번 주 목표를 채워요", Text(s, "title"));
-            Assert.IsFalse(Shown(s, "sub"), "진행 중은 설명 없음");
-            Assert.AreEqual("Lv.2", Text(s, "level-chip"));
-            Assert.AreEqual(2f / 3f, HomeText.Ring(new WeeklyGoal { TargetCount = 3, DoneCount = 2 }), 1e-5f);
-            Assert.AreEqual("3번 더 달리면\n이번 주 목표를 채워요", HomeText.ProgressTitle(new WeeklyGoal { TargetCount = 5, DoneCount = 2 }));
-        }
+            var now = new DateTime(2026, 12, 3, 21, 0, 0, DateTimeKind.Local);
+            HomeData At(DateTime last, int? target = 3, int done = 1)
+            {
+                var h = Data(target, done);
+                h.RecentRuns = new List<RunSummary> { new RunSummary { StartedAt = last.ToUniversalTime() } };
+                return h;
+            }
+            Assert.AreEqual("안녕하세요!", HomeText.Say(Data(3, 0, runs: false), now));
+            Assert.AreEqual("이번 주 목표 달성!", HomeText.Say(At(now.AddDays(-1), 3, 3), now));
+            Assert.AreEqual("오늘 잘 달렸어요!", HomeText.Say(At(now.AddHours(-3)), now));
+            Assert.AreEqual("기다리고 있었어요", HomeText.Say(At(now.AddDays(-4)), now));
+            Assert.AreEqual("준비됐어요!", HomeText.Say(At(now.AddDays(-2)), now));
+            Assert.AreEqual("안녕하세요!", HomeText.Say(At(now.AddDays(-2), null), now), "목표 없음");
 
-        [Test]
-        public void DoneShowsDoneTitle()
-        {
-            var s = Screen(Data(3, 4));
-            Assert.AreEqual(HomeText.State.Done, s.Shown);
-            Assert.AreEqual(HomeText.DoneTitle, Text(s, "title"));
-            Assert.AreEqual("4/3", Text(s, "done"));
-            Assert.AreEqual(1f, HomeText.Ring(new WeeklyGoal { TargetCount = 3, DoneCount = 4 }), 1e-5f, "넘쳐도 가득");
-        }
-
-        // ---------- 친구 ----------
-        [Test]
-        public void RunningFriendsInOneRowOrAddFriend()
-        {
-            var none = Screen(Data());
-            Assert.IsTrue(Shown(none, "friends-empty"));
-            Assert.IsFalse(Shown(none, "friends"));
-            Assert.AreEqual(HomeText.NoFriendsSection, Text(none, "friends-title"));
-
-            var two = Screen(Data(friends: 2));
-            Assert.IsFalse(Shown(two, "friends-empty"));
-            Assert.IsTrue(Shown(two, "friends"));
-            Assert.AreEqual(HomeText.FriendsTitle, Text(two, "friends-title"));
-            Assert.AreEqual("비락식혜0 · 비락식혜1", Text(two, "friends-names"));
-            Assert.AreEqual("2명 달리는 중", Text(two, "friends-count"));
-            Assert.IsTrue(Shown(two, "avatar-2"));
-
-            var one = Screen(Data(friends: 1));
-            Assert.IsFalse(Shown(one, "avatar-2"), "한 명이면 얼굴 하나");
-            Assert.AreEqual("비락식혜0 · 비락식혜1 외 1명", HomeText.FriendNames(Friends(3)));
-            var odd = Friends(2);
-            odd.Insert(0, null);
-            odd[1].Nickname = "";
-            Assert.AreEqual("비락식혜1", HomeText.FriendNames(odd), "빈 줄·빈 이름은 빼고");
+            Assert.AreEqual(HomeText.Greet, HomeText.EnterLine(Data(runs: false), greeted: false, celebratedCycle: ""));
+            Assert.IsNull(HomeText.EnterLine(Data(runs: false), greeted: true, celebratedCycle: ""), "인사는 한 번");
+            var done = Data(3, 3);
+            done.WeeklyGoal.CycleStart = new DateTime(2026, 11, 30);
+            Assert.AreEqual(HomeText.Celebrate, HomeText.EnterLine(done, true, "2026-11-23"));
+            Assert.IsNull(HomeText.EnterLine(done, true, "2026-11-30"), "축하는 그 주기에 한 번");
+            Assert.IsNull(HomeText.EnterLine(Data(3, 1), false, ""));
         }
 
         [Test]
@@ -156,16 +171,19 @@ namespace Scrun.App.Tests
         {
             var s = new HomeScreen();
             s.Create(null);
-            Assert.AreEqual(HomeText.Start, s.Root.Q<Button>("start").text);
+            Assert.AreEqual(HomeText.Start, Text(s, "start-text"));
             Assert.IsTrue(Shown(s, "start"));
-            Assert.IsFalse(Shown(s, "top-part") || Shown(s, "bottom-part"), "받기 전엔 공통 칸(스켈레톤·실패)만");
+            Assert.IsFalse(Shown(s, "week") || Shown(s, "plate"), "받기 전엔 공통 칸(스켈레톤·실패)·무대·달리기 시작만");
+            Assert.IsNotNull(s.Root.Q("stage-img"), "무대 그림 칸");
+            Assert.IsFalse(s.Stage.Has3D, "EditMode에선 3D를 만들지 않음");
         }
 
+        // 프로토 12/03: 홈·코스 목록도 다른 탭과 같은 우주 바탕(bg_base)
         [Test]
-        public void HomeAndCoursesUseSpaceBackground()
+        public void HomeAndCoursesUseBaseBackground()
         {
-            Assert.AreEqual(SpaceArt.HomeRootClass, new HomeScreen().RootClass);
-            Assert.AreEqual(SpaceArt.HomeRootClass, new CourseListScreen().RootClass);
+            Assert.AreEqual(SpaceArt.RootClass, new HomeScreen().RootClass);
+            Assert.AreEqual(SpaceArt.RootClass, new CourseListScreen().RootClass);
             Assert.AreEqual(SpaceArt.CourseDetailRootClass, new CourseDetailScreen("crs").RootClass);
         }
 

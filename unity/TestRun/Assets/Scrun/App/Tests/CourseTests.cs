@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
+using UnityEngine.UIElements;
 
 namespace Scrun.App.Tests
 {
@@ -188,7 +189,7 @@ namespace Scrun.App.Tests
             Assert.AreEqual("0명", CourseText.PeopleCount(-1));
         }
 
-        // ---------- 목록 거르기(C-01 칩) ----------
+        // ---------- 목록 거르기(C-01, 칩은 계획 0091 PR 3에서 뺌) ----------
         [Test]
         public void FilterDropsVideoAndKeepsOrder()
         {
@@ -200,10 +201,71 @@ namespace Scrun.App.Tests
                 new Course { CourseId = "crs_b", Type = "LOOP_3D", RunnersNow = 2 },
             };
             CollectionAssert.AreEqual(new[] { "crs_a", "crs_b" },
-                                      CourseListScreen.Filter(all, false).ConvertAll(c => c.CourseId));
-            CollectionAssert.AreEqual(new[] { "crs_b" },
-                                      CourseListScreen.Filter(all, true).ConvertAll(c => c.CourseId));
-            Assert.IsEmpty(CourseListScreen.Filter(null, false));
+                                      CourseListScreen.Filter(all).ConvertAll(c => c.CourseId));
+            Assert.IsEmpty(CourseListScreen.Filter(null));
+        }
+
+        // 코스 카드 친구 줄(홈에서 옮김): 이 코스·이름 있는 친구만, 둘까지 이름 + 외 N명
+        [Test]
+        public void FriendsRunningLine()
+        {
+            RunningFriend F(string name, string course) => new RunningFriend { UserId = name, Nickname = name, CourseId = course };
+            var all = new List<RunningFriend> { F("지민", "crs_a"), null, F("하준", "crs_a"), F("", "crs_a"), F("도윤", "crs_b"), F("서연", "crs_a") };
+            var mine = CourseText.FriendsOnCourse(all, "crs_a");
+            Assert.AreEqual(3, mine.Count);
+            Assert.AreEqual("지민 · 하준 외 1명 달리는 중", CourseText.FriendsRunning(mine));
+            Assert.AreEqual("지민 · 하준 달리는 중", CourseText.FriendsRunning(mine.GetRange(0, 2)));
+            Assert.AreEqual("도윤 달리는 중", CourseText.FriendsRunning(CourseText.FriendsOnCourse(all, "crs_b")));
+            Assert.AreEqual("", CourseText.FriendsRunning(CourseText.FriendsOnCourse(all, "crs_c")));
+            Assert.AreEqual(2, CourseParts.FriendsRunning(mine).Q(className: "cl-friend-faces").childCount, "얼굴은 둘까지");
+        }
+
+        // C-03 "먼저 속도 보정이 필요해요" 시트(프로토 12/03): 제목, 단계 칩 셋, 보정 시작·닫기
+        [Test]
+        public void CalibrationSheetHasTitleChipsAndButtons()
+        {
+            var root = new VisualElement();
+            var sheet = CourseParts.CalibrationSheet(root, () => { });
+            Assert.IsTrue(sheet.Open);
+            Assert.AreEqual(CourseText.CalibTitle, root.Q<Label>(className: "fr-sheet-title").text);
+            Assert.AreEqual(3, root.Q(className: "fr-sheet-chips").childCount);
+            Assert.IsNotNull(root.Q<Button>("calib-start"));
+            Assert.IsNotNull(root.Q<Button>("calib-close"));
+            sheet.Close();
+            Assert.IsFalse(sheet.Open);
+        }
+
+        // I-07(프로토 12/03 offline): 망이 없으면 머물며 한 줄, 생기면 onRetry 한 번, 뒤로는 onBack
+        [Test]
+        public void OfflineScreenRetriesOnlyWithNetwork()
+        {
+            var saved = StateView.HasNetwork;
+            try
+            {
+                var tabBar = new VisualElement();
+                foreach (var n in new[] { "home", "records", "friends", "me" }) tabBar.Add(new Button { name = "tab-" + n });
+                var nav = new Navigator(new VisualElement(), tabBar, _ => new PlaceholderScreen("tab", ""));
+                int retried = 0, back = 0;
+                var s = new OfflineScreen(() => retried++, () => back++);
+                nav.ShowTabs();
+                nav.Push(s);
+                Assert.AreEqual(CourseText.NoNetworkTitle, s.Root.Q<Label>("title").text);
+                Assert.IsFalse(s.StillShown);
+
+                bool net = false;
+                StateView.HasNetwork = () => net;
+                s.Retry();
+                Assert.AreEqual(0, retried);
+                Assert.IsTrue(s.StillShown, "아직 연결되지 않았어요");
+
+                net = true;
+                s.Retry();
+                s.Retry();
+                Assert.AreEqual(1, retried, "한 번만");
+                Assert.IsTrue(s.OnBack());
+                Assert.AreEqual(0, back, "이미 떠남");
+            }
+            finally { StateView.HasNetwork = saved; }
         }
     }
 }
