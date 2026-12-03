@@ -23,12 +23,17 @@ namespace Scrun.App
         VisualElement plateFill;
         HomeOrbit orbit;
         HomeStage stage;
+        AmbientSky ambient; // v2만: 화면 하늘 별 반짝임
         HomeData home;
         bool loading, reloadAfter, entered;
         WeeklyGoalSheet sheet;
 
+        // 홈 v2 시험(계획 0092, 상준 확인 전): true면 시안 무대(HomeStageV2·은하수 하늘·인공위성)·일직선 궤도·이름판 v2.
+        // 되돌리기 = false(옛 그림·USS는 그대로 둠)
+        internal const bool UseV2 = true;
+
         protected override string Uxml => "UI/Home";
-        public override string RootClass => SpaceArt.RootClass; // 프로토 12/03: 홈도 다른 탭과 같은 우주 바탕(bg_base), 행성은 카드 밑 층
+        public override string RootClass => UseV2 ? "app-root--home-v2" : SpaceArt.RootClass; // 프로토 12/03: 홈도 다른 탭과 같은 우주 바탕(bg_base), 행성은 카드 밑 층
 
         // 테스트
         internal HomeText.State? Shown { get; private set; }
@@ -55,7 +60,14 @@ namespace Scrun.App
             start = Q<Button>("start");
             orbit = new HomeOrbit();
             Q<VisualElement>("orbit-slot").Add(orbit);
-            stage = new HomeStage(Q<VisualElement>("stage"));
+            stage = new HomeStage(Q<VisualElement>("stage"), UseV2 ? StageLayout.V2 : StageLayout.V1);
+            if (UseV2)
+            {
+                Root.Q(className: "hs")?.AddToClassList("hs--v2");
+                orbit.Straight = true;
+                ambient = new AmbientSky(92, 20, 3, 0); // 화면 하늘 반짝임(프로토 28개 / 140% 높이 → 화면에 20개), 맨 뒤 층
+                Root.Insert(0, ambient);
+            }
 
             weekLabel.text = HomeText.WeekLabel;
             Q<Label>("week-set-text").text = HomeText.EmptySet;
@@ -86,10 +98,15 @@ namespace Scrun.App
             RecoveryPrompt.CheckOnShow(this, FlushPendingRuns);
             entered = false;
             stage.Show(home?.Progress?.OutfitStage ?? CachedOutfitStage);
+            if (Application.isPlaying) ambient?.Play();
             Load();
         }
 
-        protected internal override void OnHide() => stage.Hide();
+        protected internal override void OnHide()
+        {
+            stage.Hide();
+            ambient?.Pause();
+        }
 
         protected internal override void OnDestroy() => stage.Dispose();
 

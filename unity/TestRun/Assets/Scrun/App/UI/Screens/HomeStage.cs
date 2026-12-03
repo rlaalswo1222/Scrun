@@ -14,16 +14,86 @@ namespace Scrun.App
     // 동작 흐름(프로토 home.js startTread): 들어오면 잠깐 달리다(2.1초) 걷기로 늦추고 멈춰 쉼(5초 안에 멈춤, WCAG 2.2.2) → 누르면 다시
     // 달렸다 쉼 → "달리기 시작"은 달리기로 빨라진 뒤 넘어감. 로켓을 안고 날아가는 연출은 로켓·안기 동작 3D 원본이 오면(상준) 그때.
     // 화면이 숨으면 카메라를 끄고(그리기 비용 0), 화면이 없어지면 3D 물체·RenderTexture를 지운다
-    public sealed class HomeStage : IDisposable
+    // 무대 한 벌의 자리 값. V1 = 지금 홈(프로토 12/03, 646 상자를 USS가 0.8배), V2 = 시험 홈(계획 0092, 390 pt 상자 그대로)
+    public sealed class StageLayout
     {
-        public const float Box = 646f;                                   // 프로토 무대 상자(CSS px)
-        static readonly Rect AvatarBox = new Rect(222f, 170f, 210f, 220f); // 아바타를 그리는 칸(무대 좌표, 달릴 때 팔·다리 여유)
-        static readonly Rect RailBox = new Rect(272.5f, 283f, 48f, 14f);   // 앞 손잡이 층(home_stage_assets.py RAIL ÷ 2)
-        static readonly Rect HitBox = new Rect(259.6f, 206.1f, 112.6f, 189f); // 누르는 자리(프로토 treadStage hit)
-        const float PixelsPerUnit = 2.5f;   // RenderTexture 밀도: 무대 0.8배 × 아이폰 3배 ≈ 2.4
+        public float Box;          // 무대 상자 한 변(그림 좌표)
+        public Vector2 Anchor;     // 카메라가 겨누는 점(아바타 발 위 AimHeight)이 그림에 오는 자리
+        public Rect AvatarBox;     // 아바타를 그리는 칸(달릴 때 팔·다리 여유)
+        public Rect RailBox;       // 앞 손잡이 층
+        public Rect HitBox;        // 누르는 자리
+        public float PixelsPerUnit; // RenderTexture 밀도(아이폰 3배 기준)
+        public float Pitch, Distance, FullFov, AvatarYaw, AimHeight;
+        public string ImageClass, BgClass, RailClass;
+        public bool FitTop;        // 무대 칸이 길면 그림을 내림(V1). V2는 USS가 아래에 붙임
+        public Rect SatelliteBox;  // 떠다니는 인공위성(없으면 width 0)
+        public Rect ShadowBox;     // 발밑 그림자(없으면 width 0)
+        public StageLight[] Lights; // 아바타만 비추는 방향광(무대 그림의 빛 방향에 맞춤)
+        public Rect SkyBox;        // 무대 그림 하늘에 반짝이는 별·별똥별 층(AmbientSky, 없으면 width 0). 화면 층은 무대 그림에 가려져서 따로
+        public float BaseColor;       // 0이 아니면 아바타 재질 _BaseColor를 이 밝기로(재질은 맵과 같이 써서 1.5로 밝혀 둠 → 밤 무대에선 머리가 하얗게 뜸)
 
         // 카메라(아바타 기준): 18° 내려다봄, 거리 20.2 m, 세로 화각 20°(무대 상자 전체 기준), 아바타는 -115°(콘솔 쪽, 얼굴이 살짝 보임)
-        const float Pitch = 18f, Distance = 20.2f, FullFov = 20f, AvatarYaw = -115f, AimHeight = 0.35f;
+        public static readonly StageLayout V1 = new StageLayout
+        {
+            Box = 646f, Anchor = new Vector2(323f, 323f),
+            AvatarBox = new Rect(222f, 170f, 210f, 220f),
+            RailBox = new Rect(272.5f, 283f, 48f, 14f),       // home_stage_assets.py RAIL ÷ 2
+            HitBox = new Rect(259.6f, 206.1f, 112.6f, 189f),  // 프로토 treadStage hit
+            PixelsPerUnit = 2.5f,                             // 무대 0.8배 × 아이폰 3배 ≈ 2.4
+            Pitch = 18f, Distance = 20.2f, FullFov = 20f, AvatarYaw = -115f, AimHeight = 0.35f,
+            ImageClass = "hs-stage-img", BgClass = "hs-stage-bg", RailClass = "hs-stage-rail", FitTop = true,
+            Lights = new[]
+            {
+                new StageLight(new Vector3(28f, -40f, 0f), new Color(1f, 0.97f, 0.94f), 1.05f),  // 주 조명
+                new StageLight(new Vector3(10f, 120f, 0f), new Color(1f, 0.72f, 0.88f), 0.55f),  // 오른쪽 뒤 분홍 테(프로토 렌더 빛)
+                new StageLight(new Vector3(-30f, 200f, 0f), new Color(0.55f, 0.7f, 1f), 0.35f),  // 아래 왼쪽 푸른 반사
+            },
+        };
+
+        // 시험 홈(계획 0092): HomeStageV2.png 1200² = 390 pt 상자. 손잡이는 home_stage_v2_assets.py가 찍은 자리,
+        // 자리·방향·크기는 시안과 나란히 맞춘 값(12/04 민재: 옆모습·벨트 가운데는 시안과 다름 → 콘솔 쪽에 붙어 서고 몸 앞이 3/4 보이게):
+        // 발은 콘솔 가까이 벨트 위, 아바타 -133°, 세로 화각 15.2°(시안 캐릭터 키 약 119 pt).
+        // 벨트 면(그림 좌표): 먼 쪽 (157,303)→(237,290), 가까운 쪽 (165,319)→(262,303), 화면에선 16 pt 띠. 발가락 뼈를 바닥에 투영해 잰 발 자리가
+        // 쉬기·달리기 모두 x 178–209, y 302–311로 띠 안(12/04, 처음엔 안쪽 발이 먼 쪽 끝 밖이라 5 내림), 키는 시안 캐릭터(112 pt)에 맞춘 화각
+        public static readonly StageLayout V2 = new StageLayout
+        {
+            Box = 390f, Anchor = new Vector2(197f, 281f),
+            AvatarBox = new Rect(127f, 166f, 152f, 158f),
+            RailBox = new Rect(155.7f, 247.7f, 36.7f, 9.1f),
+            HitBox = new Rect(160f, 180f, 80f, 125f),
+            PixelsPerUnit = 3f,
+            Pitch = 18f, Distance = 20.2f, FullFov = 15.2f, AvatarYaw = -133f, AimHeight = 0.35f,
+            ImageClass = "hs-stage-img-v2", BgClass = "hs-stage-bg-v2", RailClass = "hs-stage-rail-v2", FitTop = false,
+            SatelliteBox = new Rect(276f, 92f, 56f, 50f),
+            ShadowBox = new Rect(164f, 298f, 62f, 16f),
+            SkyBox = new Rect(0f, 0f, 390f, 205f),          // 러닝머신 콘솔 위(그림 y 208)까지만: 별똥별이 물체 앞을 지나지 않게
+            // 무대 그림은 왼쪽 위 앞에서 빛이 오고(로켓·콘솔 왼쪽이 밝음) 오른쪽에 푸른 테 → 그 방향으로. 처음 V1 조명(오른쪽 앞) × 0.85·재질 1.2는
+            // 아바타만 고르게 밝아 따로 놀았음(12/04 민재) → 재질 1.15, 로켓 흰색과 나란히 비교해 고름
+            BaseColor = 1.15f,
+            Lights = new[]
+            {
+                new StageLight(new Vector3(38f, 40f, 0f), new Color(1f, 0.95f, 0.9f), 0.95f),    // 왼쪽 위 앞, 따뜻한 흰색
+                new StageLight(new Vector3(12f, 235f, 0f), new Color(0.5f, 0.72f, 1f), 0.9f),    // 오른쪽 뒤 푸른 테
+                new StageLight(new Vector3(-25f, 160f, 0f), new Color(0.35f, 0.45f, 0.8f), 0.25f), // 아래 앞 남색(밤 언덕 반사)
+            },
+        };
+    }
+
+    public readonly struct StageLight
+    {
+        public readonly Vector3 Euler;
+        public readonly Color Color;
+        public readonly float Intensity;
+        public StageLight(Vector3 euler, Color color, float intensity) { Euler = euler; Color = color; Intensity = intensity; }
+    }
+
+    public sealed class HomeStage : IDisposable
+    {
+        public float Box => L.Box;
+        Rect AvatarBox => L.AvatarBox;
+        Rect RailBox => L.RailBox;
+        Rect HitBox => L.HitBox;
+        readonly StageLayout L;
         const string AvatarResource = "Home/HomeAvatar";
         const int FallbackLayer = 31;
 
@@ -38,6 +108,9 @@ namespace Scrun.App
         public readonly Button Hit;
         public readonly Label Bubble;
         readonly VisualElement avatarView;
+        readonly VisualElement satellite;
+        IVisualElementScheduledItem satelliteFloat;
+        readonly AmbientSky sky;
 
         GameObject world;
         Camera cam;
@@ -53,17 +126,38 @@ namespace Scrun.App
         internal bool Has3D => world != null;
         internal bool Going => going; // "달리기 시작" 연출 중(화면이 다른 입력을 막음)
 
-        public HomeStage(VisualElement host)
+        public HomeStage(VisualElement host, StageLayout layout = null)
         {
+            L = layout ?? StageLayout.V1;
             Image = new VisualElement { name = "stage-img", pickingMode = PickingMode.Ignore };
-            Image.AddToClassList("hs-stage-img");
+            Image.AddToClassList(L.ImageClass);
             var bg = new VisualElement { pickingMode = PickingMode.Ignore };
-            bg.AddToClassList("hs-stage-bg");
+            bg.AddToClassList(L.BgClass);
             Image.Add(bg);
+            if (L.SkyBox.width > 0f)
+            {
+                var skyBox = Place(new VisualElement { name = "stage-sky", pickingMode = PickingMode.Ignore }, L.SkyBox);
+                skyBox.style.overflow = Overflow.Hidden;
+                sky = new AmbientSky(921, 7, 1, 2); // 무대 하늘(화면의 24%쯤)에 맞춘 개수, 별똥별은 여기서만(콘솔 위에서 잘림)
+                skyBox.Add(sky);
+                Image.Add(skyBox);
+            }
+            if (L.SatelliteBox.width > 0f)
+            {
+                satellite = Place(new VisualElement { name = "stage-satellite", pickingMode = PickingMode.Ignore }, L.SatelliteBox);
+                satellite.AddToClassList("hs-satellite");
+                Image.Add(satellite);
+            }
+            if (L.ShadowBox.width > 0f)
+            {
+                var shadow = Place(new VisualElement { name = "stage-shadow", pickingMode = PickingMode.Ignore }, L.ShadowBox);
+                shadow.AddToClassList("hs-avatar-shadow");
+                Image.Add(shadow);
+            }
             avatarView = Place(new VisualElement { name = "stage-avatar", pickingMode = PickingMode.Ignore }, AvatarBox);
             Image.Add(avatarView);
             var rail = Place(new VisualElement { pickingMode = PickingMode.Ignore }, RailBox);
-            rail.AddToClassList("hs-stage-rail");
+            rail.AddToClassList(L.RailClass);
             Image.Add(rail);
             Hit = Place(new Button { name = "stage-hit" }, HitBox);
             Hit.AddToClassList("hs-stage-hit");
@@ -80,7 +174,10 @@ namespace Scrun.App
         // 무대 칸이 기본 350보다 길면(긴 화면) 그림을 그만큼 내려 지구가 이름판에 붙게, 짧으면 그대로 두어 이름판이 지구 아래를 덮음(프로토 --cut)
         public const float StageHeight = 350f, ImageTop = -50f;
 
-        void FitImage(float height) => Image.style.top = ImageTop + Mathf.Max(0f, height - StageHeight);
+        void FitImage(float height)
+        {
+            if (L.FitTop) Image.style.top = ImageTop + Mathf.Max(0f, height - StageHeight);
+        }
 
         static T Place<T>(T el, Rect r) where T : VisualElement
         {
@@ -96,6 +193,12 @@ namespace Scrun.App
         public void Show(int level)
         {
             if (!Application.isPlaying) return; // EditMode 테스트: 3D 없이 UI만
+            sky?.Play();
+            if (satellite != null)
+            {
+                if (satelliteFloat == null) satelliteFloat = UiMotion.Float(satellite, 6f, 6f);
+                else satelliteFloat.Resume();
+            }
             if (world == null) Build();
             if (world == null) return;
             SetOutfit(level);
@@ -106,6 +209,8 @@ namespace Scrun.App
         public void Hide()
         {
             phase?.Pause();
+            satelliteFloat?.Pause();
+            sky?.Pause();
             if (world == null) return;
             cam.enabled = false;
             world.SetActive(false);
@@ -115,6 +220,8 @@ namespace Scrun.App
         {
             phase?.Pause();
             bubbleHide?.Pause();
+            satelliteFloat?.Pause();
+            sky?.Pause();
             avatarView.style.backgroundImage = StyleKeyword.None; // 지운 RenderTexture를 가리키지 않게
             if (world != null) UnityEngine.Object.Destroy(world);
             world = null;
@@ -217,17 +324,27 @@ namespace Scrun.App
             world.transform.position = new Vector3(0f, -1000f, 0f); // 다른 장면 카메라에서 먼 곳
             var avatar = UnityEngine.Object.Instantiate(prefab, world.transform);
             avatar.transform.localPosition = Vector3.zero;
-            avatar.transform.localRotation = Quaternion.Euler(0f, AvatarYaw, 0f);
+            avatar.transform.localRotation = Quaternion.Euler(0f, L.AvatarYaw, 0f);
             animator = avatar.GetComponent<Animator>();
             outfits = OutfitParts.Find(avatar);
+            if (L.BaseColor > 0f)
+            {
+                var block = new MaterialPropertyBlock();
+                foreach (var r in avatar.GetComponentsInChildren<Renderer>(true))
+                {
+                    r.GetPropertyBlock(block);
+                    block.SetColor("_BaseColor", new Color(L.BaseColor, L.BaseColor, L.BaseColor, 1f));
+                    r.SetPropertyBlock(block);
+                }
+            }
             outfitLevel = 0;
             foreach (var t in avatar.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
 
             var camGo = new GameObject("Camera") { layer = layer };
             camGo.transform.SetParent(world.transform, false);
-            var aim = new Vector3(0f, AimHeight, 0f);
-            var rot = Quaternion.Euler(Pitch, 0f, 0f);
-            camGo.transform.localPosition = aim - rot * Vector3.forward * Distance;
+            var aim = new Vector3(0f, L.AimHeight, 0f);
+            var rot = Quaternion.Euler(L.Pitch, 0f, 0f);
+            camGo.transform.localPosition = aim - rot * Vector3.forward * L.Distance;
             camGo.transform.localRotation = rot;
             cam = camGo.AddComponent<Camera>();
             cam.cullingMask = 1 << layer;
@@ -243,26 +360,26 @@ namespace Scrun.App
             data.requiresColorOption = CameraOverrideOption.Off;
             data.requiresDepthOption = CameraOverrideOption.Off;
 
-            int w = Mathf.RoundToInt(AvatarBox.width * PixelsPerUnit), h = Mathf.RoundToInt(AvatarBox.height * PixelsPerUnit);
+            int w = Mathf.RoundToInt(AvatarBox.width * L.PixelsPerUnit), h = Mathf.RoundToInt(AvatarBox.height * L.PixelsPerUnit);
             rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { name = "HomeStageRT", antiAliasing = 4 };
             rt.Create();
             cam.targetTexture = rt;
             cam.aspect = AvatarBox.width / AvatarBox.height;
-            cam.projectionMatrix = SubFrustum(cam.nearClipPlane, cam.farClipPlane);
+            cam.projectionMatrix = SubFrustum(L, cam.nearClipPlane, cam.farClipPlane);
             avatarView.style.backgroundImage = Background.FromRenderTexture(rt);
 
-            AddLight(world.transform, layer, new Vector3(28f, -40f, 0f), new Color(1f, 0.97f, 0.94f), 1.05f);  // 앞 왼쪽 위(주 조명)
-            AddLight(world.transform, layer, new Vector3(10f, 120f, 0f), new Color(1f, 0.72f, 0.88f), 0.55f);  // 오른쪽 뒤 분홍 테(프로토 렌더 빛)
-            AddLight(world.transform, layer, new Vector3(-30f, 200f, 0f), new Color(0.55f, 0.7f, 1f), 0.35f);  // 아래 왼쪽 푸른 반사
+            foreach (var l in L.Lights) AddLight(world.transform, layer, l.Euler, l.Color, l.Intensity);
         }
 
-        // 무대 상자 전체가 세로 화각 FullFov인 카메라에서 AvatarBox만 잘라 그리는 절두체(렌즈 이동과 같음)
-        static Matrix4x4 SubFrustum(float near, float far)
+        // 무대 상자 높이가 세로 화각 FullFov이고 겨누는 점이 Anchor에 오는 카메라에서 AvatarBox만 잘라 그리는 절두체(렌즈 이동과 같음).
+        // Anchor가 상자 가운데면 예전 식(-half + 2·half·u)과 같음
+        internal static Matrix4x4 SubFrustum(StageLayout l, float near, float far)
         {
-            float half = near * Mathf.Tan(FullFov * 0.5f * Mathf.Deg2Rad);
-            float u0 = AvatarBox.xMin / Box, u1 = AvatarBox.xMax / Box;
-            float v0 = 1f - AvatarBox.yMax / Box, v1 = 1f - AvatarBox.yMin / Box; // 아래에서 위로
-            return Matrix4x4.Frustum(-half + 2f * half * u0, -half + 2f * half * u1, -half + 2f * half * v0, -half + 2f * half * v1, near, far);
+            float half = near * Mathf.Tan(l.FullFov * 0.5f * Mathf.Deg2Rad);
+            float k = 2f * half / l.Box; // 상자 1칸 = 절두체 몇
+            float x0 = (l.AvatarBox.xMin - l.Anchor.x) * k, x1 = (l.AvatarBox.xMax - l.Anchor.x) * k;
+            float y0 = (l.Anchor.y - l.AvatarBox.yMax) * k, y1 = (l.Anchor.y - l.AvatarBox.yMin) * k; // 아래에서 위로
+            return Matrix4x4.Frustum(x0, x1, y0, y1, near, far);
         }
 
         static void AddLight(Transform parent, int layer, Vector3 euler, Color color, float intensity)

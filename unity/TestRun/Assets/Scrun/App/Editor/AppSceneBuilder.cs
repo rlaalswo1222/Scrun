@@ -141,6 +141,14 @@ namespace Scrun.App.Editor
             // B 홈 무대(계획 0091 PR 3, unity/tools/home_stage_assets.py: 상준 프로토 렌더). 투명 배경이라 고품질 압축
             foreach (var name in new[] { "HomeStage", "HomeStageRail", "HomePlanets", "OrbDone" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
+            // 홈 v2 시험(계획 0092, unity/tools/home_stage_v2_assets.py): 하늘은 그라데이션이라 무압축, 무대·손잡이·인공위성은 고품질 압축
+            SetImage($"{ImageDir}/Space/HomeSkyV2.png", uncompressed: true);
+            SetImage($"{ImageDir}/Space/HomeRunButton.png", uncompressed: true); // 달리기 시작 바탕 그라데이션(압축하면 띠)
+            // 별 반짝임·별똥별(AmbientSky): 작은 번짐 그림이라 무압축
+            foreach (var name in new[] { "AmbStar", "AmbStarBig", "AmbShoot" })
+                SetImage($"{ImageDir}/Space/{name}.png", uncompressed: true);
+            foreach (var name in new[] { "HomeStageV2", "HomeStageRailV2", "HomeSatellite", "HomeAvatarShadow" })
+                SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
             // H 마이 인증 마크 별(status_star)·G-04 친구 빈 화면 출발대 + 로켓(pad3_base_v5 + pad3_rocket_v5 한 장으로, 계획 0091 PR 5,
             // 상준 프로토 렌더). 투명 배경이라 고품질 압축
             foreach (var name in new[] { "StatusStar", "FriendsPad" })

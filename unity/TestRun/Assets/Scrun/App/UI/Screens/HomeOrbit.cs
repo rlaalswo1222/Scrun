@@ -32,6 +32,17 @@ namespace Scrun.App
         internal int Target => target;
         internal int Done => done;
 
+        // 홈 v2 시험(계획 0092): 호 대신 가운데 일직선. 점선·진행 선은 첫 칸부터 마지막 칸까지만(끝 흐림 없음), 남은 칸은 파란 구슬
+        public bool Straight
+        {
+            get => straight;
+            set { straight = value; PlaceOrbs(); MarkDirtyRepaint(); }
+        }
+        bool straight;
+        static readonly Color Pending = new Color32(84, 140, 255, 255);   // 남은 칸(v2)
+        static readonly Color Trail = new Color32(61, 217, 255, 150);     // 점선(v2)
+        static readonly Color HoleV2 = new Color32(14, 20, 48, 255);      // 칸 둘레(v2 카드 남색)
+
         // target 0 = 목표 없음(빈 궤도)
         public void Set(int target, int done)
         {
@@ -55,12 +66,17 @@ namespace Scrun.App
 
         Vector2 ToPx(Vector2 v) => new Vector2(v.x / 100f * contentRect.width, v.y / 24f * contentRect.height);
 
+        // 칸 i 가운데(px)
+        Vector2 Cell(int i) => straight
+            ? new Vector2((i + 0.5f) / Math.Max(1, target) * contentRect.width, contentRect.height * 0.5f)
+            : ToPx(P((i + 0.5f) / Math.Max(1, target)));
+
         void PlaceOrbs()
         {
             float s = CellSize * 1.52f; // 그림은 칸보다 크게(프로토 152%)
             for (int i = 0; i < orbs.childCount; i++)
             {
-                var c = ToPx(P((i + 0.5f) / Math.Max(1, target)));
+                var c = Cell(i);
                 var o = orbs[i];
                 o.style.position = Position.Absolute;
                 o.style.width = s;
@@ -78,6 +94,11 @@ namespace Scrun.App
             var r = contentRect;
             if (r.width < 4f || r.height < 4f) return;
             var p = mgc.painter2D;
+            if (straight)
+            {
+                DrawStraight(p, r);
+                return;
+            }
             const int N = 160;
             var pts = new Vector2[N + 1];
             var len = new float[N + 1];
@@ -146,6 +167,68 @@ namespace Scrun.App
                     p.fillColor = Dot;
                     p.BeginPath();
                     p.Arc(c, 3.5f, 0f, 360f);
+                    p.Fill();
+                }
+            }
+        }
+
+        // v2: 첫 칸–마지막 칸 점선(목표 없으면 칸 폭 전체) → 달린 칸까지 시안 선 → 다음 칸 점선 고리·남은 칸 파란 구슬
+        void DrawStraight(Painter2D p, Rect r)
+        {
+            float y = r.height * 0.5f;
+            float x0 = target > 0 ? Cell(0).x : 4f, x1 = target > 0 ? Cell(target - 1).x : r.width - 4f;
+            p.fillColor = Trail;
+            for (float x = x0; x <= x1 + 0.1f; x += 7f)
+            {
+                p.BeginPath();
+                p.Arc(new Vector2(x, y), 1.3f, 0f, 360f);
+                p.Fill();
+            }
+            if (target > 0 && done > 1)
+            {
+                float xd = Cell(done - 1).x;
+                foreach (var (w, c) in new[] { (6f, new Color(Accent.r, Accent.g, Accent.b, 0.22f)), (2.2f, Accent) })
+                {
+                    p.lineWidth = w;
+                    p.lineCap = LineCap.Round;
+                    p.strokeColor = c;
+                    p.BeginPath();
+                    p.MoveTo(new Vector2(x0, y));
+                    p.LineTo(new Vector2(xd, y));
+                    p.Stroke();
+                }
+            }
+            float s = CellSize;
+            for (int i = done; i < target; i++)
+            {
+                var c = Cell(i);
+                if (i == done)
+                {
+                    p.fillColor = HoleV2;
+                    p.BeginPath();
+                    p.Arc(c, s / 2f, 0f, 360f);
+                    p.Fill();
+                    p.strokeColor = Accent;
+                    p.lineWidth = 1.8f;
+                    p.lineCap = LineCap.Butt;
+                    const int Dashes = 14;
+                    for (int k = 0; k < Dashes; k++)
+                    {
+                        float a0 = k * 360f / Dashes;
+                        p.BeginPath();
+                        p.Arc(c, s / 2f - 0.9f, a0, a0 + 360f / Dashes * 0.55f);
+                        p.Stroke();
+                    }
+                }
+                else
+                {
+                    p.fillColor = HoleV2;
+                    p.BeginPath();
+                    p.Arc(c, 8.5f, 0f, 360f);
+                    p.Fill();
+                    p.fillColor = Pending;
+                    p.BeginPath();
+                    p.Arc(c, 5.5f, 0f, 360f);
                     p.Fill();
                 }
             }

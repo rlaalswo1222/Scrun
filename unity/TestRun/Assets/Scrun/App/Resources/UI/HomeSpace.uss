@@ -826,3 +826,244 @@
     translate: 0 0;
     scale: 0.96 0.96;
 }
+
+/* ===== 홈 v2 시험(계획 0092, HomeScreen.UseV2). 옛 홈 모양은 위 그대로, v2는 .hs--v2 아래와 -v2 클래스만 ===== */
+/* 행성 층 대신 무대 그림 하늘이 은하수를 그림 */
+.hs--v2 .hs-planets {
+    display: none;
+}
+
+/* 무대 그림 390²(HomeStageV2.png 1200²): 무대 칸 아래에 붙임. 아래 10%는 흐려지는 자리라 이름판 밑으로 39 내림,
+   위 22%는 투명으로 흐려 화면 바탕(HomeSkyV2)과 이어짐. 무대 칸이 길면 하늘만 더 보이고, 짧으면 위 하늘이 카드 쪽으로 올라감 */
+.hs-stage-img-v2 {
+    position: absolute;
+    left: 50%;
+    bottom: -39px;
+    width: 390px;
+    height: 390px;
+    margin-left: -195px;
+}
+
+.hs-stage-bg-v2 {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeStageV2.png");
+}
+
+.hs-stage-rail-v2 {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeStageRailV2.png");
+}
+
+/* 인공위성: 6초 주기로 6 오르내림(HomeStage, UiMotion.Float) */
+.hs-satellite {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeSatellite.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 아이콘·구분선 자리(옛 홈에선 숨김) */
+.hs-v2-icon {
+    display: none;
+    flex-shrink: 0;
+}
+
+.hs-plate-div {
+    display: none;
+}
+
+.hs-week-left-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.hs-week-msg-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* --- v2 카드: 남색 유리, 큰 숫자, 아이콘 --- */
+.hs.hs--v2 .hs-week {
+    margin-top: 14px;
+    padding: 16px 20px 16px 20px;
+    border-radius: 26px;
+    border-width: 1px;
+    border-color: rgba(140, 170, 255, 0.08);
+    border-top-color: rgba(255, 255, 255, 0.14);
+    background-color: rgba(34, 44, 86, 0.62);
+}
+
+.hs.hs--v2 .hs-week:active {
+    background-color: rgba(44, 56, 104, 0.7);
+}
+
+.hs--v2 .hs-v2-icon {
+    display: flex;
+    -unity-background-image-tint-color: var(--ng-t1);
+}
+
+.hs--v2 .hs-icon-cal {
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/calendar-line.svg");
+}
+
+.hs--v2 .hs-icon-run {
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/run-line.svg");
+    -unity-background-image-tint-color: var(--brand-accent);
+}
+
+.hs--v2 .hs-icon-shirt {
+    width: 18px;
+    height: 18px;
+    margin-right: 6px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/shirt-line.svg");
+}
+
+.hs--v2 .hs-week-cap {
+    font-size: 13px;
+    color: var(--ng-t1);
+}
+
+.hs--v2 .hs-week-row {
+    margin-top: 6px;
+}
+
+.hs--v2 .hs-week-done {
+    font-size: 42px;
+}
+
+.hs--v2 .hs-week-target {
+    margin: 0 0 7px 6px;
+    font-size: 19px;
+}
+
+.hs--v2 .hs-week-msg-row {
+    margin-top: 6px;
+}
+
+.hs--v2 .hs-week-msg {
+    margin-top: 0;
+    font-size: 15px;
+}
+
+/* --- v2 이름판: 판 없이 Lv 고리 · 이름 | 티셔츠 다음 옷까지, 아래 막대 --- */
+.hs.hs--v2 .hs-plate {
+    align-self: stretch;
+    width: auto;
+    margin: 4px 10px 0 10px;
+    padding: 4px 0 4px 0;
+    border-width: 0;
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.hs.hs--v2 .hs-plate:active {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.hs--v2 .hs-plate-lv {
+    width: 48px;
+    height: 48px;
+    margin-right: 16px;
+    border-radius: 24px;
+    border-width: 2.5px;
+    background-color: rgba(8, 12, 34, 0.7);
+    font-size: 14px;
+}
+
+.hs--v2 .hs-plate-text {
+    margin-right: 0;
+}
+
+.hs--v2 .hs-plate-row {
+    justify-content: flex-start;
+}
+
+.hs--v2 .hs-plate-name {
+    flex-grow: 1;
+    font-size: 17px;
+}
+
+.hs--v2 .hs-plate-div {
+    display: flex;
+    width: 1px;
+    height: 16px;
+    margin: 0 12px 0 8px;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+.hs--v2 .hs-plate-next {
+    margin-left: 0;
+    font-size: 13px;
+    color: var(--ng-t1);
+}
+
+.hs--v2 .hs-plate-track {
+    height: 6px;
+    margin-top: 9px;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.hs--v2 .hs-plate-fill {
+    background-color: rgb(61, 178, 255);
+}
+
+/* 달리기 시작 = 시안 버튼(12/04 민재 "시안하고 똑같이", 시안 884 폭에서 잰 값을 390 pt로): 폭 336(양옆 27), 높이 52, 알약,
+   세로 그라데이션 (81,137,227) → (46,105,210)(HomeRunButton.png), 위 1px 밝은 선·나머지 아주 옅은 푸른 선, 바깥 빛 없음 */
+.hs.hs--v2 .hs-run {
+    height: 52px;
+    margin: 14px 7px 0 7px;
+    border-radius: 26px;
+    border-width: 1px;
+    border-color: rgba(130, 175, 255, 0.16);
+    border-top-color: rgba(255, 255, 255, 0.22);
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(130, 175, 255, 0.16);
+    background-color: rgb(61, 121, 220);
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeRunButton.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+/* 누름: 같은 색을 조금 어둡게(그림에 틴트) */
+.hs.hs--v2 .hs-run:active {
+    background-color: rgb(50, 100, 184);
+    -unity-background-image-tint-color: rgb(212, 212, 212);
+}
+
+/* 재생 삼각형 13×16(아이콘 상자 23, 삼각형 오른쪽 여백 3 + 9 = 글자까지 12), 글자 20 Bold */
+.hs--v2 .hs-run-icon {
+    width: 23px;
+    height: 23px;
+    margin: 0 9px 0 0;
+}
+
+.hs--v2 .hs-run-text {
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+/* 아바타 발밑 그림자(HomeAvatarShadow.png 부드러운 타원) */
+.hs-avatar-shadow {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/HomeAvatarShadow.png");
+}
+
+/* 반짝이는 별·별똥별(AmbientSky, 계획 0092 시험 홈): 흰 번짐 그림을 코드가 틴트 */
+.amb-star {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/AmbStar.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.amb-star-big {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/AmbStarBig.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}
+
+.amb-shoot {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/AmbShoot.png");
+    -unity-background-scale-mode: stretch-to-fill;
+}

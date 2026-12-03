@@ -16,7 +16,11 @@
         <ui:Button name="week" class="ui-card ui-card--tap hs-week">
             <ui:VisualElement class="hs-week-head" picking-mode="Ignore">
                 <ui:Label name="week-label" class="hs-week-cap" picking-mode="Ignore" />
-                <ui:Label name="week-left" class="hs-week-cap" picking-mode="Ignore" />
+                <!-- 남은 날: v2(계획 0092)만 달력 아이콘 -->
+                <ui:VisualElement class="hs-week-left-row" picking-mode="Ignore">
+                    <ui:VisualElement class="hs-v2-icon hs-icon-cal" picking-mode="Ignore" />
+                    <ui:Label name="week-left" class="hs-week-cap" picking-mode="Ignore" />
+                </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="hs-week-row" picking-mode="Ignore">
                 <ui:VisualElement name="week-count" class="hs-week-count" picking-mode="Ignore">
@@ -29,7 +33,11 @@
                 </ui:VisualElement>
                 <ui:VisualElement name="orbit-slot" class="hs-orbit-slot" picking-mode="Ignore" />
             </ui:VisualElement>
-            <ui:Label name="week-msg" class="hs-week-msg" picking-mode="Ignore" />
+            <!-- 안내 한 줄: v2만 달리는 사람 아이콘 -->
+            <ui:VisualElement class="hs-week-msg-row" picking-mode="Ignore">
+                <ui:VisualElement class="hs-v2-icon hs-icon-run" picking-mode="Ignore" />
+                <ui:Label name="week-msg" class="hs-week-msg" picking-mode="Ignore" />
+            </ui:VisualElement>
         </ui:Button>
 
         <!-- 카드 바로 아래 행성 층(높이 0, 무대가 그 앞에 옴) -->
@@ -46,6 +54,9 @@
             <ui:VisualElement class="hs-plate-text" picking-mode="Ignore">
                 <ui:VisualElement class="hs-plate-row" picking-mode="Ignore">
                     <ui:Label name="name" class="hs-plate-name" picking-mode="Ignore" />
+                    <!-- v2만: 세로 구분선 · 티셔츠 아이콘 -->
+                    <ui:VisualElement class="hs-plate-div" picking-mode="Ignore" />
+                    <ui:VisualElement class="hs-v2-icon hs-icon-shirt" picking-mode="Ignore" />
                     <ui:Label name="plate-next" class="hs-plate-next" picking-mode="Ignore" />
                 </ui:VisualElement>
                 <ui:VisualElement class="hs-plate-track" picking-mode="Ignore">

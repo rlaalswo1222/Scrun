@@ -178,13 +178,48 @@ namespace Scrun.App.Tests
             Assert.IsFalse(s.Stage.Has3D, "EditMode에선 3D를 만들지 않음");
         }
 
-        // 프로토 12/03: 홈·코스 목록도 다른 탭과 같은 우주 바탕(bg_base)
+        // 프로토 12/03: 홈·코스 목록도 다른 탭과 같은 우주 바탕(bg_base). 홈 v2 시험(계획 0092)은 은하수 하늘 바탕
         [Test]
         public void HomeAndCoursesUseBaseBackground()
         {
-            Assert.AreEqual(SpaceArt.RootClass, new HomeScreen().RootClass);
+            Assert.AreEqual(HomeScreen.UseV2 ? "app-root--home-v2" : SpaceArt.RootClass, new HomeScreen().RootClass);
             Assert.AreEqual(SpaceArt.RootClass, new CourseListScreen().RootClass);
             Assert.AreEqual(SpaceArt.CourseDetailRootClass, new CourseDetailScreen("crs").RootClass);
+        }
+
+        // 계획 0092: 무대 자리 값을 StageLayout으로 옮겨도 V1 아바타 절두체는 예전 식(상자 가운데 기준)과 같음
+        [Test]
+        public void StageV1FrustumMatchesOldFormula()
+        {
+            var l = StageLayout.V1;
+            float near = 1f, far = 60f, half = near * UnityEngine.Mathf.Tan(l.FullFov * 0.5f * UnityEngine.Mathf.Deg2Rad);
+            float u0 = l.AvatarBox.xMin / l.Box, u1 = l.AvatarBox.xMax / l.Box;
+            float v0 = 1f - l.AvatarBox.yMax / l.Box, v1 = 1f - l.AvatarBox.yMin / l.Box;
+            var old = UnityEngine.Matrix4x4.Frustum(-half + 2f * half * u0, -half + 2f * half * u1, -half + 2f * half * v0, -half + 2f * half * v1, near, far);
+            var now = HomeStage.SubFrustum(l, near, far);
+            for (int i = 0; i < 16; i++) Assert.AreEqual(old[i], now[i], 1e-5f, "칸 " + i);
+        }
+
+        // 계획 0092: 별 반짝임·별똥별은 프로토 fx.css 키프레임과 같은 모양
+        [Test]
+        public void AmbientSkyFollowsProtoKeyframes()
+        {
+            // ambTw alternate: 0 → 1(d초) → 0(2d초)
+            Assert.AreEqual(0f, AmbientSky.TwinkleLevel(0f, 4f, 0f), 1e-4f);
+            Assert.AreEqual(1f, AmbientSky.TwinkleLevel(4f, 4f, 0f), 1e-4f);
+            Assert.AreEqual(0.5f, AmbientSky.TwinkleLevel(2f, 4f, 0f), 1e-4f);
+            Assert.AreEqual(0f, AmbientSky.TwinkleLevel(6f, 4f, 2f), 1e-4f, "음수 지연만큼 앞당김");
+            // ambShoot: 0% 안 보임 → 1% 다 보임 → 8% 끝까지 날며 사라짐 → 쉼
+            Assert.AreEqual(new UnityEngine.Vector2(0f, 0f), AmbientSky.ShootAt(0f));
+            Assert.AreEqual(1f, AmbientSky.ShootAt(0.01f).y, 1e-4f);
+            Assert.AreEqual(0.5f, AmbientSky.ShootAt(0.04f).x, 1e-4f);
+            Assert.AreEqual(new UnityEngine.Vector2(1f, 0f), AmbientSky.ShootAt(0.5f));
+
+            var sky = new AmbientSky(92, 20, 3, 2);
+            Assert.AreEqual(22, sky.childCount);
+            Assert.AreEqual(3, sky.Query(className: "amb-star-big").ToList().Count);
+            Assert.AreEqual(2, sky.Query(className: "amb-shoot").ToList().Count);
+            Assert.AreEqual(UnityEngine.UIElements.PickingMode.Ignore, sky.pickingMode, "누르기를 가로채지 않음");
         }
 
         // ---------- 코스(C-01·C-02 글자) ----------
