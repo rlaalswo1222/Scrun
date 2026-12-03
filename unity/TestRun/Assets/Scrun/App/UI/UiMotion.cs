@@ -66,12 +66,12 @@ namespace Scrun.App
             });
         }
 
-        // 위아래 4px, 4.5초 주기로 계속(요소가 패널에서 떨어지면 멈춤)
-        public static void Float(VisualElement el, float amplitude = 4f, float period = 4.5f)
+        // 위아래 4px, 4.5초 주기로 계속(요소가 패널에서 떨어지면 멈춤). 숨겨도 패널에 남는 곳(탭 화면)은 돌려받은 것을 Pause·Resume
+        public static IVisualElementScheduledItem Float(VisualElement el, float amplitude = 4f, float period = 4.5f)
         {
-            if (el == null) return;
+            if (el == null) return null;
             float start = Time.realtimeSinceStartup;
-            el.schedule.Execute(() =>
+            return el.schedule.Execute(() =>
             {
                 float p = (Time.realtimeSinceStartup - start) / period;
                 float y = -amplitude * 0.5f * (1f - Mathf.Cos(p * Mathf.PI * 2f));

@@ -1,7 +1,7 @@
 /* 친구 탭(G-01–G-11, 계획 0044). 우주 디자인(계획 0068): 상준 미리보기 js/views/friends.js를 옮김.
    공통 부품(ui-nav·ui-card·ui-ill·글자 단계·btn)은 Space.uss·App.uss, 여기는 이 화면들만의 자리와 코드가 만드는 줄·칩·머리·시트(FriendParts)의 모양.
    이 USS는 홈(Home.uxml, 같이 달리기 시트)과 마이 화면들(시트·칩)에도 붙으므로 흔한 이름(btn-soft·fig-field 등)은 .fr 아래로만.
-   색은 App.uss 토큰만. USS에 없는 것: 유리 흐림·카드 그림자·사진 아래 그라데이션 → 반투명 + 위 가장자리 빛, 사진은 살짝 어둡게 + 글자 그림자 */
+   색은 App.uss 토큰만(G-04 무대 빛처럼 토큰에 없는 반투명은 그 자리 주석에 프로토 값). USS에 없는 것: 유리 흐림·카드 그림자 → 반투명 + 위 가장자리 빛 */
 
 .fr .unity-label {
     margin: 0;
@@ -220,12 +220,6 @@
     background-color: var(--glass-pressed);
 }
 
-/* ---- G-02 달리는 친구 없음 ---- */
-.fr-empty-card {
-    margin-top: 12px;
-    align-items: center;
-}
-
 .fr .ui-card > .unity-label {
     white-space: normal;
 }
@@ -255,6 +249,8 @@
 }
 
 .fr-chip--success { background-color: var(--status-success-bg); }
+.fr-chip--warn { border-top-width: 0; background-color: var(--status-warn-bg); }
+.fr .fr-chip--warn > .fr-chip-text { color: var(--text-warn); }
 .fr .fr-chip--success > .fr-chip-text { color: var(--text-success); }
 .fr-chip--live { background-color: var(--brand-accent); }
 .fr .fr-chip--live > .fr-chip-text {
@@ -270,103 +266,119 @@
     background-color: var(--text-on-accent);
 }
 
-/* ---- G-01 피드 카드: 머리 40 + 이름·몇 분 전 + 인증 칩, 아래 코스 사진 96(아래 왼쪽에 코스 이름·거리·시간) ---- */
-.fr-feed-card {
-    margin: 12px 0 0 0;
-    padding: 16px;
-    border-width: 1px;
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    border-radius: 20px;
-    background-color: var(--glass-fill);
-    -unity-text-align: upper-left;
-    transition-property: scale, background-color;
-    transition-duration: 0.15s;
-    transition-timing-function: ease-out;
-}
-
-.fr-feed-card:hover {
-    border-color: var(--glass-stroke);
-    border-top-color: var(--glass-edge);
-    background-color: var(--glass-fill);
-}
-
-.fr-feed-card:active {
-    scale: 0.98 0.98;
-    background-color: var(--glass-pressed);
-}
-
-.fr-feed-top {
-    flex-direction: row;
-    align-items: center;
-}
-
-.fr .fr-time {
-    font-size: 12px;
-    color: var(--text-secondary);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
-}
-
-/* 사진(미리보기 .photo): 코스 카드와 같은 CourseThumb. 아래 그라데이션 대신 사진을 조금 어둡게 + 글자 그림자 */
-.fr-feed-stats {
-    height: 96px;
-    margin-top: 12px;
-    padding: 10px 14px;
-    overflow: hidden;
-    border-radius: 20px;
-    border-width: 1px;
-    border-color: var(--glass-stroke);
-    background-color: var(--brand-night);
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/CourseThumb.png");
-    -unity-background-scale-mode: scale-and-crop;
-    -unity-background-image-tint-color: rgb(190, 196, 214);
-    justify-content: flex-end;
-}
-
-.fr .fr-feed-course {
-    font-size: 12px;
-    color: var(--hud-text-secondary);
-    text-shadow: 0 1px 4px rgba(5, 7, 15, 0.8);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
-}
-
-.fr .fr-feed-numbers {
-    margin-top: 2px;
-    font-size: 16px;
-    color: var(--hud-text);
-    text-shadow: 0 1px 4px rgba(5, 7, 15, 0.8);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
-}
-
 .fr .fr-hint {
     margin-top: 12px;
     -unity-text-align: middle-center;
 }
 
-.fr .fr-more {
-    margin: 12px 0 0 0;
+/* ---- G-01 나머지 친구 줄 오른쪽 꺾쇠(프로필로) ---- */
+.fr-row-chev {
+    margin-left: 8px;
 }
 
-/* ---- G-04 친구 없음: 유리 칸 300 안 러닝복 캐릭터 둘(임시 그림, 미리보기 set_lv2·4) ---- */
+/* ---- G-04 친구 없음(프로토 12/03 padMini slot, fx.css .mstage·.ms-*): 탭 바 위 남은 높이 가운데(조금 위)에 무대 300 + 안내 ---- */
 .fr-none {
     flex-grow: 1;
 }
 
-.fr-illust {
-    flex-direction: row;
-    height: 300px;
-    margin-top: 12px;
+.fr-none-body {
+    flex-grow: 1;
+    justify-content: center;
+    padding: 0 20px 24px 20px;
 }
 
-.fr-illust-char {
-    width: 110px;
-    height: 250px;
-    margin: 0 10px;
+/* 무대 칸 393×300(화면 끝까지), 그 안 장면 393×398.5를 위 −40에 두고 위 가운데 기준 0.9배 */
+.fr-pad {
+    flex-shrink: 0;
+    align-self: center;
+    width: 393px;
+    height: 300px;
+    margin-top: 8px;
+}
+
+.fr-pad-scene {
+    position: absolute;
+    left: 0;
+    top: -40px;
+    width: 393px;
+    height: 398.5px;
+    scale: 0.9 0.9;
+    transform-origin: center top;
+}
+
+/* 출발대 + 로켓(상준 렌더 pad3_base_v5 + pad3_rocket_v5) */
+.fr-pad-img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FriendsPad.png");
     -unity-background-scale-mode: scale-to-fit;
 }
 
-.fr-illust-char--a { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv2.png"); }
-.fr-illust-char--b { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/SetLv4.png"); }
+/* 빈 자리(출발대 왼쪽): 점선 타원 84×26(DashedBox) + 옅은 하늘색, 그 위 빛 60×112, 둥근 + 52 */
+.fr-pad-spot {
+    position: absolute;
+    left: 42.8px;
+    top: 247px;
+    width: 84px;
+    height: 26px;
+    border-radius: 13px;
+    background-color: var(--pad-spot);
+}
+
+.fr-pad-beam {
+    position: absolute;
+    left: 54.8px;
+    top: 140px;
+    width: 60px;
+    height: 112px;
+}
+
+/* 우주복 캐릭터(프로토는 3D 우주복 동작 묶음, 앱은 엄지 든 우주인 그림 AstroReady + 둥실) */
+.fr-pad-astro {
+    position: absolute;
+    left: 167px;
+    top: 65px;
+    width: 113px;
+    height: 229px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/AstroReady.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.fr-pad-add {
+    position: absolute;
+    left: 58.8px;
+    top: 156px;
+    width: 52px;
+    height: 52px;
+    margin: 0;
+    padding: 0;
+    border-width: 1px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    border-radius: 26px;
+    background-color: var(--glass-fill);
+    align-items: center;
+    justify-content: center;
+    transition-property: scale, background-color;
+    transition-duration: 0.15s;
+}
+
+.fr-pad-add:hover {
+    background-color: var(--glass-fill);
+}
+
+.fr-pad-add:active {
+    scale: 0.96 0.96;
+    background-color: var(--glass-pressed);
+}
+
+.fr-pad-add > .fr-plus {
+    width: 22px;
+    height: 22px;
+}
 
 .fr .fr-none-title {
     margin-top: 20px;
@@ -374,11 +386,6 @@
 
 .fr .fr-none-lead {
     margin-top: 8px;
-}
-
-/* 탭 바 위라 아래 여백은 작게 */
-.fr-foot {
-    padding-bottom: 12px;
 }
 
 .fr .ui-foot > .btn {

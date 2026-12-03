@@ -17,7 +17,7 @@ namespace Scrun.App
         public const string SheetNoteFirst = "목표를 정한 날부터 7일이 한 주예요.";
         public const string Save = "저장";
         public const string Cancel = "취소";
-        public const string CurrentLabel = "이번";
+        public const string CurrentLabel = "이번 주";
 
         public static bool HasGoal(WeeklyGoal g) => g?.TargetCount != null;
 
@@ -43,24 +43,32 @@ namespace Scrun.App
 
         public const float MinBar = 0.12f;
 
-        // 최근 8주 막대: 지난 주기(옛 것부터) + 이번. 이름은 1, 2, … , "이번"(Figma H-07)
+        // 최근 8주 막대: 지난 주기(옛 것부터) + 이번. 이름은 그 주 시작 날짜 "11/24", 이번은 "이번 주"
+        // (프로토 12/03, 12/2 상준 "가로 이름을 주 시작 날짜로". 서버 cycleStart는 날짜만이라 시간대 바꾸지 않음)
         public static List<Bar> Bars(WeeklyGoal g)
         {
             var bars = new List<Bar>();
             if (!HasGoal(g)) return bars;
-            int i = 1;
             foreach (var c in g.History ?? new List<WeeklyGoalCycle>())
             {
                 bars.Add(new Bar
                 {
                     Height = Ratio(c.DoneCount, c.TargetCount),
                     Kind = c.DoneCount >= c.TargetCount ? BarKind.Achieved : BarKind.Missed,
-                    Label = (i++).ToString(),
+                    Label = $"{c.CycleStart.Month}/{c.CycleStart.Day}",
                 });
             }
             bars.Add(new Bar { Height = Ratio(g.DoneCount, g.TargetCount ?? 0), Kind = BarKind.Current, Label = CurrentLabel });
             return bars;
         }
+
+        // 막대 칸 제목 "최근 3주"(지난 주기 + 이번, 많아야 8)와 아래 안내(8주가 안 차면 한 줄 더)
+        public static string BarsTitle(WeeklyGoal g) => $"최근 {Bars(g).Count}주";
+
+        public const string Legend = "구슬이 달린 파란 막대는 달성, 연한 막대는 미달성,\n하늘색은 이번 주 진행 중";
+        public const string LegendFew = "기록이 쌓이면 최근 8주까지 보여요.\n" + Legend;
+
+        public static string BarsLegend(WeeklyGoal g) => Bars(g).Count < 8 ? LegendFew : Legend;
 
         static float Ratio(int done, int target) =>
             target <= 0 ? MinBar : Math.Max(MinBar, Math.Min(1f, done / (float)target));

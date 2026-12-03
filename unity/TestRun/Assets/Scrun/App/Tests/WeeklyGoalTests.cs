@@ -41,7 +41,11 @@ namespace Scrun.App.Tests
         {
             var bars = WeeklyGoalText.Bars(Goal(3, 1, null, (3, 3), (2, 1), (3, 0)));
             Assert.AreEqual(4, bars.Count);
-            Assert.AreEqual(new[] { "1", "2", "3", "이번" }, bars.ConvertAll(b => b.Label).ToArray());
+            Assert.AreEqual(new[] { "10/27", "11/3", "11/10", "이번 주" }, bars.ConvertAll(b => b.Label).ToArray(), "주 시작 날짜(프로토 12/03)");
+            Assert.AreEqual("최근 4주", WeeklyGoalText.BarsTitle(Goal(3, 1, null, (3, 3), (2, 1), (3, 0))));
+            StringAssert.StartsWith("기록이 쌓이면", WeeklyGoalText.BarsLegend(Goal(3, 1)), "8주가 안 차면 안내 한 줄 더");
+            var eight = Goal(3, 1, null, (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3), (3, 3));
+            Assert.AreEqual(WeeklyGoalText.Legend, WeeklyGoalText.BarsLegend(eight));
             Assert.AreEqual(WeeklyGoalText.BarKind.Achieved, bars[0].Kind);
             Assert.AreEqual(1f, bars[0].Height, 1e-4f);
             Assert.AreEqual(WeeklyGoalText.BarKind.Missed, bars[1].Kind);
@@ -85,8 +89,8 @@ namespace Scrun.App.Tests
             Assert.AreEqual("/ 3회", s.Root.Q<Label>("of").text);
             var dots = s.Root.Q("dots");
             Assert.AreEqual(3, dots.childCount);
-            Assert.IsTrue(dots[1].ClassListContains("wg-dot--done"));
-            Assert.IsFalse(dots[2].ClassListContains("wg-dot--done"));
+            Assert.IsTrue(dots[1].ClassListContains("ui-orb--done"));
+            Assert.IsTrue(dots[2].ClassListContains("ui-orb--next"), "바로 다음 칸은 점선 원");
             Assert.AreEqual("다음 주부터 주 4회", s.Root.Q<Label>("next").text);
             Assert.AreEqual(3, s.Root.Q("bars").childCount, "지난 2 + 이번");
             Assert.AreEqual(WeeklyGoalText.Change, s.Root.Q<Button>("action").text);

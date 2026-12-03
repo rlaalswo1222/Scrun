@@ -9,7 +9,7 @@ namespace Scrun.App
     {
         VisualElement content, weekCard, empty, barsCard, dots, bars;
         StateView state;
-        Label done, of, next;
+        Label done, of, next, barsTitle, barsLegend;
         Button action;
         WeeklyGoal goal;
         bool loading;
@@ -31,6 +31,8 @@ namespace Scrun.App
             barsCard = Q<VisualElement>("bars-card");
             dots = Q<VisualElement>("dots");
             bars = Q<VisualElement>("bars");
+            barsTitle = Q<Label>("bars-title");
+            barsLegend = Q<Label>("bars-legend");
             state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "주간 목표를 불러오지 못했어요").Padded();
             done = Q<Label>("done");
             of = Q<Label>("of");
@@ -82,21 +84,13 @@ namespace Scrun.App
 
             done.text = WeeklyGoalText.Done(goal);
             of.text = WeeklyGoalText.Of(goal);
-            dots.Clear();
-            int filled = WeeklyGoalText.Filled(goal);
-            for (int i = 0; i < WeeklyGoalText.Dots(goal); i++)
-            {
-                var dot = new VisualElement { pickingMode = PickingMode.Ignore };
-                dot.AddToClassList("wg-dot");
-                bool on = i < filled;
-                dot.EnableInClassList("wg-dot--done", on);
-                if (on) dot.Add(UiExtensions.Text("✓", "wg-dot-mark"));
-                dots.Add(dot);
-            }
+            Orbs.Fill(dots, WeeklyGoalText.Dots(goal), WeeklyGoalText.Filled(goal), 30f); // 프로토 12/03 orbs(n, done, 30)
             string line = WeeklyGoalText.NextLine(goal);
             next.SetVisible(line != null);
             next.text = line ?? "";
 
+            barsTitle.text = WeeklyGoalText.BarsTitle(goal);
+            barsLegend.text = WeeklyGoalText.BarsLegend(goal);
             bars.Clear();
             foreach (var b in WeeklyGoalText.Bars(goal))
             {
@@ -109,6 +103,12 @@ namespace Scrun.App
                 bar.EnableInClassList("wg-bar--achieved", b.Kind == WeeklyGoalText.BarKind.Achieved);
                 bar.EnableInClassList("wg-bar--current", b.Kind == WeeklyGoalText.BarKind.Current);
                 bar.style.height = Length.Percent(b.Height * 100f);
+                if (b.Kind == WeeklyGoalText.BarKind.Achieved) // 달성 막대 위에 구슬(프로토 12/03 orb_done, 홈 궤도와 같은 그림)
+                {
+                    var orb = new VisualElement { pickingMode = PickingMode.Ignore };
+                    orb.AddToClassList("wg-bar-orb");
+                    bar.Add(orb);
+                }
                 track.Add(bar);
                 col.Add(track);
                 col.Add(UiExtensions.Text(b.Label, "wg-bar-label"));

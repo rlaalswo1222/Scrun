@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -144,27 +145,45 @@ namespace Scrun.App
 
         // ---- 줄 ----
 
-        // G-01 지금 달리는 친구 줄: "3.2km 달리는 중 · 노을 호수 한 바퀴"
-        public static string RunningLine(RunningFriend f) =>
-            string.IsNullOrEmpty(f.CourseName) ? $"{KmShort(f.DistanceM)} 달리는 중" : $"{KmShort(f.DistanceM)} 달리는 중 · {f.CourseName}";
+        // G-01 달리는 친구 줄은 거리만 "3.2km 달리는 중"(코스 이름은 같이 달리기 시트·코스 목록에, 프로토 12/03)
+        public static string RunningShort(RunningFriend f) => $"{KmShort(f.DistanceM)} 달리는 중";
 
-        // G-10 관리 줄: 달리는 중이면 거리, 아니면 마지막 러닝 때. 기록이 없으면 임시 문구(상준)
+        // G-01 "친구 7"
+        public static string CountTitle(int n) => $"친구 {Math.Max(0, n)}";
+
+        // G-01 아래쪽: 지금 달리지 않는 친구(달리는 친구 목록에 없는 친구), 마지막 러닝이 최근인 순, 기록 없는 친구는 끝(이름 순)
+        public static List<Friend> NotRunningByLastRun(IEnumerable<Friend> friends, IEnumerable<RunningFriend> running)
+        {
+            var ids = new HashSet<string>();
+            if (running != null) foreach (var r in running) if (r != null) ids.Add(r.UserId);
+            var rest = new List<Friend>();
+            if (friends != null) foreach (var f in friends) if (f != null && !ids.Contains(f.UserId)) rest.Add(f);
+            rest.Sort((a, b) =>
+            {
+                if (a.LastRunAt.HasValue != b.LastRunAt.HasValue) return a.LastRunAt.HasValue ? -1 : 1;
+                if (a.LastRunAt.HasValue && a.LastRunAt != b.LastRunAt) return b.LastRunAt.Value.CompareTo(a.LastRunAt.Value);
+                return string.CompareOrdinal(a.Nickname, b.Nickname);
+            });
+            return rest;
+        }
+
+        // G-10 줄: 달리는 중이면 거리, 아니면 마지막 러닝 때
         public static string StatusLine(Friend f, DateTime nowUtc, TimeZoneInfo zone = null)
         {
             if (f.RunningNow) return f.RunningDistanceM is int m ? $"{KmShort(m)} 달리는 중" : "달리는 중";
-            if (f.LastRunAt is DateTime at) return Ago(at, nowUtc, zone) + " 러닝";
-            return "아직 러닝 기록이 없어요";
+            return LastRunLine(f, nowUtc, zone);
         }
+
+        // G-01 아래쪽 줄 "20분 전 러닝". 친구 목록의 RunningNow는 보지 않음: 줄을 나누는 건 15초마다 다시 받는 달리는 친구 목록이라
+        // 막 끝낸 친구가 아래로 내려왔는데 글자만 "달리는 중"으로 남지 않게(프로토 lastTxt도 마지막 러닝만). 기록이 없으면 임시 문구(상준)
+        public static string LastRunLine(Friend f, DateTime nowUtc, TimeZoneInfo zone = null) =>
+            f.LastRunAt is DateTime at ? Ago(at, nowUtc, zone) + " 러닝" : "아직 러닝 기록이 없어요";
 
         // 남과 비교는 인증 기록만(중간발표 피드백 3순위, 계획 0078): 친구 기록의 거리·시간·페이스는 인증 완료일 때만.
         // 인증 대기·미인증은 카드는 보이고 숫자 자리에 이 문구(임시, 상준 확인). 서버는 숫자를 그대로 줌(옛 앱이 null을 못 읽음)
         public const string HiddenStats = "인증한 러닝만 기록이 보여요";
         public const string HiddenKm = "기록 비공개";
         public static bool ShowsStats(FriendRun r) => RunResultText.IsVerified(r.Verification);
-
-        // G-01 피드 카드 아래 "3.51km  ·  33:02"
-        public static string RunStats(FriendRun r) =>
-            ShowsStats(r) ? $"{Km(r.DistanceM)}  ·  {Duration(r.DurationS)}" : HiddenStats;
 
         // G-09 최근 러닝 큰 글자 "3.51km"
         public static string RecordKm(FriendRun r) => ShowsStats(r) ? Km(r.DistanceM) : HiddenKm;
