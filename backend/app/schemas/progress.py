@@ -2,7 +2,7 @@ from typing import Optional
 
 from pydantic import Field
 
-from ..core.model import CamelModel
+from ..core.model import CamelModel, UtcDatetime
 
 
 class Impact(CamelModel):
@@ -10,6 +10,17 @@ class Impact(CamelModel):
     name: str
     unlock_at_count: int = Field(description="이 인증 횟수에 자동 해금")
     unlocked: bool
+
+
+class RunTotals(CamelModel):
+    """끝난 기록 전체 누적(기록 탭 F-01). 기록 목록(GET /runs)과 같은 기록·같은 값이라 미인증·인증 대기도 포함.
+    레벨·인증 마크는 인증 완료만 쓰니 xpM·verifiedCount와 다를 수 있음."""
+
+    runs: int = Field(description="끝난 기록 수(인증 대기·완료·미인증)")
+    distance_m: int = Field(description="공식 거리 합(m)")
+    duration_s: int = Field(description="공식 시간 합(초)")
+    first_started_at: Optional[UtcDatetime] = Field(default=None, description="가장 처음 시작한 기록의 시작 시각. 기록이 없으면 null")
+    last_started_at: Optional[UtcDatetime] = Field(default=None, description="가장 최근 시작한 기록의 시작 시각. 기록이 없으면 null")
 
 
 class Progress(CamelModel):
@@ -23,6 +34,7 @@ class Progress(CamelModel):
     selected_impact_id: Optional[str] = None
     level_starts_m: list[int] = Field(default_factory=list,
                                       description="레벨별 시작 경험치(m, Lv.1 = 0부터). 결과 화면 경험치 바·레벨 표가 서버 임계값을 그대로 쓰게")
+    totals: RunTotals = Field(description="끝난 기록 전체 누적(미인증 포함, 기록 탭 F-01)")
 
 
 class ImpactSelect(CamelModel):

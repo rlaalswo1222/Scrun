@@ -37,7 +37,9 @@ def rewards(runId: str, request: Request, user: User = Depends(current_user), db
 @router.get("/users/me/progress", summary="레벨·인증 마크",
             description=f"화면 H-02, H-03, H-04, B-01 · BL-34, BL-33, BL-35, 계획 0048. 경험치 = 인증 완료 기록의 누적 거리(줄지 않음), "
             f"레벨 임계값 {LEVELS} km(서버 설정 GROWTH_LEVEL_M), 러닝복 단계 = min(레벨, {POLICY.outfit_stages}). 마지막 레벨이면 "
-            "nextLevelAtM·nextLevelRemainingM은 null. 임팩트는 목록이 정해지기 전(11/24 이후)이라 빈 목록",
+            "nextLevelAtM·nextLevelRemainingM은 null. 임팩트는 목록이 정해지기 전(11/24 이후)이라 빈 목록. "
+            "totals는 기록 탭(F-01, 계획 0091) 누적: 기록 목록(GET /runs)과 같은 끝난 기록 전체(미인증·인증 대기 포함)의 "
+            "횟수·공식 거리·시간 합과 첫·마지막 시작 시각(없으면 null)",
             response_model=Envelope[Progress], responses=error_responses(*AUTH))
 def progress(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
     return ok(request, progress_payload(db, user.id))

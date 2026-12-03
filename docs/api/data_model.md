@@ -276,8 +276,8 @@ R = 읽기, W = 쓰기. (노션 API 명세 42개)
 | GET /v1/runs/{runId}/ghost | R runs, run_samples |
 | POST /v1/runs/{runId}/verification/device·skip (device는 뒤 검증도 같은 표를 씀) | W verifications, runs · run_rewards, user_progress(잠금), user_impacts, R weekly_goals (성장 반영, 계획 0048. 마감으로 닫는 목록 조회도 같음) |
 | GET /v1/runs/{runId}/rewards | R run_rewards, impacts |
-| GET /v1/users/me/progress | R user_progress, impacts, user_impacts |
-| PUT /v1/users/me/impact | W user_progress · R user_impacts |
+| GET /v1/users/me/progress | R user_progress, impacts, user_impacts, runs (totals: 끝난 기록 누적 집계, 계획 0091) |
+| PUT /v1/users/me/impact | W user_progress · R user_impacts, runs (응답이 progress와 같은 모양) |
 | POST /v1/friends | R users(friend_code) · W friendships, friend_code_failures |
 | GET /v1/friends | R friendships, users, runs (+ 실시간 방) |
 | GET /v1/friends/running | R friendships, users, courses (+ 실시간 방) |
