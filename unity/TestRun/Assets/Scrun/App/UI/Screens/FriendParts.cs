@@ -10,11 +10,29 @@ namespace Scrun.App
         // 동그란 머리(Head). 프로필 그림이 아직 없어(아바타는 BL-33) 닉네임 첫 글자. live면 아래 LIVE(Live pill)
         public static VisualElement Head(string nickname, int size = 46, bool live = false)
         {
+            var head = HeadShell(size);
+            head.Add(UiExtensions.Text(Initial(nickname), "fr-head-mark"));
+            if (live) head.Add(UiExtensions.Text("LIVE", "fr-live-pill"));
+            return head;
+        }
+
+        // 페이스 봇 머리(계획 0093 3번): 봇 이름은 다 "페이스 6:40" 꼴이라 첫 글자 머리가 모두 "페"였음 → 속도계 아이콘, 바탕도 사람과 다르게.
+        // 지금은 기록 상세에서만 써서 모양(.fr-head--bot·.fr-head-icon)은 RunResult.uss
+        public static VisualElement BotHead(int size = 46)
+        {
+            var head = HeadShell(size);
+            head.AddToClassList("fr-head--bot");
+            var icon = new VisualElement { pickingMode = PickingMode.Ignore };
+            icon.AddToClassList("fr-head-icon");
+            head.Add(icon);
+            return head;
+        }
+
+        static VisualElement HeadShell(int size)
+        {
             var head = new VisualElement { pickingMode = PickingMode.Ignore };
             head.AddToClassList("fr-head");
             if (size != 46) head.AddToClassList("fr-head--" + size);
-            head.Add(UiExtensions.Text(Initial(nickname), "fr-head-mark"));
-            if (live) head.Add(UiExtensions.Text("LIVE", "fr-live-pill"));
             return head;
         }
 

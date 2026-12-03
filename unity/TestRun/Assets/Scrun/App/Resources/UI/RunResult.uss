@@ -155,6 +155,18 @@
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
+/* 페이스 봇 머리(FriendParts.BotHead, 계획 0093 3번): 이름 첫 글자 대신 속도계, 바탕은 옅은 브랜드 색 */
+.fr-head--bot {
+    background-color: var(--brand-primary-subtle);
+}
+
+.fr-head-icon {
+    width: 15px;
+    height: 15px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/gauge-line.svg");
+    -unity-background-image-tint-color: var(--text-brand);
+}
+
 /* 두 번째 머리부터 겹침(UI Toolkit은 :first-child를 몰라서 코드가 붙임) */
 .rr-head--overlap {
     margin-left: -8px;

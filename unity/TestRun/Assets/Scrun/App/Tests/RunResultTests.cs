@@ -163,6 +163,18 @@ namespace Scrun.App.Tests
             Assert.AreEqual("인증 완료", s.Root.Q<Label>("chip-text").text);
             Assert.AreEqual("3.0km", s.Root.Q<Label>("goal").text);
             Assert.IsTrue(Shown("companions") && Shown("share"));
+            Assert.AreEqual("비", s.Root.Q("companion-heads")[0].Q<Label>().text);
+
+            // 봇은 속도계 머리(계획 0093 3번: 봇 이름이 다 "페이스 …"라 첫 글자 머리가 모두 "페")
+            d.Companions.Add(new Companion { Nickname = "페이스 6:40", Kind = "BOT" });
+            d.Companions.Add(new Companion { Nickname = "페이스 7:30", Kind = "BOT" });
+            s.Show(d);
+            var heads = s.Root.Q("companion-heads");
+            Assert.AreEqual(3, heads.childCount);
+            Assert.IsFalse(heads[0].ClassListContains("fr-head--bot"), "친구 먼저");
+            Assert.IsTrue(heads[1].ClassListContains("fr-head--bot") && heads[2].ClassListContains("fr-head--bot"));
+            Assert.IsNull(heads[1].Q<Label>(), "글자 없음");
+            d.Companions.RemoveRange(1, 2);
             Assert.IsFalse(Shown("note"));
             Assert.IsFalse(Shown("unit-note"), "인증 완료면 숫자 아래 줄 없음");
             Assert.IsFalse(Shown("graph-card"), "E-12엔 속도 그래프 없음(12/2 상준)");

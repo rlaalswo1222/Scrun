@@ -201,7 +201,7 @@ namespace Scrun.App
             int i = 0;
             foreach (var c in RunResultText.Ordered(d.Companions).Take(3))
             {
-                var head = FriendParts.Head(c.Nickname, 40);
+                var head = c.Kind == "BOT" ? FriendParts.BotHead(40) : FriendParts.Head(c.Nickname, 40);
                 if (i++ > 0) head.AddToClassList("rr-head--overlap");
                 heads.Add(head);
             }
