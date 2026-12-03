@@ -68,6 +68,7 @@ namespace Scrun.App
         void Init()
         {
             var root = doc.rootVisualElement;
+            KoreanLineBreak.Install(root);
             safeArea = root.Q("safe-area");
             appRoot = root.Q("app-root");
             tabBar = root.Q("tab-bar");
