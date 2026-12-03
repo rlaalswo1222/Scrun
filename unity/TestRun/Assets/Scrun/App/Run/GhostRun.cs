@@ -108,6 +108,9 @@ namespace Scrun.App
         // D-02 요약 둘째 줄 "5.1km · 31:20"
         public static string Summary(RunSummary r) => FriendText.KmShort(r.DistanceM) + " · " + FriendText.Duration(r.DurationS);
 
+        // D-02 고른 기록 한 줄: "12.01 (월) · 3.0km · 25:00"(프로토 12/03, 폰 시간대 날짜)
+        public static string Picked(RunSummary r) => MyText.DateWithDay(r.StartedAt) + " · " + Summary(r);
+
         // D-03 줄 아래 "31:20 · 평균 6'08"/km"
         public static string Detail(RunSummary r)
         {

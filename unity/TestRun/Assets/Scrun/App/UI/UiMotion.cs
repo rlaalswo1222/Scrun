@@ -12,6 +12,7 @@ namespace Scrun.App
     //  - CountUp: 숫자가 0에서 올라감(1초)
     //  - Wiggle: 지금 탭을 다시 누르면 아이콘이 흔들림(400ms, fx.css tbWig), ScrollToTop: 목록 맨 위로(250ms)
     //  - Ping: 친구 탭 LIVE 배지 둘레가 퍼지며 사라짐(1.8초마다, fx.css tbPing)
+    //  - Ring·CountBeat: D-08 고리 퍼짐, D-09 카운트다운 숫자(ui.css ring·count, 계획 0091)
     // 모두 그 요소가 패널에서 떨어지면 멈춘다(화면이 없어지면 따라 없어짐)
     public static class UiMotion
     {
@@ -97,7 +98,9 @@ namespace Scrun.App
         }
 
         // 0 → −12° → 9° → −5° → 0, 400ms(fx.css tbWig). CSS처럼 ease-out은 키프레임 구간마다 건다.
-        // 연타하면 앞 움직임을 멈추고 처음부터(돌려준 것을 다음 호출에 넘김)
+        // 연타하면 앞 움직임을 멈추고 처음부터(돌려준 것을 다음 호출에 넘김).
+        // 돌려주는 움직임은 KeepAlive: 안 하면 끝날 때 Unity가 재활용해 다음 호출의 Stop()이 InvalidOperationException
+        // (0.4초 넘게 두고 같은 탭을 다시 누르면 흔들림·맨 위로가 둘 다 안 됐음, 12/03 계획 0091 PR 2에서 찾음)
         public static ValueAnimation<float> Wiggle(VisualElement el, ValueAnimation<float> previous = null)
         {
             previous?.Stop();
@@ -109,7 +112,7 @@ namespace Scrun.App
                         : t < 0.75f ? Mathf.Lerp(9f, -5f, EaseOut((t - 0.5f) / 0.25f))
                         : Mathf.Lerp(-5f, 0f, EaseOut((t - 0.75f) / 0.25f));
                 e.style.rotate = new Rotate(new Angle(a, AngleUnit.Degree));
-            }).Ease(Easing.Linear).OnCompleted(() => el.style.rotate = StyleKeyword.Null);
+            }).Ease(Easing.Linear).OnCompleted(() => el.style.rotate = StyleKeyword.Null).KeepAlive();
         }
 
         // 스크롤을 맨 위로 부드럽게(250ms ease-out). 이미 맨 위면 그대로. 연타하면 앞 움직임을 멈추고 지금 자리에서 다시
@@ -120,7 +123,7 @@ namespace Scrun.App
             var from = scroll.scrollOffset;
             if (from.y <= 0.5f) return null;
             return scroll.experimental.animation.Start(0f, 1f, 250, (e, t) =>
-                scroll.scrollOffset = new Vector2(from.x, Mathf.Lerp(from.y, 0f, t))).Ease(EaseOut);
+                scroll.scrollOffset = new Vector2(from.x, Mathf.Lerp(from.y, 0f, t))).Ease(EaseOut).KeepAlive();
         }
 
         // 1.8초마다 둘레가 1 → 1.7배로 퍼지며 .7 → 0(fx.css tbPing). 돌려준 것을 Pause·Resume으로 멈추고 다시 켬
@@ -137,6 +140,54 @@ namespace Scrun.App
                 el.style.scale = new Scale(new Vector3(s, s, 1f));
                 el.style.opacity = Mathf.Lerp(0.7f, 0f, k);
             }).Every(33).Until(() => el.panel == null);
+        }
+
+        // 고리가 1.8초마다 .85 → 1.15배로 퍼지며 .9 → 0(ui.css .pulse ring, D-08 달림 인식 대기). delaySec만큼 늦게 도는 둘째 고리(.p2 .6초).
+        // 돌려준 것을 Pause·Resume으로 멈추고 다시 켬. 요소가 패널에서 떨어지면 더 돌지 않음(떨어진 요소의 예약은 실행되지 않고 요소와 같이 버려짐)
+        public static IVisualElementScheduledItem Ring(VisualElement el, float delaySec = 0f)
+        {
+            if (el == null) return null;
+            float start = Time.realtimeSinceStartup + delaySec;
+            return el.schedule.Execute(() =>
+            {
+                float t = Time.realtimeSinceStartup - start;
+                if (t < 0f) return; // 늦게 시작하는 고리는 그동안 제자리(.9)
+                float k = EaseOut((t / 1.8f) % 1f);
+                float s = Mathf.Lerp(0.85f, 1.15f, k);
+                el.style.scale = new Scale(new Vector3(s, s, 1f));
+                el.style.opacity = Mathf.Lerp(0.9f, 0f, k);
+            }).Every(33).Until(() => el.panel == null);
+        }
+
+        // 카운트다운 숫자 한 번(1초, ui.css count): 1.6배에서 들어와 1로(0–25%), 그대로(–80%), 줄며 사라짐(.85, –100%).
+        // 숫자가 바뀔 때마다 부름(앞 움직임은 멈추고 처음부터, 돌려준 것을 다음 호출에 넘김)
+        public static ValueAnimation<float> CountBeat(VisualElement el, ValueAnimation<float> previous = null, int ms = 1000)
+        {
+            previous?.Stop();
+            if (el == null) return null;
+            return el.experimental.animation.Start(0f, 1f, ms, (e, t) =>
+            {
+                float s, o;
+                if (t < 0.25f)
+                {
+                    float k = EaseOut(t / 0.25f);
+                    s = Mathf.Lerp(1.6f, 1f, k);
+                    o = k;
+                }
+                else if (t < 0.8f)
+                {
+                    s = 1f;
+                    o = 1f;
+                }
+                else
+                {
+                    float k = EaseOut((t - 0.8f) / 0.2f);
+                    s = Mathf.Lerp(1f, 0.85f, k);
+                    o = 1f - k;
+                }
+                e.style.scale = new Scale(new Vector3(s, s, 1f));
+                e.style.opacity = o;
+            }).Ease(Easing.Linear).KeepAlive();
         }
 
         // 숫자가 from에서 to로 올라감(format이 글자로). 1초, ease-out

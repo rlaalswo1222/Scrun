@@ -11,7 +11,7 @@
             <!-- 공통 상태(계획 0056): 프로필·숫자를 처음 받는 동안 스켈레톤, 실패하면 여기에. 메뉴(설정·로그아웃)는 그대로 씀 -->
             <ui:VisualElement name="state" />
             <ui:Button name="profile" class="my-profile">
-                <ui:VisualElement name="set" class="my-profile-set my-set--1" picking-mode="Ignore" />
+                <ui:VisualElement name="set" class="my-profile-set ui-outfit--1" picking-mode="Ignore" />
                 <ui:VisualElement name="head" class="my-profile-head" picking-mode="Ignore" />
                 <ui:VisualElement class="my-profile-text" picking-mode="Ignore">
                     <ui:Label name="name" class="ui-heading my-name" picking-mode="Ignore" />

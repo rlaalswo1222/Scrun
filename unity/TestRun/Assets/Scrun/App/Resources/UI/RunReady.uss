@@ -1,6 +1,6 @@
-/* 센서 확인(D-07)·달림 인식 대기(D-08)·카운트다운(D-09)·센서 실패(I-01) 모양. 계획 0035.
-   Figma "SCRUN" 와이어프레임(가로 852×393) 기준. 색·글자 크기는 App.uss 변수, 칩·동그란 버튼은 Course.uss,
-   단계 틀(.setup-step)·제목(.setup-title)·그림 자리(.art-slot)는 RunSetup.uss. USS에 없는 것: 그림자, 줄 높이, 흐림(MapBackdrop) */
+/* 센서 확인(D-07)·달림 인식 대기(D-08)·카운트다운(D-09)·센서 실패(I-01) 모양. 계획 0035, 모양은 프로토 12/03판(계획 0091 PR 2).
+   단계 틀(.setup-step·.step-box·.step-head·.step-panel·.step-side·.step-cta)·동그란 버튼(.step-circ)은 RunSetup.uss.
+   움직임(고리 퍼짐·숫자 바뀜)은 C#(UiMotion.Ring·CountBeat). USS에 없는 것: 그림자, 줄 높이, 흐림(MapBackdrop) */
 
 .run-ready {
     position: absolute;
@@ -10,253 +10,303 @@
     bottom: 0;
 }
 
-/* ---- D-07 센서 확인 ---- */
-.check-body {
-    flex-grow: 1;
-    flex-direction: row;
-    align-items: center;
-    margin-top: var(--space-3);
-}
-
+/* ---- D-07 센서 확인: 왼쪽 판 줄 넷(높이 52, 사이 구분선), 오른쪽 제목 + 이어폰 그림 ---- */
 .check-card {
-    width: 470px;
-    padding: var(--space-3) var(--space-4);
+    height: auto;
+    padding: 4px 16px;
 }
 
 .check-row {
     flex-direction: row;
     align-items: center;
-    height: 50px;
+    min-height: 56px;
+    border-top-width: 1px;
+    border-top-color: var(--glass-divider);
+}
+
+.check-row--first {
+    border-top-width: 0;
 }
 
 .check-icon {
     width: 36px;
     height: 36px;
-    margin-right: var(--space-3);
+    flex-shrink: 0;
     border-radius: 18px;
-    background-color: var(--color-primary-soft);
-    align-items: center;
-    justify-content: center;
+    background-color: var(--bg-subtle);
+    -unity-background-image-tint-color: var(--icon-brand);
+    -unity-background-scale-mode: scale-to-fit;
+    background-size: 17px 17px;   /* 선 아이콘이 상자를 꽉 채움 → 미리보기 20(여백 포함)과 같은 크기 */
 }
 
-.check-icon-img {
-    width: 20px;
-    height: 20px;
-}
-
-.icon-motion { background-image: url("project://database/Assets/Scrun/App/UI/Icons/perm-motion.svg"); }
-.icon-headphone { background-image: url("project://database/Assets/Scrun/App/UI/Icons/perm-headphone.svg"); }
-.icon-clock { background-image: url("project://database/Assets/Scrun/App/UI/Icons/icon-clock.svg"); }
-.icon-wifi { background-image: url("project://database/Assets/Scrun/App/UI/Icons/icon-wifi.svg"); }
+.icon-activity { background-image: url("project://database/Assets/Scrun/App/UI/Icons/activity-line.svg"); }
+.icon-headphones { background-image: url("project://database/Assets/Scrun/App/UI/Icons/headphones-line.svg"); }
+.icon-gauge { background-image: url("project://database/Assets/Scrun/App/UI/Icons/gauge-line.svg"); }
+.icon-wifi { background-image: url("project://database/Assets/Scrun/App/UI/Icons/wifi-line.svg"); }
 
 .check-text {
-    flex-grow: 1;
-    flex-shrink: 1;
+    margin: 0 8px 0 12px;
 }
 
-.course .check-name {
-    font-size: var(--font-size-body);
-    color: var(--color-text);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
-}
-
-.course .check-sub {
-    margin-top: 2px;
-    font-size: var(--font-size-caption);
-    color: var(--color-body);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
-}
-
-/* 상태 칩(Chip/Success·회색·주황). 버튼이지만 "다시 시도"일 때만 눌림 */
-.check-chip {
+/* 상태 칩(Space.uss .ui-chip). 버튼이지만 "다시 시도"일 때만 눌림 */
+.run-ready .check-chip {
     margin: 0;
-    padding: 5px 12px;
-    border-width: 0;
-    border-radius: 14px;
-    font-size: var(--font-size-caption);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+    align-self: center;
+    border-width: 0;   /* Button 기본 테 없앰(확인 중 칩은 .ui-chip 위 가장자리 빛만) */
+    border-top-width: 1px;
 }
 
-.check-chip--ok,
-.check-chip--ok:hover,
-.check-chip--ok:active {
-    background-color: var(--color-success-soft);
-    color: var(--color-success);
+.run-ready .check-chip:hover {
+    background-color: var(--glass-control);
 }
 
-.check-chip--pending,
-.check-chip--pending:hover,
-.check-chip--pending:active,
-.check-chip--fallback,
-.check-chip--fallback:hover,
-.check-chip--fallback:active {
-    background-color: var(--color-surface-2);
-    color: var(--color-body);
+.run-ready .check-chip--ok,
+.run-ready .check-chip--ok:hover {
+    border-top-width: 0;
+    background-color: var(--status-success-bg);
+    color: var(--text-success);
 }
 
-.check-chip--failed,
-.check-chip--failed:hover,
-.check-chip--failed:active {
-    background-color: rgba(255, 176, 32, 0.18);
-    color: #B26A00;
+.run-ready .check-chip--fallback,
+.run-ready .check-chip--fallback:hover {
+    border-width: 1px;
+    border-color: var(--border-strong);
+    background-color: var(--bg-muted);
+    color: var(--text-secondary);
 }
 
-.check-art-card {
-    width: 190px;
-    height: 230px;
-    margin-left: var(--space-6);
-    padding: 0;
-    border-radius: var(--space-5);
-    background-color: var(--color-surface);
-    overflow: hidden;
+.run-ready .check-chip--failed,
+.run-ready .check-chip--failed:hover {
+    border-top-width: 0;
+    background-color: var(--status-warn-bg);
+    color: var(--text-warn);
+}
+
+.run-ready .check-title {
+    color: var(--hud-text);
+}
+
+.check-ill {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 44px;
+    height: 126px;
 }
 
 .check-art {
-    flex-grow: 1;
-    border-radius: 0;
+    width: 100%;
+    height: 118px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/GuideEarbuds.png");
 }
 
-.check-next {
-    align-self: flex-start;
-}
-
-/* ---- D-08 달림 인식 대기 ---- */
-.wait-chips {
-    position: absolute;
-    left: var(--space-6);
-    top: var(--space-5);
-    align-items: flex-start;
-}
-
-.course Label.wait-chip {
-    margin: 0 0 var(--space-2) 0;
-    padding: 5px 12px;
-}
-
+/* ---- D-08 달림 인식 대기: 위 가운데 제목, 왼쪽 위 X 아래 칩 세로로, 가운데 고리 200 ---- */
 .wait-center {
-    flex-grow: 1;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 20px;
     align-items: center;
 }
 
-.course .wait-title {
+.run-ready .wait-title {
+    color: var(--hud-text);
     -unity-text-align: upper-center;
 }
 
-.course .wait-lead {
-    margin-top: var(--space-3);
-    font-size: var(--font-size-body-sm);
-    color: rgba(255, 255, 255, 0.9);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+.run-ready .wait-lead {
+    margin-top: 8px;
+    -unity-text-align: upper-center;
+}
+
+.wait-chips {
+    position: absolute;
+    left: 0;
+    top: 74px;
+    align-items: flex-start;
+}
+
+.run-ready .wait-chip {
+    margin-top: 8px;
+    height: 28px;
+    padding: 0 12px;
+    background-color: var(--hud-card);
+    color: var(--hud-text);
+    font-size: 13px;
+}
+
+/* 고리(프로토 .pulse: 안쪽 3px 시안 테) 바깥 200, 안쪽 148. 화면 가운데, 위 188 */
+.wait-stage {
+    position: absolute;
+    top: 188px;
+    left: 50%;
+    width: 200px;
+    height: 200px;
+    margin-left: -100px;
 }
 
 .wait-ring {
+    position: absolute;
     border-width: 3px;
-    border-color: var(--color-lime);
-    align-items: center;
-    justify-content: center;
+    border-color: var(--brand-accent);
+    opacity: 0.9;
 }
 
 .wait-ring--outer {
-    width: 250px;
-    height: 250px;
-    margin-top: var(--space-3);
-    border-radius: 125px;
+    left: 0;
+    top: 0;
+    width: 200px;
+    height: 200px;
+    border-radius: 100px;
 }
 
 .wait-ring--inner {
-    width: 190px;
-    height: 190px;
-    border-radius: 95px;
+    left: 26px;
+    top: 26px;
+    width: 148px;
+    height: 148px;
+    border-radius: 74px;
 }
 
+/* 가운데 캐릭터 100×150(지금 러닝복 단계, 그림은 Space.uss .ui-outfit--N) */
 .wait-art {
-    width: 90px;
+    position: absolute;
+    left: 50px;
+    top: 24px;
+    width: 100px;
     height: 150px;
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/CharacterStand.png");
     -unity-background-scale-mode: scale-to-fit;
 }
 
-/* X(D-07·D-08·I-01 → D-01): 오른쪽 위, D-08 Figma 자리 */
-.ready-close {
+
+/* ---- D-09 카운트다운(흐림 없음, 맵 위 옅은 덮개 .45). 덮개(count-dim·fail-dim)는 SafeArea.Bleed로 화면 끝까지 ---- */
+.count-step {
     position: absolute;
-    right: var(--space-6);
-    top: var(--space-5);
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
-/* ---- D-09 카운트다운(흐림 없음, 맵 위 글자) ---- */
-.count-step {
+.count-dim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(11, 16, 32, 0.45);
+}
+
+.count-chip-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 56px;
     align-items: center;
 }
 
+/* 시안 LIVE 칩(높이 32, 14 Bold, 앞에 점) */
 .count-chip {
-    align-self: center;
-    margin-top: var(--space-6);
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 16px;
+    background-color: var(--brand-accent);
 }
 
-.course .count-number {
-    margin-top: var(--space-2);
-    font-size: 120px;
-    color: var(--color-on-color);
-    -unity-text-align: middle-center;
+.count-dot {
+    width: 6px;
+    height: 6px;
+    margin-right: 6px;
+    border-radius: 3px;
+    background-color: var(--text-on-accent);
+}
+
+.course .count-chip-text {
+    font-size: 14px;
+    color: var(--text-on-accent);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
+.course .count-number {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 92px;
+    height: 150px;
+    font-size: 144px;
+    color: var(--text-on-brand);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
+}
+
+.course .count-number--go {
+    font-size: 120px;
+    color: var(--brand-accent);
+}
+
 .course .count-lead {
-    margin-top: var(--space-2);
-    font-size: var(--font-size-body);
-    color: var(--color-on-color);
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 262px;
+    font-size: 16px;
+    color: var(--hud-text);
+    -unity-text-align: upper-center;
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
 }
 
-/* ---- I-01 센서 연결 실패 ---- */
+/* ---- I-01 센서 연결 실패: 덮개 + 가운데 대화상자(시트 색), 3D 센서 그림 120 ---- */
 .fail-step {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
     align-items: center;
     justify-content: center;
+}
+
+.fail-dim {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bg-overlay);
 }
 
 .fail-card {
     width: 420px;
-    padding: var(--space-6);
-    border-radius: var(--space-5);
-    background-color: var(--color-bg);
+    padding: 20px 24px 24px 24px;
+    border-radius: 28px;
+    border-width: 1px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    background-color: var(--glass-sheet);
     align-items: center;
 }
 
-.fail-icon {
-    width: 52px;
-    height: 52px;
-    border-radius: 26px;
-    background-color: var(--color-warn);
-    align-items: center;
-    justify-content: center;
+.fail-art {
+    width: 120px;
+    height: 120px;
+    margin: -16px 0 -20px 0;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/StatusSensor.png");
 }
 
-.fail-icon-img {
-    width: 26px;
-    height: 26px;
-    background-image: url("project://database/Assets/Scrun/App/UI/Icons/motion-alert.svg");
-}
-
-.course .fail-title {
-    margin-top: var(--space-3);
-    font-size: var(--font-size-sub);
-    color: var(--color-text);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
-}
-
-.course .fail-body {
-    margin-top: var(--space-2);
-    font-size: var(--font-size-body-sm);
-    color: var(--color-body);
-    white-space: normal;
+.run-ready .fail-title {
+    margin-top: 16px;
     -unity-text-align: upper-center;
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.run-ready .fail-body {
+    margin-top: 8px;
+    -unity-text-align: upper-center;
 }
 
 .fail-buttons {
     flex-direction: row;
     align-self: stretch;
-    margin-top: var(--space-4);
+    margin-top: 16px;
 }
 
 .fail-btn {
@@ -266,6 +316,5 @@
 }
 
 .fail-btn.btn-ghost {
-    margin-right: var(--space-3);
-    color: var(--color-primary);
+    margin-right: 12px;
 }

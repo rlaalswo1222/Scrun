@@ -21,6 +21,8 @@ namespace Scrun.App
         readonly TextField inputField;
         readonly Toggle skipManual;
         readonly Button[] quickChips;
+        readonly Label mountAirPods;   // D-05 "AirPods 착용 권장": 모션 주는 이어폰이 이미 연결돼 있으면 숨김
+        const long RepeatDelayMs = 450, RepeatIntervalMs = 70; // −·+를 길게 누르면 0.45초 뒤부터 0.07초마다
 
         RunSetupSteps steps;
         RunGoal distance, time; // 탭을 오가도 각자 고친 값을 기억
@@ -31,7 +33,7 @@ namespace Scrun.App
         // 고스트러너(계획 0050, D-01–D-04). 켜면 가장 최근 기록을 바로 고르고(정할 것 1 가) "변경"으로 바꿈. 미인증도 고를 수 있음(2 가)
         readonly VisualElement ghostSwitch, ghostPicked, ghostPick, ghostEmpty;
         readonly ScrollView ghostList;
-        readonly Label ghostDate, ghostSummary, ghostNote;
+        readonly Label ghostSummary, ghostNote;
         readonly Button ghostPickOk;
         bool ghostOn, ghostLoading;
         RunSummary ghostRun, pickSel;
@@ -75,8 +77,11 @@ namespace Scrun.App
             ghostPicked = Q<VisualElement>("ghost-picked");
             ghostPick = Q<VisualElement>("ghost-pick");
             ghostEmpty = Q<VisualElement>("ghost-empty");
+            // 흐린 하늘 덮개는 화면 끝까지(가로에서 노치·홈 바 쪽 띠)
+            SafeArea.Bleed(ghostPick);
+            SafeArea.Bleed(ghostEmpty);
+            SafeArea.Bleed(inputSheet);
             ghostList = Q<ScrollView>("ghost-list");
-            ghostDate = Q<Label>("ghost-date");
             ghostSummary = Q<Label>("ghost-summary");
             ghostNote = Q<Label>("ghost-note");
             ghostPickOk = Q<Button>("ghost-pick-ok");
@@ -91,8 +96,11 @@ namespace Scrun.App
             Q<Button>("close").clicked += () => Exit?.Invoke();
             kindDistance.clicked += () => SelectKind(GoalKind.Distance);
             kindTime.clicked += () => SelectKind(GoalKind.Time);
-            minus.clicked += () => SetGoal(Current.Minus());
-            plus.clicked += () => SetGoal(Current.Plus());
+            // 길게 누르면 0.45초 뒤부터 0.07초마다 이어서(프로토 12/03, 11/30 상준). 누르는 순간 한 칸
+            minus.clickable = new Clickable(() => SetGoal(Current.Minus()), RepeatDelayMs, RepeatIntervalMs);
+            plus.clickable = new Clickable(() => SetGoal(Current.Plus()), RepeatDelayMs, RepeatIntervalMs);
+            Q<Button>("goal-value-button").clicked += OpenInput; // 큰 숫자를 누르면 직접 입력(프로토 .goal-val)
+            mountAirPods = Q<Label>("mount-airpods");
             Q<Button>("goal-next").clicked += OnGoalNext;
             Q<Button>("mount-back").clicked += () => Back();
             Q<Button>("mount-next").clicked += () => Go(steps.Next());
@@ -125,12 +133,12 @@ namespace Scrun.App
             {
                 int index = i;
                 var chip = new Button(() => OnQuick(index));
-                chip.AddToClassList("chip");
+                chip.AddToClassList("ui-pill");
                 quickRow.Add(chip);
                 quickChips[i] = chip;
             }
             var custom = new Button(OpenInput) { text = "직접 입력" };
-            custom.AddToClassList("chip");
+            custom.AddToClassList("ui-pill");
             quickRow.Add(custom);
 
             ghostPick.SetVisible(false);
@@ -142,6 +150,7 @@ namespace Scrun.App
             }
             RenderGhost();
             root.SetVisible(false);
+            root.RegisterCallback<GeometryChangedEvent>(_ => SafeArea.FitStepFrame(root));
             host.Add(root);
         }
 
@@ -149,15 +158,17 @@ namespace Scrun.App
 
         RunGoal Current => kind == GoalKind.Distance ? distance : time;
 
-        // 맵이 열리면 D-01부터. 마지막에 고른 목표로 시작
-        public void Start()
+        // 맵이 열리면 D-01부터. 마지막에 고른 목표로 시작. atGuide: 센서 확인(D-07)에서 뒤로 → 마지막 안내(D-06, 건너뛰면 D-05)
+        public void Start(bool atGuide = false)
         {
             var last = prefs.LastGoal();
             distance = prefs.LastGoal(GoalKind.Distance);
             time = prefs.LastGoal(GoalKind.Time);
             kind = last.Kind;
             steps = new RunSetupSteps(prefs.SkipManual);
+            if (atGuide) steps.ToLastGuide();
             skipManual.SetValueWithoutNotify(false);
+            mountAirPods.SetVisible(!MotionEarphoneConnected());
             inputSheet.SetVisible(false);
             // 고스트 선택은 그대로 둠: 센서 준비에서 X로 돌아와도(목표처럼) 고른 기록이 남게. Hide가 끊은 목록 요청만 정리
             ghostRequest++;
@@ -193,6 +204,13 @@ namespace Scrun.App
                 return;
             }
             Go(steps.Back());
+        }
+
+        // D-05 "AirPods 착용 권장" 칩: 헤드폰 모션을 주는 이어폰이 이미 연결돼 있으면 숨김(프로토 S.earbuds). 못 읽으면 보임
+        static bool MotionEarphoneConnected()
+        {
+            try { return Native.Headphones.Status == HeadphoneStatus.Connected; }
+            catch (Exception) { return false; }
         }
 
         void Go(SetupStep step)
@@ -241,8 +259,8 @@ namespace Scrun.App
         void RenderGoal()
         {
             var g = Current;
-            kindDistance.EnableInClassList("segment-item--selected", kind == GoalKind.Distance);
-            kindTime.EnableInClassList("segment-item--selected", kind == GoalKind.Time);
+            kindDistance.EnableInClassList("ui-pill--on", kind == GoalKind.Distance);
+            kindTime.EnableInClassList("ui-pill--on", kind == GoalKind.Time);
             value.text = g.ValueText;
             unit.text = g.UnitText;
             minus.SetEnabled(g.CanMinus);
@@ -255,7 +273,7 @@ namespace Scrun.App
                 chip.SetVisible(i < quick.Count);
                 if (i >= quick.Count) continue;
                 chip.text = RunGoal.QuickText(kind, quick[i]);
-                chip.EnableInClassList("chip--active", g.Units == quick[i]);
+                chip.EnableInClassList("ui-pill--on", g.Units == quick[i]);
             }
         }
 
@@ -374,8 +392,7 @@ namespace Scrun.App
             ghostNote.SetVisible(!picked);
             if (!ghostLoading) ghostNote.text = GhostText.OffNote;
             if (!picked) return;
-            ghostDate.text = FriendText.RunDate(ghostRun.StartedAt);
-            ghostSummary.text = GhostText.Summary(ghostRun);
+            ghostSummary.text = GhostText.Picked(ghostRun);
         }
 
         // D-03: 내 기록 줄(날짜·거리·인증 칩·시간·평균 페이스), 고르면 테두리, "선택 완료"

@@ -29,6 +29,13 @@ namespace Scrun.App
             return Current;
         }
 
+        // 센서 확인(D-07)에서 뒤로: 마지막 안내로(D-06, 건너뛰면 D-05). 프로토 12/03 왼쪽 위 뒤로는 한 단계 앞(계획 0091)
+        public SetupStep ToLastGuide()
+        {
+            Current = skipManual ? SetupStep.Mount : SetupStep.Manual;
+            return Current;
+        }
+
         public SetupStep Back()
         {
             switch (Current)
@@ -56,15 +63,15 @@ namespace Scrun.App
 
     public static class RunSetupText
     {
-        // "이번 주 목표까지 N회 남았어요". 목표가 없거나 다 채웠으면 null(그 줄을 숨김)
+        // "이번 주 목표까지 N회 남았어요", 다 채웠으면 "이번 주 목표를 이미 채웠어요"(프로토 12/03). 목표가 없으면 null(그 줄을 숨김)
         public static string WeeklyLeft(WeeklyGoal g)
         {
             if (g?.TargetCount == null) return null;
             int left = g.TargetCount.Value - g.DoneCount;
-            return left > 0 ? $"이번 주 목표까지 {left}회 남았어요" : null;
+            return left > 0 ? $"이번 주 목표까지 {left}회 남았어요" : "이번 주 목표를 이미 채웠어요";
         }
 
-        // D-01 코스 칩: "호숫가 코스 · 지금 12명"
+        // D-01 제목 아래 LIVE 칩 옆 줄: "호숫가 코스 · 지금 12명"
         public static string CourseChip(string name, int runnersNow) => $"{name} · 지금 {runnersNow}명";
 
         public static string InputTitle(GoalKind kind) => kind == GoalKind.Distance ? "목표 거리" : "목표 시간";

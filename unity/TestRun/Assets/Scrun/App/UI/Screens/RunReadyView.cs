@@ -1,24 +1,32 @@
 using System;
 using UnityEngine;
 using UnityEngine.UIElements;
+using UnityEngine.UIElements.Experimental;
 
 namespace Scrun.App
 {
-    // 러닝 설정 뒤 달리기 시작까지(계획 0035, BL-10·11): D-07 센서 확인 → D-08 달림 인식 대기 → D-09 3·2·1, 폰 센서 실패면 I-01.
+    // 러닝 설정 뒤 달리기 시작까지(계획 0035, BL-10·11): D-07 센서 확인 → D-08 달림 인식 대기 → D-09 3·2·1 → GO, 폰 센서 실패면 I-01.
+    // 모양·움직임은 프로토 12/03판(계획 0091 PR 2): D-08 고리 둘이 퍼지며 사라짐, D-09 숫자가 커졌다 줄며 바뀌고 출발할 때 GO.
     // RunSetupView처럼 MapScreen 안의 층이다. 단계 판단은 RunReadyFlow(테스트), 여기는 입력 모으기·그리기·버튼만.
     // 흐림은 MapScreen이 Blur(true/false)를 받아 MapBackdrop으로 한다: D-07·D-08·I-01은 흐림, D-09는 맵이 보임.
     // 센서는 D-07에 들어올 때 켠다(섬 쪽 NativeSpeedSource가 이미 켰으면 빌려 씀). 여기서 켠 것만 취소·맵 나가기 때 끈다.
     public sealed class RunReadyView : IDisposable
     {
         public event Action Started;      // 3·2·1이 끝남 → MapScreen.StartRunning()
-        public event Action Cancelled;    // X·뒤로 → D-01 러닝 설정(정한 것 3)
+        public event Action Cancelled;    // 뒤로·X → 마지막 안내(D-06·D-05, 계획 0091)
         public event Action NeedsCalibration; // 쓸 수 있는 보정이 없음 → 맵을 나가 보정 안내
         public event Action<bool> Blur;   // 흐린 배경을 켜고 끔
 
         readonly VisualElement root;
         readonly VisualElement checkStep, waitStep, countStep, failStep;
         readonly Row phoneRow, earphoneRow, calibrationRow, networkRow;
-        readonly Label goalChip, countNumber;
+        readonly Label goalChip, countNumber, checkTitle, ghostChip;
+        readonly VisualElement waitArt;
+        readonly IVisualElementScheduledItem ringOuter, ringInner;
+        ValueAnimation<float> countBeat;
+        int countShown;  // 마지막으로 움직인 숫자(같은 숫자에 다시 움직이지 않게)
+        int goToken;     // GO를 보여 주는 중에 다시 시작하면 늦게 오는 숨기기를 버림
+        const int GoMs = 900;
         readonly Button ready;
         readonly Func<IRunTogether> together;
         readonly Func<CalibrationState> calibration;
@@ -55,6 +63,8 @@ namespace Scrun.App
             waitStep = Q<VisualElement>("wait-step");
             countStep = Q<VisualElement>("count-step");
             failStep = Q<VisualElement>("fail-step");
+            SafeArea.Bleed(Q<VisualElement>("count-dim"));
+            SafeArea.Bleed(Q<VisualElement>("fail-dim"));
             phoneRow = new Row(Q<VisualElement>("row-phone"));
             earphoneRow = new Row(Q<VisualElement>("row-earphone"));
             calibrationRow = new Row(Q<VisualElement>("row-calibration"));
@@ -62,6 +72,12 @@ namespace Scrun.App
             goalChip = Q<Label>("goal-chip");
             countNumber = Q<Label>("count-number");
             ready = Q<Button>("ready");
+            checkTitle = Q<Label>("check-title");
+            ghostChip = Q<Label>("ghost-chip");
+            waitArt = Q<VisualElement>("wait-art");
+            ringOuter = UiMotion.Ring(Q<VisualElement>("ring-outer"));
+            ringInner = UiMotion.Ring(Q<VisualElement>("ring-inner"), 0.6f);
+            SetRings(false);
 
             Q<Label>("course-chip").text = courseName ?? "";
             Q<Label>("count-chip-text").text = RunReadyText.CountdownChip;
@@ -73,7 +89,8 @@ namespace Scrun.App
             {
                 if (RunReadyFlow.CanRetryCalibration(calibration())) retryCalibration?.Invoke();
             };
-            // 나가는 길: D-07·D-08·I-01 모두 X → D-01(아이폰엔 뒤로 키가 없음, 리뷰). D-09는 3초라 X 없음(뒤로 가기는 됨)
+            // 나가는 길: D-07·I-01 뒤로, D-08 X → 마지막 안내(아이폰엔 뒤로 키가 없음, 리뷰). D-09는 3초라 버튼 없음(뒤로 가기는 됨).
+            // D-08 X를 D-07로 보내지 않음: D-07은 다 정상이면 1.5초 뒤 저절로 D-08이라 되돌아옴
             Q<Button>("check-close").clicked += Cancel;
             Q<Button>("wait-close").clicked += Cancel;
             Q<Button>("fail-close").clicked += Cancel;
@@ -81,15 +98,21 @@ namespace Scrun.App
             Q<Button>("retry").clicked += Retry;
 
             root.SetVisible(false);
+            root.RegisterCallback<GeometryChangedEvent>(_ => SafeArea.FitStepFrame(root));
             host.Add(root);
         }
 
         public bool Visible => root.IsVisible();
 
-        // D-06 "시작할게요" 뒤. 맵 위에 D-07부터
-        public void Start(RunGoal goal)
+        // D-06 "시작할게요" 뒤. 맵 위에 D-07부터. ghost: 고스트러너를 켬(D-08 "고스트 ON" 칩)
+        public void Start(RunGoal goal, bool ghost = false)
         {
+            goToken++;
             goalChip.text = RunReadyText.GoalChip(goal);
+            ghostChip.SetVisible(ghost);
+            // 가운데 캐릭터 = 곧 달릴 내 아바타의 러닝복(맵 입장 때 받은 단계, 아직이면 마이·홈이 받아 둔 값, 그것도 없으면 1단계)
+            MyParts.SetOutfit(waitArt, RunLink.MyOutfitStage ?? Api.Users.CachedProgress()?.OutfitStage ?? 1);
+            countShown = 0;
             StartSensor();
             walking.Reset(); // 센서를 새로 켜면 걸음 수도 0부터
             flow.Begin();
@@ -173,8 +196,34 @@ namespace Scrun.App
         void Close(bool blurOff = true)
         {
             ticking?.Pause();
+            SetRings(false);
             root.SetVisible(false);
             if (blurOff) Blur?.Invoke(false);
+        }
+
+        // D-08 고리는 그 단계에서만 돎(숨은 동안 매 프레임 스타일을 바꾸지 않게)
+        void SetRings(bool on)
+        {
+            if (on) { ringOuter?.Resume(); ringInner?.Resume(); }
+            else { ringOuter?.Pause(); ringInner?.Pause(); }
+        }
+
+        // 3·2·1이 끝나 달리기가 시작됨: 같은 자리에 GO가 한 번 커졌다 사라진 뒤 층을 숨김(달리기 시작·POST /runs는 기다리지 않음)
+        void ShowGo()
+        {
+            ticking?.Pause();
+            countStep.SetVisible(true);
+            root.BringToFront(); // 막 만든 HUD 위에(누르기는 막지 않음: 층·카운트다운은 picking Ignore)
+            countNumber.text = RunReadyText.Go;
+            countNumber.AddToClassList("count-number--go");
+            countBeat = UiMotion.CountBeat(countNumber, countBeat, GoMs);
+            int token = ++goToken;
+            root.schedule.Execute(() =>
+            {
+                if (token != goToken) return;
+                countNumber.RemoveFromClassList("count-number--go");
+                Close();
+            }).ExecuteLater(GoMs);
         }
 
         ReadyInputs Read()
@@ -239,7 +288,7 @@ namespace Scrun.App
             if (before == flow.Step) return;
             if (flow.Step == ReadyStep.Started)
             {
-                Close();
+                ShowGo();
                 Started?.Invoke(); // 센서는 켜 둠(달리는 동안 씀). 맵을 나가면 Dispose가 끔
             }
             else if (flow.Step == ReadyStep.NeedsCalibration)
@@ -261,6 +310,8 @@ namespace Scrun.App
                 failStep.SetVisible(step == ReadyStep.SensorFailed);
                 bool blurNow = RunReadyFlow.Blurred(step);
                 if (shown == null || blurNow != RunReadyFlow.Blurred(shown.Value)) Blur?.Invoke(blurNow);
+                SetRings(step == ReadyStep.Waiting);
+                if (step != ReadyStep.Countdown) countShown = 0; // D-08로 돌아갔다 다시 세면 3부터 다시 움직임
                 shown = step;
             }
             if (step == ReadyStep.Checking)
@@ -269,11 +320,16 @@ namespace Scrun.App
                 earphoneRow.Show(RunReadyText.Earphone(last.Headphones, last.HeadphoneMotionGranted, last.AirPods));
                 calibrationRow.Show(RunReadyText.Calibration(last.Calibration), RunReadyFlow.CanRetryCalibration(last.Calibration));
                 networkRow.Show(RunReadyText.Network(last.Network));
-                ready.SetEnabled(RunReadyFlow.CanProceed(last));
+                bool ok = RunReadyFlow.CanProceed(last);
+                ready.SetEnabled(ok);
+                checkTitle.text = ok ? RunReadyText.CheckedTitle : RunReadyText.CheckingTitle;
             }
-            else if (step == ReadyStep.Countdown)
+            else if (step == ReadyStep.Countdown && flow.CountdownNumber != countShown)
             {
-                countNumber.text = flow.CountdownNumber.ToString();
+                countShown = flow.CountdownNumber;
+                countNumber.RemoveFromClassList("count-number--go");
+                countNumber.text = countShown.ToString();
+                countBeat = UiMotion.CountBeat(countNumber, countBeat);
             }
         }
 

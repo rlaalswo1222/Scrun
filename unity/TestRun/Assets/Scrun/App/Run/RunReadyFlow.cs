@@ -232,7 +232,10 @@ namespace Scrun.App
     // D-07·D-08·D-09·I-01 글자(Figma 문구 그대로, 없는 상태 문구는 지환 임시 → 상준이 다듬음)
     public static class RunReadyText
     {
-        public const string CountdownChip = "달림이 감지됐어요!";
+        public const string CountdownChip = "달리기를 감지했어요!"; // 프로토 12/03 D-09
+        public const string Go = "GO";
+        public const string CheckingTitle = "센서를 확인하고 있어요";
+        public const string CheckedTitle = "센서를 확인했어요";
 
         public static ReadyRow Phone(SensorFlow f) => f switch
         {
