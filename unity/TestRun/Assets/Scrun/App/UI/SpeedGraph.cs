@@ -6,7 +6,7 @@ using UnityEngine.UIElements.Experimental;
 namespace Scrun.App
 {
     // 기록 상세(F-03)의 "속도 변화" 그래프(계획 0051 → 0091 PR 4, 상준 프로토 12/03 records.js speedChart).
-    // 하늘색 선(--text-brand) + 아래 옅은 채움(16%), 평균 점선, 오른쪽 km/h 눈금과 가로 눈금선, 아래 분 눈금.
+    // 하늘색 선(--text-brand) + 아래 옅은 채움(16%), 평균 점선, 오른쪽 km/h 눈금과 가로 눈금선, 아래 시간 눈금(실제 길이, 2분 미만은 초).
     // 처음엔 선이 왼쪽부터 그려짐(Reveal). 글자(눈금 숫자)는 Label 자식, 선·면은 Painter2D
     //   graph.Set(detail.SpeedSeries.SpeedsKmh, seconds);
     public sealed class SpeedGraph : VisualElement
@@ -61,12 +61,11 @@ namespace Scrun.App
             foreach (var v in ticks) yLabels.Add(UiExtensions.Text(v.ToString(), "rr-graph-y"));
 
             xRow.Clear();
-            int minutes = RunResultText.GraphMinutes(seconds);
-            var xs = RunResultText.MinuteTicks(minutes);
+            var xs = RunResultText.TimeTicks(seconds);
             for (int i = 0; i < xs.Count; i++)
             {
-                var l = UiExtensions.Text(xs[i] + "분", "rr-graph-xl");
-                double at = xs[i] / (double)minutes;
+                var l = UiExtensions.Text(xs[i].label, "rr-graph-xl");
+                double at = xs[i].at;
                 l.style.left = Length.Percent((float)(at * 100.0));
                 l.style.translate = new Translate(Length.Percent(i == 0 ? 0f : at > 0.9 ? -100f : -50f), 0f);
                 xRow.Add(l);

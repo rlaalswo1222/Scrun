@@ -115,15 +115,18 @@ namespace Scrun.App.Tests
             Assert.AreEqual(new[] { 5, 10 }, RunResultText.SpeedTicks(0f, 12.25f).ToArray(), "벨트 출발(0)부터면 고른 간격으로 3개 이하");
             Assert.AreEqual(new[] { 9 }, RunResultText.SpeedTicks(8.75f, 9.55f).ToArray());
 
-            Assert.AreEqual(33, RunResultText.GraphMinutes(1979), "32:59 → 33분(프로토 반올림)");
-            Assert.AreEqual(1, RunResultText.GraphMinutes(20), "1분이 안 돼도 1분 축");
-            Assert.AreEqual(1, RunResultText.MinuteStep(5));
-            Assert.AreEqual(2, RunResultText.MinuteStep(6));
-            Assert.AreEqual(10, RunResultText.MinuteStep(33), "33분 / 5 > 5 → 10분");
-            Assert.AreEqual(new[] { 0, 10, 20, 30 }, RunResultText.MinuteTicks(33).ToArray());
-            Assert.AreEqual(new[] { 0, 5, 10, 15, 20 }, RunResultText.MinuteTicks(20).ToArray(), "끝과 같으면 넣음");
-            Assert.AreEqual(new[] { 0, 1 }, RunResultText.MinuteTicks(1).ToArray());
-            Assert.IsEmpty(RunResultText.MinuteTicks(0));
+            // 가로축 = 실제 길이(계획 0093 4번, 아이폰 12/04: 18초 기록 끝이 "1분")
+            string Labels(double s) => string.Join(",", RunResultText.TimeTicks(s).Select(x => x.label));
+            Assert.AreEqual("0초,5초,10초,15초", Labels(18), "2분 미만은 초 눈금, 18초를 넘는 눈금 없음");
+            Assert.AreEqual(15 / 18.0, RunResultText.TimeTicks(18)[3].at, 1e-9, "자리는 실제 길이에 대한 비율");
+            Assert.AreEqual("0초,15초,30초,45초", Labels(59));
+            Assert.AreEqual("0초,15초,30초,45초,60초", Labels(61));
+            Assert.AreEqual("0초,30초,60초,90초", Labels(90));
+            Assert.AreEqual("0분,1분,2분", Labels(120), "2분부터 분 눈금, 끝과 같으면 넣음");
+            Assert.AreEqual("0분,2분,4분,6분,8분,10분", Labels(600));
+            Assert.AreEqual("0분,10분,20분,30분", Labels(1979), "32:59 → 10분 간격");
+            Assert.AreEqual(30 * 60 / 1979.0, RunResultText.TimeTicks(1979)[3].at, 1e-9);
+            Assert.IsEmpty(RunResultText.TimeTicks(0));
 
             Assert.AreEqual(1, RunResultText.OutfitBefore(Rewards(0, 3000, 1, 2)));
             var capped = Rewards(0, 3000, 5, 6);
