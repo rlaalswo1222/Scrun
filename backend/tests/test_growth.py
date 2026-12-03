@@ -131,7 +131,52 @@ def test_new_user_starts_at_level_one(db_client):
     p = progress(db_client, signup(db_client, "k_5"))
     assert p == {"level": 1, "xpM": 0, "nextLevelAtM": 3000, "nextLevelRemainingM": 3000, "outfitStage": 1,
                  "verifiedCount": 0, "impacts": [], "selectedImpactId": None,
-                 "levelStartsM": [0, 3000, 10000, 25000, 50000, 100000]}, "레벨 경계는 서버 설정(결과 화면 경험치 바)"
+                 "levelStartsM": [0, 3000, 10000, 25000, 50000, 100000],
+                 "totals": {"runs": 0, "distanceM": 0, "durationS": 0, "firstStartedAt": None, "lastStartedAt": None}}, \
+        "레벨 경계는 서버 설정(결과 화면 경험치 바), 기록이 없으면 누적은 0·시각은 null"
+
+
+# ---------- 누적(기록 탭 F-01, 계획 0091) ----------
+def test_totals_count_every_finished_run_like_the_list(db_client, me, db):
+    """누적은 기록 목록과 같은 기록(인증 대기·완료·미인증)·같은 공식 값. 달리는 중·버린 것·남의 것은 뺌.
+    레벨·인증 마크(인증 완료만)와 달리 미인증도 들어감."""
+    ua = my_id(db_client, me)
+    add_run(db, ua, ago(hours=50), status="VERIFIED", distance=5000, duration=1800)
+    add_run(db, ua, ago(hours=30), status="UNVERIFIED", distance=3000, duration=1000)
+    add_run(db, ua, ago(hours=1), status="PENDING", distance=2000, duration=700)
+    empty = add_run(db, ua, ago(hours=60), status="UNVERIFIED")
+    db.execute(update(Run).where(Run.id == empty).values(official_distance_m=None, official_duration_s=None))
+    db.commit()                                                  # 공식 값이 비면 목록처럼 0, 시각은 셈
+    add_run(db, ua, ago(minutes=5), status="ACTIVE", distance=900, duration=300)
+    add_run(db, ua, ago(hours=80), status="DISCARDED", distance=4000, duration=1500)
+    other = signup(db_client, "k_9")
+    add_run(db, my_id(db_client, other), ago(hours=100), status="VERIFIED", distance=7000, duration=2500)
+
+    t = progress(db_client, me)["totals"]
+    assert (t["runs"], t["distanceM"], t["durationS"]) == (4, 10000, 3500)
+    listed = data(db_client.get("/v1/runs", headers=me))["items"]
+    assert (t["firstStartedAt"], t["lastStartedAt"]) == (listed[-1]["startedAt"], listed[0]["startedAt"]), \
+        "첫·마지막 시작 시각은 목록 끝·처음과 같은 값·같은 모양(달력 이동 범위)"
+    assert (len(listed), sum(r["distanceM"] for r in listed), sum(r["durationS"] for r in listed)) == \
+        (t["runs"], t["distanceM"], t["durationS"]), "달력·목록과 같은 숫자"
+    assert data(db_client.get("/v1/home", headers=me))["progress"]["totals"] == t
+
+    o = progress(db_client, other)["totals"]
+    assert (o["runs"], o["distanceM"], o["durationS"]) == (1, 7000, 2500)
+    assert o["firstStartedAt"] == o["lastStartedAt"]
+
+
+def test_totals_unchanged_when_pending_closes_by_deadline(db_client, me, db):
+    """마감 지난 인증 대기는 읽을 때 미인증으로 닫히지만 둘 다 끝난 기록이라 누적은 그대로."""
+    ua = my_id(db_client, me)
+    late = add_run(db, ua, ago(hours=2), distance=2500, duration=900)
+    db.execute(update(Run).where(Run.id == late).values(verification_deadline=ago(minutes=1)))
+    db.commit()
+    before = progress(db_client, me)["totals"]
+    db_client.get("/v1/runs", headers=me)   # 목록이 마감으로 닫음
+    assert run_row(db, late).status == "UNVERIFIED"
+    assert progress(db_client, me)["totals"] == before
+    assert (before["runs"], before["distanceM"], before["durationS"]) == (1, 2500, 900)
 
 
 def test_verified_reward_is_never_redone(db_client, me, db):

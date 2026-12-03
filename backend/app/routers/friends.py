@@ -21,7 +21,7 @@ from ..core.config import settings
 from ..core.envelope import Envelope, error_responses, ok
 from ..core.errors import ApiError, ErrorCode
 from ..core.friend_code import normalize
-from ..core.run_access import PENDING, UNVERIFIED, VERIFIED, is_expired
+from ..core.run_access import FINISHED, UNVERIFIED, VERIFIED, is_expired
 from ..core.security import current_user
 from ..db.models import Course, Friendship, Run, User, UserProgress
 from ..db.session import get_db
@@ -35,7 +35,6 @@ from .courses import FRIEND_BEHIND_M, enter_course, get_rng
 router = APIRouter(prefix="/v1", tags=["Friend"])
 E = ErrorCode
 AUTH = (E.UNAUTHORIZED, E.TOKEN_EXPIRED, E.SIGNUP_REQUIRED)   # 코드 묶음, 문서는 error_responses 한 번에(dict 합치기는 같은 상태 코드를 덮어씀)
-FINISHED = (PENDING, VERIFIED, UNVERIFIED)
 FEED_PAGE = 20      # 피드 한 쪽
 RECENT_RUNS = 10    # 프로필 최근 러닝
 

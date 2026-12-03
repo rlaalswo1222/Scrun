@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 
 from ..db.models import Impact, Run, RunReward, User, UserImpact, UserProgress, WeeklyGoal, WeeklyGoalCycle
 from .config import settings
-from .run_access import UNVERIFIED, VERIFIED
+from .run_access import FINISHED, UNVERIFIED, VERIFIED
 
 POLICY = settings.growth
 DECIDED = (VERIFIED, UNVERIFIED)
@@ -280,6 +280,19 @@ def rewards_for(db: Session, run: Run) -> Optional[dict]:
     return rewards_payload(db, run, reward)
 
 
+def totals_payload(db: Session, user_id: str) -> dict:
+    """끝난 기록 전체(미인증·인증 대기 포함) 누적(기록 탭 F-01, 계획 0091 정할 것 5 가). 기록 목록(GET /runs)과 같은 기록
+    (FINISHED)·같은 값(공식 거리·시간, 없으면 0)이라 달력·목록과 맞는다. 마감 닫기(close_expired)는 PENDING을 UNVERIFIED로만
+    바꾸고 둘 다 FINISHED라 합계에 영향 없음(먼저 부르지 않아도 됨)."""
+    runs, distance, duration, first, last = db.execute(
+        select(func.count(), func.coalesce(func.sum(func.coalesce(Run.official_distance_m, 0)), 0),
+               func.coalesce(func.sum(func.coalesce(Run.official_duration_s, 0)), 0),
+               func.min(Run.started_at), func.max(Run.started_at))
+        .where(Run.user_id == user_id, Run.status.in_(FINISHED))).one()
+    return {"runs": runs, "distanceM": int(distance), "durationS": int(duration),
+            "firstStartedAt": first, "lastStartedAt": last}
+
+
 def progress_payload(db: Session, user_id: str) -> dict:
     """레벨·러닝복은 저장한 값이 아니라 경험치로 매번 계산(임계값 설정을 바꿔도 다음 인증을 기다리지 않음)."""
     p = db.get(UserProgress, user_id)
@@ -288,4 +301,4 @@ def progress_payload(db: Session, user_id: str) -> dict:
     return {"level": level, "xpM": xp, "nextLevelAtM": next_level_at(xp), "nextLevelRemainingM": remaining_m(xp),
             "outfitStage": outfit_of(level), "verifiedCount": p.verified_count if p else 0,
             "impacts": _impact_rows(db, user_id), "selectedImpactId": p.selected_impact_id if p else None,
-            "levelStartsM": [0, *POLICY.level_m]}
+            "levelStartsM": [0, *POLICY.level_m], "totals": totals_payload(db, user_id)}

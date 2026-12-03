@@ -36,7 +36,14 @@
             25000,
             50000,
             100000
-          ]
+          ],
+          "totals": {
+            "runs": 2,
+            "distanceM": 5550,
+            "durationS": 2040,
+            "firstStartedAt": "2026-11-06T10:00:00Z",
+            "lastStartedAt": "2026-11-06T12:00:00Z"
+          }
         },
         "runningFriends": [
           {

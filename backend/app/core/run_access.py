@@ -17,6 +17,7 @@ from .errors import ApiError, ErrorCode
 ACTIVE, PENDING, DISCARDED = "ACTIVE", "PENDING", "DISCARDED"
 VERIFIED, UNVERIFIED = "VERIFIED", "UNVERIFIED"
 TIMEOUT = "TIMEOUT"
+FINISHED = (PENDING, VERIFIED, UNVERIFIED)  # 끝난 기록: 읽는 API(목록·상세·홈·친구)와 누적 합계(growth.totals)가 같이 씀
 
 
 def sensor_official(run: Run) -> None:

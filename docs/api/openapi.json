@@ -2303,7 +2303,7 @@
           "Progress"
         ],
         "summary": "레벨·인증 마크",
-        "description": "화면 H-02, H-03, H-04, B-01 · BL-34, BL-33, BL-35, 계획 0048. 경험치 = 인증 완료 기록의 누적 거리(줄지 않음), 레벨 임계값 3·10·25·50·100 km(서버 설정 GROWTH_LEVEL_M), 러닝복 단계 = min(레벨, 6). 마지막 레벨이면 nextLevelAtM·nextLevelRemainingM은 null. 임팩트는 목록이 정해지기 전(11/24 이후)이라 빈 목록",
+        "description": "화면 H-02, H-03, H-04, B-01 · BL-34, BL-33, BL-35, 계획 0048. 경험치 = 인증 완료 기록의 누적 거리(줄지 않음), 레벨 임계값 3·10·25·50·100 km(서버 설정 GROWTH_LEVEL_M), 러닝복 단계 = min(레벨, 6). 마지막 레벨이면 nextLevelAtM·nextLevelRemainingM은 null. 임팩트는 목록이 정해지기 전(11/24 이후)이라 빈 목록. totals는 기록 탭(F-01, 계획 0091) 누적: 기록 목록(GET /runs)과 같은 끝난 기록 전체(미인증·인증 대기 포함)의 횟수·공식 거리·시간 합과 첫·마지막 시작 시각(없으면 null)",
         "operationId": "progress_v1_users_me_progress_get",
         "responses": {
           "200": {
@@ -5230,6 +5230,10 @@
             "type": "array",
             "title": "Levelstartsm",
             "description": "레벨별 시작 경험치(m, Lv.1 = 0부터). 결과 화면 경험치 바·레벨 표가 서버 임계값을 그대로 쓰게"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/RunTotals",
+            "description": "끝난 기록 전체 누적(미인증 포함, 기록 탭 F-01)"
           }
         },
         "type": "object",
@@ -5238,7 +5242,8 @@
           "xpM",
           "outfitStage",
           "verifiedCount",
-          "impacts"
+          "impacts",
+          "totals"
         ],
         "title": "Progress"
       },
@@ -5671,6 +5676,59 @@
         ],
         "title": "RunTogetherRequest"
       },
+      "RunTotals": {
+        "properties": {
+          "runs": {
+            "type": "integer",
+            "title": "Runs",
+            "description": "끝난 기록 수(인증 대기·완료·미인증)"
+          },
+          "distanceM": {
+            "type": "integer",
+            "title": "Distancem",
+            "description": "공식 거리 합(m)"
+          },
+          "durationS": {
+            "type": "integer",
+            "title": "Durations",
+            "description": "공식 시간 합(초)"
+          },
+          "firstStartedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Firststartedat",
+            "description": "가장 처음 시작한 기록의 시작 시각. 기록이 없으면 null"
+          },
+          "lastStartedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Laststartedat",
+            "description": "가장 최근 시작한 기록의 시작 시각. 기록이 없으면 null"
+          }
+        },
+        "type": "object",
+        "required": [
+          "runs",
+          "distanceM",
+          "durationS"
+        ],
+        "title": "RunTotals",
+        "description": "끝난 기록 전체 누적(기록 탭 F-01). 기록 목록(GET /runs)과 같은 기록·같은 값이라 미인증·인증 대기도 포함.\n레벨·인증 마크는 인증 완료만 쓰니 xpM·verifiedCount와 다를 수 있음."
+      },
       "RunUpdate": {
         "properties": {
           "shared": {
@@ -5881,9 +5939,8 @@
               "$ref": "#/components/schemas/DeviceAttempt"
             },
             "type": "array",
-            "maxItems": 20,
             "title": "Attempts",
-            "description": "폰이 읽는 앱(ADR-0016): 이번 기록의 시도들. 포기(RETAKE_GIVEN_UP)에서 마지막 시도가 UNSUPPORTED면 미인증 이유가 UNSUPPORTED_CONSOLE"
+            "description": "폰이 읽는 앱(ADR-0016): 이번 기록의 시도들. 포기(RETAKE_GIVEN_UP)에서 마지막 시도가 UNSUPPORTED면 미인증 이유가 UNSUPPORTED_CONSOLE. 20개가 넘으면 최근 것만"
           }
         },
         "type": "object",

@@ -22,8 +22,8 @@ from .. import stub_data as d
 from ..core import cursor as cursors
 from ..core.config import settings
 from ..core.errors import invalid as _invalid
-from ..core.run_access import (ACTIVE, DISCARDED, PENDING, UNVERIFIED, VERIFIED, close_expired, sensor_official,
-                               verification_deadline)
+from ..core.run_access import (ACTIVE, DISCARDED, FINISHED, PENDING, UNVERIFIED, VERIFIED, close_expired,
+                               sensor_official, verification_deadline)
 from ..core.run_access import my_run as _my_run
 from ..core.envelope import Envelope, error_responses, ok
 from ..core.errors import ApiError, ErrorCode
@@ -53,7 +53,6 @@ E = ErrorCode
 # 오류 코드 묶음. 문서는 error_responses 한 번에 모아 넘긴다: dict를 {**a, **b}로 합치면 같은 상태 코드(403 SIGNUP_REQUIRED·FORBIDDEN)가 덮어써짐
 AUTH = (E.UNAUTHORIZED, E.TOKEN_EXPIRED, E.SIGNUP_REQUIRED)
 RUN_ERRORS = (E.RUN_NOT_FOUND, E.FORBIDDEN)
-FINISHED = (PENDING, VERIFIED, UNVERIFIED)  # 읽는 API에 보이는 기록
 READ_NOTE = "\n\n남의 기록이면 FORBIDDEN, 없거나 아직 달리는 중·버린 기록이면 RUN_NOT_FOUND"
 
 RECOVERABLE = timedelta(hours=24)       # 앱 종료 후 복구 가능 시간(BL-37 ③, 11/06 확정)
