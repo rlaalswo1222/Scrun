@@ -7,7 +7,7 @@
             <ui:VisualElement name="screen-host" class="screen-host" />
             <!-- 아래 탭: 유리 한 장(12/3 상준 "통일감 적용", 프로토 fx.css .tb-glass, 계획 0091). 다른 탭 카드와 같은 흰 유리 밑에 어두운 층,
                  고른 탭만 유리 알약 + 아래 파란 빛. 홈·친구·기록·마이 순서. 고른 탭은 Navigator가 선택 클래스를 붙임.
-                 tab-bar 아래 여백은 SafeArea가 홈 바만큼 넣음 -->
+                 tab-bar 아래 여백은 SafeArea가 홈 바만큼 넣음. 친구 탭 LIVE 숫자는 AppRoot.SetFriendsLive -->
             <ui:VisualElement name="tab-bar" class="tab-bar">
               <ui:VisualElement class="tab-glass">
                 <ui:Button name="tab-home" class="tab">
@@ -17,6 +17,10 @@
                 <ui:Button name="tab-friends" class="tab">
                     <ui:VisualElement class="tab-icon tab-icon--friends" picking-mode="Ignore" />
                     <ui:Label text="친구" class="tab-label" picking-mode="Ignore" />
+                    <ui:VisualElement name="tab-friends-live" class="tab-live" picking-mode="Ignore">
+                        <ui:VisualElement name="tab-friends-live-ring" class="tab-live-ring" picking-mode="Ignore" />
+                        <ui:Label name="tab-friends-live-count" class="tab-live-count" picking-mode="Ignore" />
+                    </ui:VisualElement>
                 </ui:Button>
                 <ui:Button name="tab-records" class="tab">
                     <ui:VisualElement class="tab-icon tab-icon--records" picking-mode="Ignore" />

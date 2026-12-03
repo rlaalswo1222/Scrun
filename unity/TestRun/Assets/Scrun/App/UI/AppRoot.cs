@@ -18,6 +18,12 @@ namespace Scrun.App
 
         public static Navigator Nav { get; private set; }
 
+        static AppRoot current;   // 친구 탭 LIVE 숫자처럼 화면이 탭 바를 건드릴 때
+        static int friendsLive;   // 마지막으로 알려 준 지금 달리는 친구 수(탭 바를 다시 만들 때도 유지)
+        static float friendsLiveAt = float.NegativeInfinity; // 그 숫자를 받은 시각(realtimeSinceStartup)
+        const float FriendsLiveStaleS = 30f; // 기록·마이 탭으로 옮길 때 이보다 오래된 숫자면 다시 받음
+        bool friendsLiveLoading;
+        IVisualElementScheduledItem livePing; // LIVE 둘레 퍼짐(숫자가 0이면 멈춤)
         ValueAnimation<float> wiggleAnim, scrollAnim; // 재선택 연타 때 앞 움직임을 멈추려고
 
         UIDocument doc;
@@ -68,7 +74,10 @@ namespace Scrun.App
             Nav = new Navigator(root.Q("screen-host"), tabBar, TabRoot) { Transitions = new ScreenTransitions() };
             Nav.Changed += OnScreenChanged;
             Nav.Reselected += OnTabReselected;
+            current = this;
             lastTab = null;
+            livePing = null; // 탭 바를 새로 펼쳤으면 옛 요소의 일정은 패널에서 떨어져 끝남
+            ApplyFriendsLive();
             orientationApplied = false;
             rootClass = null;
             lastPanelSize = default;
@@ -118,6 +127,7 @@ namespace Scrun.App
             Feedback.Detach();
             Nav?.Dispose(); // 화면마다 OnHide·OnDestroy(구독 해제)가 불리게
             Nav = null;
+            if (current == this) current = null;
         }
 
         void OnSessionExpired() => GoToLogin("다시 로그인해 주세요.");
@@ -129,6 +139,8 @@ namespace Scrun.App
             Feedback.HideError();
             try { Api.Session.Clear(); } catch (Exception e) { Debug.LogException(e); } // 만료된 가입용 토큰까지 정리. 실패해도 로그인 화면으로는 간다
             Onboarding.ForgetNewUser(); // 가입 직후 주간 목표는 그 사람 것. 다음에 로그인하는 사람이 이어받지 않게
+            SetFriendsLive(0); // 앞 사람의 LIVE 숫자가 다음 사람 탭 바에 남지 않게
+            friendsLiveAt = float.NegativeInfinity;
             if (!Nav.InTabs && Nav.Current is LoginScreen) return;
             Nav.StartFlow(new LoginScreen(notice));
         }
@@ -164,6 +176,43 @@ namespace Scrun.App
             _ => new MyScreen(), // H-01(계획 0049)
         };
 
+        // 친구 탭 LIVE 숫자(프로토 tabbar.js refreshBadge): 지금 달리는 친구 수. 홈·친구 화면이 받을 때마다 알려 줌, 0이면 숨김
+        public static void SetFriendsLive(int count)
+        {
+            friendsLive = Mathf.Max(0, count);
+            friendsLiveAt = Time.realtimeSinceStartup;
+            current?.ApplyFriendsLive();
+        }
+
+        void ApplyFriendsLive()
+        {
+            var badge = tabBar?.Q("tab-friends-live");
+            if (badge == null) return;
+            bool on = friendsLive > 0;
+            badge.style.display = on ? DisplayStyle.Flex : DisplayStyle.None;
+            var count = badge.Q<Label>("tab-friends-live-count");
+            if (count != null) count.text = friendsLive > 99 ? "99+" : friendsLive.ToString();
+            if (!on) { livePing?.Pause(); return; }
+            if (livePing == null) livePing = UiMotion.Ping(badge.Q("tab-friends-live-ring"));
+            else livePing.Resume();
+        }
+
+        // 프로토는 화면이 바뀔 때마다 배지를 새로 셈. 앱은 홈·친구 화면이 받을 때만 알려 주므로, 기록·마이 탭으로 옮길 때
+        // 숫자가 30초보다 오래됐으면 조용히 다시 받는다(실패하면 지난 숫자 그대로, 안내 없음)
+        async void RefreshFriendsLiveIfStale()
+        {
+            if (friendsLiveLoading || Time.realtimeSinceStartup - friendsLiveAt < FriendsLiveStaleS) return;
+            if (!Api.Session.IsLoggedIn) return;
+            friendsLiveLoading = true;
+            try
+            {
+                var got = await Api.Friends.RunningAsync();
+                if (got != null && current == this && Nav != null && Nav.InTabs) SetFriendsLive(got.Count);
+            }
+            catch (ApiException) { }
+            finally { friendsLiveLoading = false; }
+        }
+
         VisualElement TabIcon(AppTab tab) =>
             tabBar?.Q<Button>("tab-" + tab.ToString().ToLowerInvariant())?.Q(className: "tab-icon");
 
@@ -186,6 +235,7 @@ namespace Scrun.App
             lastTab = tab;
             if (first) return; // 앱을 막 열었을 때는 가만히
             UiMotion.Pop(TabIcon(tab));
+            if (tab == AppTab.Records || tab == AppTab.Me) RefreshFriendsLiveIfStale(); // 홈·친구는 화면이 직접 받음
         }
 
         void OnScreenChanged(AppScreen screen)

@@ -11,6 +11,7 @@ namespace Scrun.App
     //  - Rise: 아래 12에서 올라오며 나타남(500ms, 늦게 시작, ui.css rise)
     //  - CountUp: 숫자가 0에서 올라감(1초)
     //  - Wiggle: 지금 탭을 다시 누르면 아이콘이 흔들림(400ms, fx.css tbWig), ScrollToTop: 목록 맨 위로(250ms)
+    //  - Ping: 친구 탭 LIVE 배지 둘레가 퍼지며 사라짐(1.8초마다, fx.css tbPing)
     // 모두 그 요소가 패널에서 떨어지면 멈춘다(화면이 없어지면 따라 없어짐)
     public static class UiMotion
     {
@@ -120,6 +121,22 @@ namespace Scrun.App
             if (from.y <= 0.5f) return null;
             return scroll.experimental.animation.Start(0f, 1f, 250, (e, t) =>
                 scroll.scrollOffset = new Vector2(from.x, Mathf.Lerp(from.y, 0f, t))).Ease(EaseOut);
+        }
+
+        // 1.8초마다 둘레가 1 → 1.7배로 퍼지며 .7 → 0(fx.css tbPing). 돌려준 것을 Pause·Resume으로 멈추고 다시 켬
+        // (배지가 숨으면 멈춤), 요소가 패널에서 떨어지면 저절로 끝남
+        public static IVisualElementScheduledItem Ping(VisualElement el)
+        {
+            if (el == null) return null;
+            float start = Time.realtimeSinceStartup;
+            return el.schedule.Execute(() =>
+            {
+                float p = ((Time.realtimeSinceStartup - start) / 1.8f) % 1f;
+                float k = EaseOut(p);
+                float s = Mathf.Lerp(1f, 1.7f, k);
+                el.style.scale = new Scale(new Vector3(s, s, 1f));
+                el.style.opacity = Mathf.Lerp(0.7f, 0f, k);
+            }).Every(33).Until(() => el.panel == null);
         }
 
         // 숫자가 from에서 to로 올라감(format이 글자로). 1초, ease-out

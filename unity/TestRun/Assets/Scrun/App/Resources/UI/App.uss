@@ -304,6 +304,43 @@
     color: var(--text-primary);
 }
 
+/* 친구 탭 LIVE: 지금 달리는 친구 수(시안 알약 18, 탭 바 색 2pt 테). 둘레 고리는 배지 안에 꽉 차게 두고 1.8초마다 퍼짐(UiMotion.Ping)
+   → "99+"처럼 배지가 넓어져도 고리가 같이 넓어짐(프로토 .tb-live::after inset) */
+.tab-live {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    margin-left: 7px;
+    display: none;
+}
+
+.tab-live-ring {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: var(--brand-accent);
+    opacity: 0;
+}
+
+.tab-live-count {
+    min-width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0 5px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: var(--tab-plate);
+    background-color: var(--brand-accent);
+    color: var(--text-on-accent);
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
 /* ---- 버튼(미리보기 ui.css .btn): 높이 54, 모서리 20, 18 Bold. 주 버튼은 아래 단단한 두께 6(누르면 4 내려감) ---- */
 .btn {
     height: 54px;
