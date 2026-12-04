@@ -163,7 +163,7 @@
     height: 40px;
     margin: var(--space-4) 0 0 0;
     background-color: var(--color-primary-soft);
-    color: #2459BC;
+    color: var(--text-brand); /* 어두운 카드 위 글자(옛 밝은 화면의 진한 파랑 #2459BC는 거의 안 읽혔음) */
 }
 
 .hud-card-close:hover,
@@ -295,12 +295,21 @@
     left: 196px;
     right: 76px;
     top: 40px;
-    -unity-text-align: upper-left;
-    font-size: 15px;
-    color: rgb(255, 255, 255);
     background-color: rgba(0, 0, 0, 0.6);
     border-radius: 12px;
     padding: 8px 12px;
+}
+
+.course .hud-dev-speed {
+    font-size: 34px;
+    -unity-font-style: bold;
+    color: var(--color-on-color);
+}
+
+.course .hud-dev-text {
+    -unity-text-align: upper-left;
+    font-size: 15px;
+    color: var(--color-on-color);
     white-space: normal;
 }
 

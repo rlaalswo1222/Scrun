@@ -8,14 +8,22 @@
     bottom: 0;
 }
 
-/* 맵 위 옅은 어둠(Figma "Dim" #0F1B3D 12%) */
-.end-layer {
+/* 맵 위 옅은 어둠(Figma "Dim" #0F1B3D 12%). 화면 끝까지(RunEndView가 SafeArea.Bleed) */
+.end-dim {
     position: absolute;
     left: 0;
     top: 0;
     right: 0;
     bottom: 0;
     background-color: rgba(15, 27, 61, 0.12);
+}
+
+.end-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
 }
 
 .end-center {
@@ -53,7 +61,7 @@
 /* 글자만 파랑(D-18 "계속 달리기", D-22 "촬영 없이 마무리") */
 .end-btn-text {
     background-color: rgba(0, 0, 0, 0);
-    color: #2459BC;
+    color: var(--text-brand); /* 어두운 카드 위 글자(옛 밝은 화면의 진한 파랑 #2459BC는 거의 안 읽혔음) */
 }
 
 .end-btn-text:hover,
@@ -64,7 +72,7 @@
 /* Button/Secondary(연한 파랑) */
 .end-btn-soft {
     background-color: var(--color-primary-soft);
-    color: #2459BC;
+    color: var(--text-brand); /* 어두운 카드 위 글자(옛 밝은 화면의 진한 파랑 #2459BC는 거의 안 읽혔음) */
 }
 
 .end-btn-soft:hover,
@@ -112,7 +120,7 @@
     margin-left: -276px;
     padding: var(--space-6);
     border-radius: 20px;
-    background-color: var(--color-surface);
+    background-color: var(--glass-sheet); /* 불투명: 뒤 맵·이름표가 비치지 않게(QA 0096 #7) */
 }
 
 .end-stats {
@@ -145,7 +153,7 @@
     width: 420px;
     padding: var(--space-6);
     border-radius: 20px;
-    background-color: var(--color-surface);
+    background-color: var(--glass-sheet); /* 불투명: 뒤 맵·이름표가 비치지 않게(QA 0096 #7) */
     align-items: center;
 }
 
@@ -224,7 +232,7 @@
     width: 612px;
     padding: var(--space-6);
     border-radius: 20px;
-    background-color: var(--color-surface);
+    background-color: var(--glass-sheet); /* 불투명: 뒤 맵·이름표가 비치지 않게(QA 0096 #7) */
     flex-direction: row;
 }
 

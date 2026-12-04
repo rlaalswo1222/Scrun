@@ -43,6 +43,45 @@ namespace Scrun.App.Tests
             Assert.AreEqual(PickingMode.Ignore, layer.Q("run-end").pickingMode, "패널이 떠 있어도 바깥 틀은 터치를 받지 않음");
         }
 
+        // QA 0096 #11: 맵 오른쪽 위 흰 원(나가기 X·멈춤) 안 막대가 글자색(거의 흰색)이라 안 보였음. 불러오는 동안 "흰 원만" 보인 것도 X 막대가 같은 색이라서
+        [Test]
+        public void 흰_원_버튼_아이콘은_진한_색()
+        {
+            var uss = File.ReadAllText(Path.Combine(UnityEngine.Application.dataPath, "Scrun/App/Resources/UI/Course.uss"));
+            foreach (var rule in new[] { ".map-x-bar {", ".map-pause-bar {" })
+            {
+                int start = uss.IndexOf(rule, StringComparison.Ordinal);
+                Assert.GreaterOrEqual(start, 0, rule);
+                string body = uss.Substring(start, uss.IndexOf('}', start) - start);
+                StringAssert.Contains("background-color: var(--color-night)", body, rule);
+            }
+        }
+
+        // QA 0096 #1·#2·#7: 끝 창이 떠 있는 동안 HUD(미니맵·거리 카드·앞뒤 러너·이름표·개발 표시)가 창 위·뒤에 겹쳤음
+        [Test]
+        public void 끝_창이_뜨면_HUD를_숨기고_닫으면_다시_보인다()
+        {
+            var host = new VisualElement();
+            var hud = new RunHudView(host, Started(new Clock()), null);
+            try
+            {
+                var root = host[0];
+                Assert.IsFalse(hud.Hidden);
+                hud.SetHidden(true);
+                Assert.AreEqual(DisplayStyle.None, root.style.display.value, "미니맵·카드·이름표가 모두 이 뿌리 아래");
+                Assert.IsNotNull(root.Q("hud-map-card"));
+                Assert.IsNotNull(root.Q("hud-distance"));
+                Assert.IsNotNull(root.Q("hud-tags"));
+                Assert.IsNotNull(root.Q("hud-dev"));
+                hud.SetHidden(false);
+                Assert.AreEqual(DisplayStyle.Flex, root.style.display.value);
+            }
+            finally
+            {
+                hud.Dispose();
+            }
+        }
+
         [Test]
         public void 일시정지하면_시간이_멈추고_계속은_걸음이_다시_잡혀야_흐른다()
         {
@@ -171,7 +210,7 @@ namespace Scrun.App.Tests
         [Test]
         public void 화면_글자()
         {
-            Assert.AreEqual("2.10km · 12:08\n기록은 계기판을 인증하면 저장돼요. 인증하지 않으면 미인증 기록으로 남아요.",
+            Assert.AreEqual("2.10km · 12:08\n인증하면 경험치와 레벨에 반영돼요. 인증하지 않아도 기록은 남아요.",
                             RunEndText.ConfirmBody(2105f, 728));
             Assert.AreEqual("목표 달성! 3.0km 완주", RunEndText.GoalBanner(new RunGoal(GoalKind.Distance, 30)));
             Assert.AreEqual("2.10km를 달렸어요. 폰을 거치대에서 내려 러닝머신 계기판을 촬영해 인증해요.", RunEndText.DoneBody(2100f));

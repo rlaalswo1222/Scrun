@@ -4,6 +4,8 @@
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Course.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/RunEnd.uss" />
     <ui:VisualElement name="run-end" class="course run-end" picking-mode="Ignore">
+        <!-- 맵 위 옅은 어둠: 패널과 따로 두어 노치·홈 바 쪽까지 늘림(SafeArea.Bleed). 패널 안에 두면 가로 양 끝에 경계선이 보였음 -->
+        <ui:VisualElement name="end-dim" class="end-dim" picking-mode="Ignore" />
 
         <!-- D-17 일시정지 -->
         <ui:VisualElement name="pause" class="end-layer">
