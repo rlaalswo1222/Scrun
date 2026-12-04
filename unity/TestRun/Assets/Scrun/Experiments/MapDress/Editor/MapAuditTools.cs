@@ -9,7 +9,7 @@ namespace Scrun.Experiments.EditorTools
     //  Kit 물체(프리팹 원본이 SpaceLoop/Kit)마다 바닥 꼭짓점 아래로 광선을 쏴 받쳐 주는 면까지 틈을 잼(다른 물체·땅·물 모두 받침으로 침).
     //  배치 도구의 땅 높이(BoundaryTunnelTools.GroundY)는 "3m 안 가장 낮은 땅 꼭짓점"이라 꼭짓점이 듬성한 비탈·물가에서 틀어졌고,
     //  "위에 얹기"(onTop)는 받침의 테두리 상자 꼭대기(봉우리·난간 끝)에 놓아 실제 윗면보다 떴음 → 광선이 실제 면
-    //  달 크레이터는 실행 때 파이므로(SpaceLoopCraters) 잴 때도 파서 잼. 일부러 뜬 것(FloatMotion·움직이는 것, 비행선·해파리·드론·구름 위 발판)은 따로 표시만
+    //  달 크레이터(SpaceLoopCraters)는 12/04부터 구워 둔 땅이라 그대로 잼(굽지 않은 장면이면 잴 때 파서 잼). 일부러 뜬 것(FloatMotion·움직이는 것, 비행선·해파리·드론·구름 위 발판)은 따로 표시만
     public static class MapAuditTools
     {
         static readonly string[] Floaters = { "SKY05_airship", "S1_jellyfish", "V5_drone", "M2_floating_rock", "SKY02_platform" };

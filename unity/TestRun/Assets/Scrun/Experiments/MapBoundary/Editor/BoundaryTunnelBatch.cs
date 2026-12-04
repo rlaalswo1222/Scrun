@@ -29,7 +29,7 @@ namespace Scrun.Experiments.EditorTools
             if (mode == "savecraters")
             {
                 // 크레이터만 다시 정해 저장(11/30 3차). 꾸미기·재질은 건드리지 않음
-                string l = ZoneDressTools.BuildCraters(false);
+                string l = ZoneDressTools.BuildCraters(false) + " / " + ZoneDressTools.BakeCraters();   // 12/04: 굽지 않으면 폰에서 안 파임(계획 0095)
                 var sc = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(sc);
                 Debug.Log("[경계 배치] " + (EditorSceneManager.SaveScene(sc) ? "저장함 " : "저장 실패 ") + sc.path + " : " + l); return;
             }

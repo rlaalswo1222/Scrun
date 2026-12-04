@@ -50195,6 +50195,12 @@ MonoBehaviour:
     peak: 0.19111733
     rays: 0
     seed: 30
+  baked: 1
+  bakedGrounds:
+  - mf: {fileID: 1889302217}
+    originalGuid: d88d389106e444b52bf979a08b1a2be7
+    originalName: Zone_Z4_Moon_SL_Ground_Up
+  touched: 1800
 --- !u!1 &1172010217
 GameObject:
   m_ObjectHideFlags: 0
@@ -75047,7 +75053,7 @@ PrefabInstance:
     - target: {fileID: -5216217605315246179, guid: 4f946ae1c4be84264be878f739735e8d, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: d88d389106e444b52bf979a08b1a2be7, type: 2}
+      objectReference: {fileID: 4300000, guid: 4a522678bb262dc4bb0bb234766a486b, type: 2}
     - target: {fileID: -5006662905768581336, guid: 4f946ae1c4be84264be878f739735e8d, type: 3}
       propertyPath: m_IsActive
       value: 0

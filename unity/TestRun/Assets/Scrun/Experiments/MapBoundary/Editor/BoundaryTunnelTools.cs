@@ -453,6 +453,7 @@ namespace Scrun.Experiments.EditorTools
 
         // 구간 땅 메쉬(Zone_Z?_*/SL_Ground*, 꺼져 있어도)의 가장 가까운 꼭짓점 높이. 땅은 2m 격자라 4m 안에서 찾음
         static readonly System.Collections.Generic.Dictionary<int, Vector3[]> groundCache = new System.Collections.Generic.Dictionary<int, Vector3[]>();
+        public static void ClearGroundCache() { groundCache.Clear(); }   // 땅 메쉬를 바꿨을 때(달 크레이터 굽기·되돌리기)
         public static bool GroundY(int zone, Vector3 p, out float y)
         {
             y = p.y;
