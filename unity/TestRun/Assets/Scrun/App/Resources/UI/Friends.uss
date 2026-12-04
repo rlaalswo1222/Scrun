@@ -306,7 +306,19 @@
     transform-origin: center top;
 }
 
-/* 출발대 + 로켓(상준 렌더 pad3_base_v5 + pad3_rocket_v5) */
+/* 무대 뒤 파란 빛(프로토 .stage-glow, 밝기 숨쉬기는 PadAstro) */
+.fr-pad-glow {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FriendsGlow.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    opacity: 0.75;
+}
+
+/* 바닥 빛 + 출발대 + 로켓(상준 렌더 pad2_base_clean + pad2_rocket, 프로토 기본 무대, 계획 0094) */
 .fr-pad-img {
     position: absolute;
     left: 0;
@@ -317,15 +329,13 @@
     -unity-background-scale-mode: scale-to-fit;
 }
 
-/* 빈 자리(출발대 왼쪽): 점선 타원 84×26(DashedBox) + 옅은 하늘색, 그 위 빛 60×112, 둥근 + 52 */
+/* 빈 자리(출발대 왼쪽): 점선 타원 84×26 + 옅은 하늘색(둘 다 DashedBox), 그 위 빛 60×112, 둥근 + 52 */
 .fr-pad-spot {
     position: absolute;
     left: 42.8px;
     top: 247px;
     width: 84px;
     height: 26px;
-    border-radius: 13px;
-    background-color: var(--pad-spot);
 }
 
 .fr-pad-beam {
@@ -336,15 +346,14 @@
     height: 112px;
 }
 
-/* 우주복 캐릭터(프로토는 3D 우주복 동작 묶음, 앱은 엄지 든 우주인 그림 AstroReady + 둥실) */
+/* 우주복 캐릭터(프로토 3D 우주복 동작 묶음). 그림·자리·크기는 동작마다 PadAstro가 바꿈(여기는 쉬기 자리) */
 .fr-pad-astro {
     position: absolute;
-    left: 167px;
+    left: 129px;
     top: 65px;
     width: 113px;
     height: 229px;
-    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/AstroReady.png");
-    -unity-background-scale-mode: scale-to-fit;
+    -unity-background-scale-mode: stretch-to-fill;
 }
 
 .fr-pad-add {
@@ -384,8 +393,14 @@
     margin-top: 20px;
 }
 
+/* 프로토 t-body 16px/1.5(줄 높이 24): UI Toolkit엔 줄 높이가 없고 문단 간격(-unity-paragraph-spacing)은 기본 글자 생성기가 안 써서
+   한 줄씩 라벨로 나눠 위아래를 벌림(글자 높이 약 19 + 2.5 + 2.5) */
 .fr .fr-none-lead {
-    margin-top: 8px;
+    margin-top: 11px; /* 프로토 8 + 제목 줄 높이 차이(12/04 캡처에서 3 좁았음) */
+}
+
+.fr .fr-none-line {
+    padding: 2.5px 0;
 }
 
 .fr .ui-foot > .btn {

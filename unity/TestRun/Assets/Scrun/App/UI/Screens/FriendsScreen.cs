@@ -16,13 +16,14 @@ namespace Scrun.App
     {
         const long RunningRefreshMs = 15000;
 
-        VisualElement list, noFriends, astro;
+        VisualElement list, noFriends;
         StateView state;
         ScrollView scroll;
         Label count;
         Button manage, add;
         PullToRefresh pull;
-        IVisualElementScheduledItem poll, floatAstro, floatAdd;
+        IVisualElementScheduledItem poll, floatAdd;
+        PadAstro padAstro;
         List<Friend> friends;
         List<RunningFriend> running = new List<RunningFriend>();
         bool loading, polling;
@@ -36,15 +37,19 @@ namespace Scrun.App
             count = Q<Label>("count");
             list = Q<VisualElement>("list");
             noFriends = Q<VisualElement>("no-friends");
-            astro = Q<VisualElement>("pad-astro");
+            padAstro = new PadAstro(Q<VisualElement>("pad-astro"), Q<VisualElement>("pad-glow"));
             state = new StateView(Q<VisualElement>("state"), SkeletonKind.List, "친구 목록을 불러오지 못했어요").Padded();
             manage = Q<Button>("manage");
             manage.clicked += () => { if (Nav.Current == this) Nav.Push(new FriendManageScreen()); };
             add = Q<Button>("add");
             add.clicked += OpenAdd;
             Q<Button>("add-first").clicked += OpenAdd;
-            // 빈 자리 점선 타원(프로토 .ms-spot 2px dashed 흰 70%)과 그 위 빛(아래로 갈수록 진해지는 사다리꼴)
-            Q<VisualElement>("pad-spot").Add(new DashedBox { Color = new Color(1f, 1f, 1f, 0.7f), Width = 2f, Radius = 13f, Dash = 4f, Gap = 3f });
+            // 빈 자리 점선 타원(프로토 .ms-spot border-radius 50%, 2px dashed 흰 70%, 바닥 rgb(61 217 255 / .1))과 그 위 빛(아래로 갈수록 진해지는 사다리꼴)
+            Q<VisualElement>("pad-spot").Add(new DashedBox
+            {
+                // 바닥은 위 빛과 같은 까닭(선형 색 공간에서 섞임)으로 프로토와 같은 색이 나오게 맞춘 값(12/04 캡처: 프로토 (55,83,134))
+                Ellipse = true, Color = new Color(1f, 1f, 1f, 0.7f), Fill = new Color32(57, 146, 206, 26), Width = 2f, Dash = 4f, Gap = 3f,
+            });
             Q<VisualElement>("pad-beam").generateVisualContent += DrawBeam;
             pull = new PullToRefresh(scroll, Q<Label>("pull"), () => Load(fromPull: true));
             ShowState(loaded: false);
@@ -68,6 +73,7 @@ namespace Scrun.App
         {
             poll?.Pause();
             SetFloating(false);
+            padAstro.Release();
         }
 
         void OpenAdd()
@@ -146,20 +152,22 @@ namespace Scrun.App
             manage.SetVisible(loaded && !none); // G-04엔 관리·+ 없음(무대 위 + 하나로 추가)
             add.SetVisible(loaded && !none);
             SetFloating(none && Nav?.Current == this);
+            if (loaded && !none) padAstro.Release(); // 친구가 생기면 캐릭터 그림 묶음을 내려놓음(다시 0명이 되면 다시 불러옴)
         }
 
-        // 무대 캐릭터는 둥실, + 는 살짝 위아래(프로토 msBob 3.2초 5px). 탭 화면은 숨겨도 패널에 남아 Float가 스스로 안 멈추므로
+        // 무대 캐릭터 동작·뒤 빛(PadAstro), + 는 살짝 위아래(프로토 msBob 3.2초 5px). 탭 화면은 숨겨도 패널에 남아 스스로 안 멈추므로
         // G-04가 보이는 동안만 돌림(친구가 생기거나 다른 탭·화면으로 가면 멈춤)
         void SetFloating(bool on)
         {
-            if (on && floatAstro == null)
+            if (on)
             {
-                floatAstro = UiMotion.Float(astro);
-                floatAdd = UiMotion.Float(Q<VisualElement>("add-first"), 5f, 3.2f);
+                padAstro.Play();
+                if (floatAdd == null) floatAdd = UiMotion.Float(Q<VisualElement>("add-first"), 5f, 3.2f);
+                else floatAdd.Resume();
                 return;
             }
-            if (on) { floatAstro?.Resume(); floatAdd?.Resume(); }
-            else { floatAstro?.Pause(); floatAdd?.Pause(); }
+            padAstro.Pause();
+            floatAdd?.Pause();
         }
 
         void BuildList()
@@ -195,8 +203,10 @@ namespace Scrun.App
             var r = mgc.visualElement.contentRect;
             if (r.width < 1f || r.height < 1f) return;
             var mesh = mgc.Allocate(4, 6);
-            var top = new Color32(61, 217, 255, 0);
-            var bottom = new Color32(61, 217, 255, 41);
+            // 프로토 rgb(61 217 255 / .16)를 브라우저는 sRGB로 섞고 앱(선형 색 공간)은 선형으로 섞어 같은 값이 훨씬 청록으로 보임(12/04 캡처 비교:
+            // 프로토 (25,52,102), 앱 (28,92,126)) → 앱에서 섞었을 때 프로토와 같은 색이 나오는 값(무대 바탕 위에서 맞춤)
+            var top = new Color32(57, 113, 202, 0);
+            var bottom = new Color32(57, 113, 202, 41);
             mesh.SetNextVertex(new Vertex { position = new Vector3(r.width * 0.3f, 0f, Vertex.nearZ), tint = top });
             mesh.SetNextVertex(new Vertex { position = new Vector3(r.width * 0.7f, 0f, Vertex.nearZ), tint = top });
             mesh.SetNextVertex(new Vertex { position = new Vector3(r.width, r.height, Vertex.nearZ), tint = bottom });
