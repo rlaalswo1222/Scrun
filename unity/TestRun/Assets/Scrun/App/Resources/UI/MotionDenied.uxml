@@ -2,12 +2,13 @@
     <!-- I-05 모션 및 피트니스 권한 거부(모양은 미리보기 errors.js permDenied, 계획 0068). 설정 앱에서 켜고 돌아오면 저절로 다음으로 -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/OnboardingSpace.uss" />
     <ui:VisualElement class="ob ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Label text="모션 및 피트니스 권한 거부" class="ui-nav-title" />
-            <ui:VisualElement class="ob-nav-space" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Label text="모션 및 피트니스 권한 거부" class="ui-nav-title" />
+                <ui:VisualElement class="ob-nav-space" />
+            </ui:VisualElement>
             <ui:VisualElement name="status" class="ui-st3d ob-st3d" picking-mode="Ignore" />
             <ui:Label text="모션 및 피트니스 권한이&#10;필요해요" class="ui-title ob-denied-title" />
             <ui:Label text="걸음과 발 충격으로 속도를 추정해 아바타를 움직여요" class="ui-text ob-denied-lead" />

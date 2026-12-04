@@ -14,6 +14,7 @@ namespace Scrun.App
     public sealed class RecordsScreen : AppScreen
     {
         ScrollView scroll;
+        VisualElement body; // 제목·당김 안내·상태 칸 아래 본문(받는 중·실패엔 이것만 숨김, 제목은 남음)
         StateView state;
         Label totalKm, totalRuns, totalTime, totalPace, totalsNote, monthTitle, monthSum, dayTitle, dayTotal, monthEmpty;
         Button prev, next;
@@ -37,7 +38,8 @@ namespace Scrun.App
         protected override void OnCreate()
         {
             scroll = Q<ScrollView>("scroll");
-            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "기록을 불러오지 못했어요", scroll).Padded();
+            body = Q<VisualElement>("body");
+            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "기록을 불러오지 못했어요", body);
             Q<Label>("title").text = RecordsText.Title;
             Q<Label>("totals-title").text = RecordsText.TotalsTitle;
             Q<Label>("runs-key").text = RecordsText.RunsKey;
@@ -66,7 +68,7 @@ namespace Scrun.App
             pull = new PullToRefresh(scroll, Q<Label>("pull"), () => Load(fromPull: true));
 
             ym = RecordsText.MonthOf(DateTime.UtcNow);
-            scroll.SetVisible(false);
+            body.SetVisible(false);
         }
 
         protected internal override void OnShow() => Load();
@@ -140,7 +142,7 @@ namespace Scrun.App
             months[RecordsText.MonthParam(ym.year, ym.month)] = runs ?? new List<RunSummary>();
             loaded = true;
             state.Clear();
-            scroll.SetVisible(true);
+            body.SetVisible(true);
             RenderTotals();
             RenderMonth();
         }

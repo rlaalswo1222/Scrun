@@ -97,6 +97,41 @@ namespace Scrun.App.Tests
             Assert.AreEqual(1, retried);
         }
 
+        // QA 0096 #15: 망은 있는데 서버에 못 닿으면 "문제가 생겼어요"가 아니라 연결 문구 + 인터넷 없음 그림, 다시 시도·홈으로는 그대로
+        [Test]
+        public void Connection_failure_says_check_the_connection()
+        {
+            StateView.HasNetwork = () => true;
+            var (s, _) = Make();
+            Feedback.Load(s, false, () => Fail(ApiFailure.Network), () => { });
+            Assert.AreEqual(StateView.Mode.Failed, s.Current);
+            Assert.AreEqual(StateView.NetFailTitle, s.Root.Q<Label>("state-title").text);
+            Assert.AreEqual(StateView.NetFailBody, s.Root.Q<Label>("state-body").text);
+            var icon = s.Root.Q("state-icon");
+            Assert.IsTrue(icon.ClassListContains("state-icon--network"));
+            Assert.IsFalse(icon.ClassListContains("state-icon--error"));
+            Assert.IsTrue(Shown(s.Root.Q<Button>("state-action")));
+            // 그다음 서버 오류면 다시 I-09 그림
+            Feedback.Load(s, false, () => Fail(ApiFailure.Server, 500, "INTERNAL_ERROR"), () => { });
+            Assert.IsTrue(icon.ClassListContains("state-icon--error"));
+            Assert.IsFalse(icon.ClassListContains("state-icon--network"));
+        }
+
+        // 화면별 모양(코스 C-05 작은 제목)은 안내·빈 상태에만: 실패는 어느 화면이든 같은 I-09 모양(QA 0096 #15)
+        [Test]
+        public void Only_notices_take_the_screen_look()
+        {
+            StateView.HasNetwork = () => true;
+            var (s, _) = Make();
+            var message = s.Root.Q("state-message");
+            s.Empty("코스가 없어요");
+            Assert.IsTrue(message.ClassListContains("state-message--notice"));
+            Feedback.Load(s, false, () => Fail(ApiFailure.Server, 500, "INTERNAL_ERROR"), () => { });
+            Assert.IsFalse(message.ClassListContains("state-message--notice"));
+            s.Message("더 이상 친구가 아니에요", null);
+            Assert.IsTrue(message.ClassListContains("state-message--notice"));
+        }
+
         [Test]
         public void Bad_request_has_no_retry_button()
         {

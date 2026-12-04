@@ -3,11 +3,12 @@
          미리보기는 1–7 동그라미 알약이지만 앱은 −/+ 단계와 7일 궤도를 그대로 둠(기능 유지) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/OnboardingSpace.uss" />
     <ui:VisualElement class="ob ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Button name="skip" text="건너뛰기" class="ui-nav-act ui-nav-act--text" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Button name="skip" text="건너뛰기" class="ui-nav-act ui-nav-act--text" />
+            </ui:VisualElement>
             <ui:Label text="한 주에 몇 번&#10;달릴까요?" class="ui-title ob-title" />
             <ui:Label text="매일 달리지 않아도 괜찮아요. 내 일정에 맞게 정해요" class="ui-text ob-lead" />
             <ui:VisualElement class="ui-card goal-card">

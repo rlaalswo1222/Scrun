@@ -2,12 +2,13 @@
     <!-- A-09 이어폰 미연결·A-10 연결됨(모양은 미리보기 earbuds, 계획 0068). 끼고 빼면 저절로 바뀜 -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/OnboardingSpace.uss" />
     <ui:VisualElement class="ob ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Label text="이어폰 연결" class="ui-nav-title" />
-            <ui:Button name="skip" text="건너뛰기" class="ui-nav-act ui-nav-act--text" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Label text="이어폰 연결" class="ui-nav-title" />
+                <ui:Button name="skip" text="건너뛰기" class="ui-nav-act ui-nav-act--text" />
+            </ui:VisualElement>
             <ui:Label name="title" class="ui-title ob-title" />
             <ui:Label name="lead" class="ui-text ob-lead" />
             <ui:VisualElement class="ui-ill ob-ill" picking-mode="Ignore">

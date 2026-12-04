@@ -43,6 +43,11 @@
     margin: 8px 20px 0 20px;
 }
 
+/* 스크롤 안(마이·친구 목록, QA 0096 #14): 본문 여백 20이 이미 있음 */
+.ui-scroll .fr-header {
+    margin: 8px 0 0 0;
+}
+
 .fr-manage {
     margin-right: 4px;
 }

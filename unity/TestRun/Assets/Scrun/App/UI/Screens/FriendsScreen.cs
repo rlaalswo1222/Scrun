@@ -19,6 +19,7 @@ namespace Scrun.App
         VisualElement list, noFriends;
         StateView state;
         ScrollView scroll;
+        VisualElement header, headerHome; // 위 줄("친구"·관리·+)과 원래 자리(화면 맨 위)
         Label count;
         Button manage, add;
         PullToRefresh pull;
@@ -34,6 +35,8 @@ namespace Scrun.App
         protected override void OnCreate()
         {
             scroll = Q<ScrollView>("scroll");
+            header = Q<VisualElement>("header");
+            headerHome = header.parent;
             count = Q<Label>("count");
             list = Q<VisualElement>("list");
             noFriends = Q<VisualElement>("no-friends");
@@ -148,6 +151,10 @@ namespace Scrun.App
         {
             bool none = loaded && friends.Count == 0;
             scroll.SetVisible(loaded && !none);
+            // 목록이 보이면 위 줄도 목록과 같이 스크롤(프로토, QA 0096 #14: 고정이면 카드가 제목 바로 밑에서 잘려 보임).
+            // 받는 중·실패·G-04(스크롤 없음)엔 화면 맨 위 고정 자리로
+            var home = loaded && !none ? scroll.contentContainer : headerHome;
+            if (header.parent != home) home.Insert(0, header);
             noFriends.SetVisible(none);
             manage.SetVisible(loaded && !none); // G-04엔 관리·+ 없음(무대 위 + 하나로 추가)
             add.SetVisible(loaded && !none);

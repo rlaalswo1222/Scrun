@@ -799,19 +799,20 @@
     top: 4px;
 }
 
-/* ---- 공통 상태(StateView, States.uss)를 이 화면들에서(미리보기 C-05: 포즈 그림 + 18 제목 + 14 설명 + 보조 버튼) ---- */
-.bc .state-title {
+/* ---- 공통 상태(StateView, States.uss)를 이 화면들에서(미리보기 C-05: 포즈 그림 + 18 제목 + 14 설명 + 보조 버튼) ----
+   안내·빈 상태(state-message--notice)만. 불러오기 실패·인터넷 없음은 다른 화면과 같은 I-07·I-09 모양(QA 0096 #15) */
+.bc .state-message--notice .state-title {
     margin-top: 16px;
     font-size: 18px;
 }
 
-.bc .state-body {
+.bc .state-message--notice .state-body {
     margin-top: 8px;
     font-size: 14px;
 }
 
-.bc .state-action,
-.bc .state-action:hover {
+.bc .state-message--notice .state-action,
+.bc .state-message--notice .state-action:hover {
     height: 54px;
     border-width: 0;
     border-top-width: 1px;
@@ -820,7 +821,7 @@
     color: var(--text-primary);
 }
 
-.bc .state-action:active {
+.bc .state-message--notice .state-action:active {
     background-color: var(--glass-pressed);
     border-bottom-width: 0;
     translate: 0 0;

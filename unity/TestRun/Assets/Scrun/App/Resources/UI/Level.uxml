@@ -4,12 +4,13 @@
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/My.uss" />
     <ui:VisualElement class="fr my ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Label text="레벨 · 러닝복" class="ui-nav-title" />
-            <ui:VisualElement class="fr-nav-space" />
-        </ui:VisualElement>
         <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Label text="레벨 · 러닝복" class="ui-nav-title" />
+                <ui:VisualElement class="fr-nav-space" />
+            </ui:VisualElement>
             <ui:VisualElement name="content" />
         </ui:ScrollView>
         <!-- Lv.6 완성일 때만: 달리기 시작(프로토 levels foot) -->

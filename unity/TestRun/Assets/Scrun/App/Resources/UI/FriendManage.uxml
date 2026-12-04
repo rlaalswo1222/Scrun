@@ -3,12 +3,13 @@
          줄을 누르면 프로필(G-09), 아래 "친구 추가"(G-05). 모양은 상준 우주 디자인 미리보기(계획 0068, js/views/friends.js manageFriends) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <ui:VisualElement class="fr ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Label name="nav-title" text="친구" class="ui-nav-title" />
-            <ui:VisualElement class="fr-nav-space" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Label name="nav-title" text="친구" class="ui-nav-title" />
+                <ui:VisualElement class="fr-nav-space" />
+            </ui:VisualElement>
             <!-- 공통 상태(계획 0056): 첫 로딩 스켈레톤·불러오기 실패·빈 목록 -->
             <ui:VisualElement name="state" />
             <ui:VisualElement name="list" class="fr-manage-list" />

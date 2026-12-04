@@ -2,11 +2,12 @@
     <!-- A-11 속도 보정 안내(첫 러닝 전·재보정, 세로). 모양은 미리보기 calibIntro(계획 0068), 문구·속도 칩은 실제 사다리(CalibrationCopy) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/OnboardingSpace.uss" />
     <ui:VisualElement class="ob ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:VisualElement class="ob-nav-space" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:VisualElement class="ob-nav-space" />
+            </ui:VisualElement>
             <ui:Label name="title" class="ui-title ob-title" />
             <ui:Label name="lead" class="ui-text ob-lead" />
             <ui:VisualElement class="ui-ill ob-ill ob-ill--short" picking-mode="Ignore">

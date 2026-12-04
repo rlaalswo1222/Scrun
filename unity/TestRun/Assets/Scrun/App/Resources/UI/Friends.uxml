@@ -4,7 +4,7 @@
          친구가 0명이면 G-04: 출발대 무대(우주복 캐릭터 + 빈 자리 + 누르면 친구 추가) + 안내, 위 관리·+는 숨김. 줄은 FriendsScreen이 코드로 -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <ui:VisualElement class="fr ui-screen">
-        <ui:VisualElement class="ui-row ui-row--between fr-header">
+        <ui:VisualElement name="header" class="ui-row ui-row--between fr-header">
             <ui:Label text="친구" class="ui-title" />
             <ui:VisualElement class="ui-row">
                 <ui:Button name="manage" text="관리" class="ui-nav-act ui-nav-act--text fr-manage" />

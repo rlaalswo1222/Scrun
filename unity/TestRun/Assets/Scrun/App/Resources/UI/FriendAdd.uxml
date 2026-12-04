@@ -4,12 +4,13 @@
          모양은 상준 우주 디자인 미리보기(계획 0068, js/views/friends.js addFriend) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <ui:VisualElement class="fr ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Label text="친구 추가" class="ui-nav-title" />
-            <ui:VisualElement class="fr-nav-space" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Label text="친구 추가" class="ui-nav-title" />
+                <ui:VisualElement class="fr-nav-space" />
+            </ui:VisualElement>
             <ui:Label name="title" text="친구를 추가해요" class="ui-title fr-head-title" />
             <ui:Label name="lead" text="내 친구 코드를 공유하거나, 받은 코드를 입력하세요" class="ui-text ui-c2 fr-lead" />
 
