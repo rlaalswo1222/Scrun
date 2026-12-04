@@ -9,9 +9,9 @@ from app.db.ids import new_id
 from app.db.models import Friendship, Run, RunCompanion, RunGhost, User
 from app.realtime.hub import COMPANIONS_MAX, TRACK_KEEP_S, Hub, hub
 from tests.helpers import data, fail, signup
-from tests.test_runs import LAKE, ago, db, enter, finish, iso, me, samples, start, started_id  # noqa: F401 (픽스처)
+from tests.test_runs import MAP_A, ago, db, enter, finish, iso, me, samples, start, started_id  # noqa: F401 (픽스처)
 
-LAKE_M = 6670.0
+COURSE_A_M = 6670.0
 
 
 def my_id(client, headers) -> str:
@@ -21,7 +21,7 @@ def my_id(client, headers) -> str:
 def add_run(db, user_id, started, status="PENDING", distance=3000, duration=1000, **kw) -> str:
     """끝난 기록을 DB에 바로 넣음(목록 쪽수·달 경계처럼 많이·옛 날짜가 필요할 때)."""
     run_id = new_id()
-    db.add(Run(id=run_id, user_id=user_id, client_run_id=run_id, course_id="crs_lake_loop", map_instance_id=LAKE,
+    db.add(Run(id=run_id, user_id=user_id, client_run_id=run_id, course_id="crs_test_a", map_instance_id=MAP_A,
                goal_type="NONE", status=status, started_at=started, ended_at=started + timedelta(seconds=duration),
                sensor_distance_m=distance, sensor_duration_s=duration, official_source="SENSOR",
                official_distance_m=distance, official_duration_s=duration,
@@ -59,7 +59,7 @@ def test_list_shows_only_finished_runs_newest_first(db_client, me, db):
     assert [i["runId"] for i in out["items"]] == [new, old]
     first = out["items"][0]
     assert (first["verification"], first["distanceM"], first["durationS"], first["avgPaceSPerKm"], first["courseName"],
-            first["shared"]) == ("VERIFIED", 3120, 1080, 346, "노을 호수 한 바퀴", True)
+            first["shared"]) == ("VERIFIED", 3120, 1080, 346, "테스트 코스 A", True)
     assert out["items"][1]["verification"] == "PENDING"
 
 
@@ -206,7 +206,7 @@ def test_series_cells_are_whole_seconds(db_client, me):
 
 # ---------- 함께 달린 사람(API + 실시간 방) ----------
 def in_room(uid, nick, running=True, d=0.0):
-    conn, _ = hub.join(LAKE, "crs_lake_loop", LAKE_M, uid, nick)
+    conn, _ = hub.join(MAP_A, "crs_test_a", COURSE_A_M, uid, nick)
     assert hub.update(conn, d, 9.0 if running else 0.0, running)
     return conn
 
@@ -237,7 +237,7 @@ def test_companions_start_fresh_each_run(db_client, me, db):
     first = started_id(db_client, me, cid="1", started=ago(minutes=40))
     in_room(other_id, "러너2")
     in_room(me_id, "러너1")
-    hub.leave(hub.join(LAKE, "crs_lake_loop", LAKE_M, other_id, "러너2")[0], intentional=True)
+    hub.leave(hub.join(MAP_A, "crs_test_a", COURSE_A_M, other_id, "러너2")[0], intentional=True)
     second = started_id(db_client, me, cid="2", started=ago(minutes=20))  # 첫 러닝을 안 끝내고 새로 시작
     assert finish(db_client, me, second).status_code == 200
     assert data(db_client.get(f"/v1/runs/{second}", headers=me))["companions"] == []
@@ -278,7 +278,7 @@ class FakeClock:
 
 
 def join(h, uid, nick=None):
-    return h.join(LAKE, "crs_lake_loop", LAKE_M, uid, nick or uid)[0]
+    return h.join(MAP_A, "crs_test_a", COURSE_A_M, uid, nick or uid)[0]
 
 
 def test_hub_collects_running_people_and_bots_while_i_run():
@@ -351,7 +351,7 @@ def test_times_go_out_in_utc_even_if_sent_with_offset(db_client, me):
     """앱이 +09:00으로 보내도 응답은 Z"""
     when = ago(minutes=20).astimezone(KST)
     r = db_client.post("/v1/runs", headers=me, json={
-        "clientRunId": "c1", "mapInstanceId": LAKE, "goal": {"type": "DISTANCE", "value": 3000},
+        "clientRunId": "c1", "mapInstanceId": MAP_A, "goal": {"type": "DISTANCE", "value": 3000},
         "startedAt": when.isoformat()})
     assert r.status_code == 201, r.text
     assert data(r)["startedAt"] == iso(when)

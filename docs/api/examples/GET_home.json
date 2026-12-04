@@ -49,8 +49,8 @@
           {
             "userId": "01JC0Z8H3K6Q2W9EXAMPLE0000",
             "nickname": "주말러너",
-            "courseId": "crs_lake_loop",
-            "courseName": "노을 호수 한 바퀴",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
             "distanceM": 1800,
             "paceSPerKm": 379
           }
@@ -59,8 +59,8 @@
           {
             "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
             "startedAt": "2026-11-06T12:00:00Z",
-            "courseId": "crs_lake_loop",
-            "courseName": "노을 호수 한 바퀴",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
             "distanceM": 2400,
             "durationS": 900,
             "avgPaceSPerKm": 375,
@@ -71,8 +71,8 @@
           {
             "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
             "startedAt": "2026-11-06T10:00:00Z",
-            "courseId": "crs_lake_loop",
-            "courseName": "노을 호수 한 바퀴",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
             "distanceM": 3150,
             "durationS": 1140,
             "avgPaceSPerKm": 362,
@@ -83,43 +83,11 @@
         ],
         "courses": [
           {
-            "courseId": "crs_lake_loop",
-            "name": "노을 호수 한 바퀴",
-            "type": "LOOP_3D",
-            "lengthM": 6671,
-            "runnersNow": 1,
-            "thumbnailUrl": null
-          },
-          {
             "courseId": "crs_space_loop",
             "name": "우주 루프",
             "type": "LOOP_3D",
             "lengthM": 3000,
-            "runnersNow": 0,
-            "thumbnailUrl": null
-          },
-          {
-            "courseId": "crs_coast_run",
-            "name": "해안 절벽 순환",
-            "type": "LOOP_3D",
-            "lengthM": 8776,
-            "runnersNow": 0,
-            "thumbnailUrl": null
-          },
-          {
-            "courseId": "crs_forest_run",
-            "name": "거목 협곡 순환",
-            "type": "LOOP_3D",
-            "lengthM": 9695,
-            "runnersNow": 0,
-            "thumbnailUrl": null
-          },
-          {
-            "courseId": "crs_island_tour",
-            "name": "섬 일주",
-            "type": "LOOP_3D",
-            "lengthM": 10884,
-            "runnersNow": 0,
+            "runnersNow": 1,
             "thumbnailUrl": null
           }
         ]

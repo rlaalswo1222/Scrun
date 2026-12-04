@@ -10,10 +10,34 @@ from app.main import app
 from app.realtime.hub import hub
 
 
+# 테스트 전용 코스(운영 코스는 우주 루프 하나뿐이라, 다른 코스로 옮기기·코스별 인원·길이 순 같은 검사에 씀).
+# 길이는 옛 섬 코스 4개와 같다(계획 0097: 섬 코스를 숨기면서 테스트가 쓰던 코스를 이것으로 바꿈)
+TEST_COURSES = [
+    ("crs_test_a", "테스트 코스 A", 6671),
+    ("crs_test_b", "테스트 코스 B", 8776),
+    ("crs_test_c", "테스트 코스 C", 9695),
+    ("crs_test_d", "테스트 코스 D", 10884),
+]
+
+
+def _seed_test_courses(tdb: TestDatabase) -> None:
+    from sqlalchemy.dialects.postgresql import insert
+
+    from app.db.models import Course
+    rows = [{"id": i, "name": n, "type": "LOOP_3D", "length_m": m, "active": True} for i, n, m in TEST_COURSES]
+    with tdb.engine.begin() as conn:
+        stmt = insert(Course).values(rows)
+        conn.execute(stmt.on_conflict_do_update(index_elements=[Course.id], set_={
+            "name": stmt.excluded.name, "length_m": stmt.excluded.length_m, "active": True}))
+
+
 @pytest.fixture(scope="session")
 def test_db():
     tdb = TestDatabase(app).start()
+    _seed_test_courses(tdb)
     yield tdb
+    tdb.reset()  # 테스트 코스를 가리키는 기록·자리부터(사용자 CASCADE)
+    tdb.remove_test_courses()
     tdb.stop()
 
 

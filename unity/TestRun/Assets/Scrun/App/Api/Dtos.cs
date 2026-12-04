@@ -152,7 +152,7 @@ namespace Scrun.App
     // 코스(GET /v1/courses·/{courseId}, 계획 0021·PR #30). 코스 하나 = 맵 하나
     public class Course
     {
-        public string CourseId { get; set; }     // crs_lake_loop 등. 섬 도로망 코스 ID는 앞의 crs_를 뗀 것(MapLaunch.RouteIdOf)
+        public string CourseId { get; set; }     // crs_space_loop(지금 열린 코스는 이것 하나, 계획 0097). 코스 → 맵 씬은 MapLaunch.SceneOf
         public string Name { get; set; }
         public string Type { get; set; }         // LOOP_3D(실사 영상 VIDEO는 자리만)
         public int LengthM { get; set; }         // 한 바퀴 m

@@ -5,7 +5,7 @@
     "auth": "Bearer {accessToken}",
     "body": {
       "clientRunId": "c-2026-11-06-001",
-      "mapInstanceId": "map_crs_lake_loop",
+      "mapInstanceId": "map_crs_space_loop",
       "goal": {
         "type": "DISTANCE",
         "value": 3000

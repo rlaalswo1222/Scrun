@@ -85,6 +85,10 @@ namespace Scrun.App
         public const string NoNetworkStill = "아직 연결되지 않았어요";     // 다시 시도했는데 아직 망이 없을 때(프로토는 토스트, 앱엔 토스트가 없어 그 아래 한 줄)
         public const string Retry = "다시 시도";
 
+        // 앱에 맵이 없는 코스(서버에 새 코스가 생겼는데 앱이 옛 버전, 계획 0097)
+        public const string NoMapTitle = "앱을 업데이트해 주세요";
+        public const string NoMapBody = "이 코스는 새 버전의 앱에서 달릴 수 있어요.";
+
         // 입장·상세 실패 중 화면이 직접 안내하는 것(제목, 본문). 나머지(네트워크 등)는 null → 공통 안내(Feedback)
         public static (string title, string body)? Failure(string code)
         {

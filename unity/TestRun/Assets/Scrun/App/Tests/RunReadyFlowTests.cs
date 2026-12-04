@@ -433,7 +433,7 @@ namespace Scrun.App.Tests
         static RunStartBody Body() => new RunStartBody
         {
             ClientRunId = "c1",
-            MapInstanceId = "map_crs_lake_loop",
+            MapInstanceId = "map_crs_space_loop",
             Goal = new RunGoalBody { Type = "DISTANCE", Value = 3000 },
             StartedAt = new DateTime(2026, 11, 16, 1, 2, 3, DateTimeKind.Utc),
         };

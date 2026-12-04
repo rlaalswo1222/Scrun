@@ -8,6 +8,8 @@ import { BASE, JSON_HEADERS, TREND_STATS, login, perName, summary } from './comm
 const VUS = Number(__ENV.VUS || 20);
 const SAMPLES = Number(__ENV.SAMPLES || 5);
 // 코스마다 맵이 하나, 정원 20명(넘으면 COURSE_FULL). 가상 사용자를 코스 5개에 나눠 넣음
+// 운영은 12/04부터 우주 루프 하나(섬 코스 4개 숨김, 계획 0097). 맵 정원 20이라 VU를 나누려고 시험 서버에서만 섬 코스를 다시 켜고 잰다:
+// UPDATE courses SET active = true WHERE id IN ('crs_lake_loop','crs_coast_run','crs_forest_run','crs_island_tour'). 한 코스 여러 방이 생기면 우주 루프 하나로 바꾼다
 const COURSES = ['crs_space_loop', 'crs_island_tour', 'crs_lake_loop', 'crs_forest_run', 'crs_coast_run'];
 const COURSE = __ENV.COURSE || COURSES[(__VU - 1) % COURSES.length];
 const NAMES = ['login', 'entry', 'run_start', 'samples', 'finish', 'skip'];

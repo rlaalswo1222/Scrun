@@ -104,7 +104,7 @@ namespace Scrun.App.Tests
         {
             var s = new RunSession(RunGoal.Default(GoalKind.Distance), () => 0) { GhostRunId = "run_g" };
             s.Start(0f);
-            Assert.AreEqual("run_g", s.StartBody("map_crs_lake_loop").GhostRunId);
+            Assert.AreEqual("run_g", s.StartBody("map_crs_space_loop").GhostRunId);
             Assert.IsNull(new RunSetup(RunGoal.Default(GoalKind.Distance)).GhostRunId, "고르지 않으면 없음");
         }
 
@@ -112,7 +112,7 @@ namespace Scrun.App.Tests
         public void SetupHasGhostCardAndStartsOff()
         {
             var host = new VisualElement();
-            var view = new RunSetupView(host, new CourseDetail { CourseId = "crs_lake_loop", Name = "노을 호수 한 바퀴" },
+            var view = new RunSetupView(host, new CourseDetail { CourseId = "crs_space_loop", Name = "우주 루프" },
                                         new RunSetupPrefs(new MemoryPrefs()));
             // Start()는 주간 목표를 서버에 물어서 부르지 않음. 만들 때부터 꺼진 모양
             Assert.IsFalse(host.Q("ghost-switch").ClassListContains("ghost-switch--on"), "D-01: 처음엔 꺼짐");

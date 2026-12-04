@@ -13,7 +13,7 @@ from tests.helpers import data, fail, run_together, signup
 from tests.test_run_records import add_run, my_id
 from tests.test_runs import ago, db  # noqa: F401 (픽스처)
 
-LAKE_M = 6670.0
+COURSE_A_M = 6670.0
 
 
 def code_of(client, headers) -> str:
@@ -143,7 +143,7 @@ def test_list_order_counts_and_last_run(db_client, db):
     add_run(db, u2, ago(hours=1), status="UNVERIFIED", shared=False)  # 공유 안 한 건 마지막 러닝에 안 셈
     add_run(db, u3, ago(hours=3), status="PENDING")
     add_run(db, u3, ago(minutes=30), status="ACTIVE")  # 달리는 중은 기록 아님
-    conn, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", LAKE_M, u4, "러너4")
+    conn, _ = hub.join("map_crs_test_a", "crs_test_a", COURSE_A_M, u4, "러너4")
     hub.update(conn, 100.0, 9.0, True, run=1234.4)
 
     rows = friends(db_client, me)
@@ -165,14 +165,14 @@ def test_running_friends_from_realtime_room(db_client, two):
     assert data(db_client.get("/v1/friends/running", headers=a)) == []
     befriend(db_client, a, b)
     stranger = signup(db_client, "k_3")
-    conn_b, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", LAKE_M, my_id(db_client, b), "러너2")
-    conn_s, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", LAKE_M, my_id(db_client, stranger), "러너3")
+    conn_b, _ = hub.join("map_crs_test_a", "crs_test_a", COURSE_A_M, my_id(db_client, b), "러너2")
+    conn_s, _ = hub.join("map_crs_test_a", "crs_test_a", COURSE_A_M, my_id(db_client, stranger), "러너3")
     hub.update(conn_s, 10.0, 8.0, True, run=500.0)  # 친구 아님
     hub.update(conn_b, 10.0, 0.0, False)
     assert data(db_client.get("/v1/friends/running", headers=a)) == [], "서 있는 친구는 안 나옴"
     hub.update(conn_b, 20.0, 10.0, True, run=3200.0)
     assert data(db_client.get("/v1/friends/running", headers=a)) == [{
-        "userId": my_id(db_client, b), "nickname": "러너2", "courseId": "crs_lake_loop", "courseName": "노을 호수 한 바퀴",
+        "userId": my_id(db_client, b), "nickname": "러너2", "courseId": "crs_test_a", "courseName": "테스트 코스 A",
         "distanceM": 3200, "paceSPerKm": 360}]
     hub.leave(conn_b, intentional=True)
     assert data(db_client.get("/v1/friends/running", headers=a)) == []
@@ -195,7 +195,7 @@ def test_profile_shows_recent_shared_runs(db_client, db, two):
     assert [r["runId"] for r in runs] == [late] + ids[::-1][:9], "최신순 10개, 공유 안 한 건 빠짐"
     assert hidden not in [r["runId"] for r in runs]
     assert runs[0]["verification"] == "UNVERIFIED", "마감 지난 대기는 미인증으로"
-    assert (runs[1]["courseName"], runs[1]["distanceM"], runs[1]["avgPaceSPerKm"]) == ("노을 호수 한 바퀴", 3000, 333)
+    assert (runs[1]["courseName"], runs[1]["distanceM"], runs[1]["avgPaceSPerKm"]) == ("테스트 코스 A", 3000, 333)
 
 
 def test_profile_and_delete_need_friendship(db_client, two):
@@ -235,7 +235,7 @@ def test_feed_shows_only_friends_shared_finished_runs(db_client, db, two):
     assert [(i["runId"], i["verification"]) for i in items] == [(p, "PENDING"), (u, "UNVERIFIED"), (v, "VERIFIED")]
     first = items[-1]
     assert (first["feedId"], first["userId"], first["nickname"], first["distanceM"], first["durationS"],
-            first["avgPaceSPerKm"], first["courseName"]) == (v, ub, "러너2", 5000, 1620, 324, "노을 호수 한 바퀴")
+            first["avgPaceSPerKm"], first["courseName"]) == (v, ub, "러너2", 5000, 1620, 324, "테스트 코스 A")
     assert first["endedAt"] and first["startedAt"]
     db_client.delete(f"/v1/friends/{ub}", headers=a)
     assert feed(db_client, a)["items"] == [], "친구를 끊으면 피드에서도 빠짐"
@@ -257,33 +257,33 @@ def test_feed_pages_by_end_time_with_ties(db_client, db, two):
 
 
 # ---------- 같이 달리기(계획 0047) ----------
-def together(client, headers, user_id, course="crs_lake_loop"):
+def together(client, headers, user_id, course="crs_test_a"):
     return client.post(f"/v1/friends/{user_id}/run-together", headers=headers, json={"courseId": course})
 
 
 @pytest.fixture
 def running_friend(db_client, db, two):
-    """a(보정 있음)와 친구 b가 노을 호수에서 달리는 중. (a 헤더, b ID, b 연결, 코스 길이)"""
+    """a(보정 있음)와 친구 b가 코스 A에서 달리는 중. (a 헤더, b ID, b 연결, 코스 길이)"""
     from app.db.models import Course
     from tests.test_courses import calibrate
     a, b = two
     befriend(db_client, a, b)
     calibrate(db, my_id(db_client, a))
     ub = my_id(db_client, b)
-    conn, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", LAKE_M, ub, "러너2")
+    conn, _ = hub.join("map_crs_test_a", "crs_test_a", COURSE_A_M, ub, "러너2")
     hub.update(conn, 1000.0, 10.0, True, run=800.0)
-    lap = db.scalar(select(Course.length_m).where(Course.id == "crs_lake_loop"))
+    lap = db.scalar(select(Course.length_m).where(Course.id == "crs_test_a"))
     return a, ub, conn, lap
 
 
 def test_run_together_puts_me_just_behind_the_friend(db_client, running_friend):
     a, ub, _, _ = running_friend
     out = data(together(db_client, a, ub))
-    assert out["courseId"] == "crs_lake_loop" and out["mapInstanceId"] == "map_crs_lake_loop"
+    assert out["courseId"] == "crs_test_a" and out["mapInstanceId"] == "map_crs_test_a"
     assert out["nearFriend"]["userId"] == ub and 10.0 <= out["nearFriend"]["behindM"] <= 20.0
     assert out["entryPositionM"] == pytest.approx(1000.0 - out["nearFriend"]["behindM"], abs=0.11)
     assert out["realtime"]["token"]
-    plain = data(db_client.post("/v1/courses/crs_lake_loop/entries", headers=a))
+    plain = data(db_client.post("/v1/courses/crs_test_a/entries", headers=a))
     assert plain["nearFriend"] is None, "일반 입장은 nearFriend 없음"
 
 
@@ -296,12 +296,12 @@ def test_run_together_wraps_past_the_start_line(db_client, running_friend):
 
 def test_run_together_needs_the_friend_in_that_map(db_client, db, running_friend):
     a, ub, conn, _ = running_friend
-    fail(together(db_client, a, ub, "crs_island_tour"), 409, "FRIEND_NOT_RUNNING")   # 그새 다른 코스로(시트와 다름)
+    fail(together(db_client, a, ub, "crs_test_d"), 409, "FRIEND_NOT_RUNNING")   # 그새 다른 코스로(시트와 다름)
     hub.update(conn, 1000.0, 0.0, False)
     assert data(together(db_client, a, ub))["nearFriend"]["userId"] == ub, "잠깐 멈춘 친구(물 마시기)도 같이"
     hub.leave(conn, intentional=True)
-    fail(together(db_client, a, ub), 409, "FRIEND_NOT_RUNNING")   # 섬을 나감
-    hub.join("map_crs_lake_loop", "crs_lake_loop", LAKE_M, ub, "러너2")   # 붙었지만 아직 첫 state 전(섬을 여는 중)
+    fail(together(db_client, a, ub), 409, "FRIEND_NOT_RUNNING")   # 맵을 나감
+    hub.join("map_crs_test_a", "crs_test_a", COURSE_A_M, ub, "러너2")   # 붙었지만 아직 첫 state 전(맵을 여는 중)
     fail(together(db_client, a, ub), 409, "FRIEND_NOT_RUNNING")
 
 
@@ -336,10 +336,10 @@ def test_run_together_checks_like_a_normal_entry(db_client, db, running_friend):
     from tests.test_courses import add_entry
     a, ub, _, _ = running_friend
     add_entry(db, ub)   # 친구는 입장해서 방에 있음(인원은 입장 줄 + 방으로 셈)
-    db.execute(update(Course).where(Course.id == "crs_lake_loop").values(max_runners_per_map=1))
+    db.execute(update(Course).where(Course.id == "crs_test_a").values(max_runners_per_map=1))
     db.commit()
     fail(together(db_client, a, ub), 409, "COURSE_FULL")   # 친구가 한 자리
-    db.execute(update(Course).where(Course.id == "crs_lake_loop").values(max_runners_per_map=20))
+    db.execute(update(Course).where(Course.id == "crs_test_a").values(max_runners_per_map=20))
     db.query(Calibration).delete()
     db.commit()
     fail(together(db_client, a, ub), 409, "CALIBRATION_REQUIRED")

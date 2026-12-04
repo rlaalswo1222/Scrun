@@ -14,8 +14,8 @@
       "data": {
         "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
         "startedAt": "2026-11-06T10:00:00Z",
-        "courseId": "crs_lake_loop",
-        "courseName": "노을 호수 한 바퀴",
+        "courseId": "crs_space_loop",
+        "courseName": "우주 루프",
         "distanceM": 3150,
         "durationS": 1140,
         "avgPaceSPerKm": 362,

@@ -4,7 +4,7 @@ from sqlalchemy import update
 from app.db.models import CourseEntry, Run
 from app.realtime.hub import hub
 from tests.helpers import data, signup
-from tests.test_friends import LAKE_M, befriend
+from tests.test_friends import COURSE_A_M, befriend
 from tests.test_run_records import add_run, my_id
 from tests.test_runs import ago, db, enter  # noqa: F401 (픽스처)
 
@@ -32,7 +32,7 @@ def test_same_values_as_each_api(db_client, db):
     ua = my_id(db_client, a)
     assert db_client.put("/v1/users/me/weekly-goal", headers=a, json={"targetCount": 3}).status_code == 200
     add_run(db, ua, ago(hours=2), status="VERIFIED", duration=1200)
-    conn, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", LAKE_M, my_id(db_client, b), "러너2")
+    conn, _ = hub.join("map_crs_test_a", "crs_test_a", COURSE_A_M, my_id(db_client, b), "러너2")
     try:
         hub.update(conn, 20.0, 10.0, True, run=1500.0)
         out = home(db_client, a)
@@ -58,7 +58,7 @@ def test_recent_runs_are_my_finished_runs_newest_first(db_client, db):
     out = home(db_client, a)["recentRuns"]
     assert [r["runId"] for r in out] == [expired, ids[2], ids[1]]
     assert out[0]["verification"] == "UNVERIFIED"
-    assert out[0]["courseName"] == "노을 호수 한 바퀴"
+    assert out[0]["courseName"] == "테스트 코스 A"
 
 
 def test_courses_with_more_runners_first(db_client, db):

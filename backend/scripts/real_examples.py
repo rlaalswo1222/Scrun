@@ -89,6 +89,7 @@ def collect() -> dict:
     tdb = TestDatabase(app).start()
     try:
         tdb.reset()
+        tdb.remove_test_courses()  # pytest가 넣은 테스트 코스가 예시 코스 목록에 섞이지 않게
         c = TestClient(app)
         out = {}
 
@@ -119,7 +120,7 @@ def collect() -> dict:
         rec("PATCH", "/v1/users/me/settings", body, "Bearer {accessToken}",
             c.patch("/v1/users/me/settings", json=body, headers=auth))
         rec("GET", "/v1/courses", None, "Bearer {accessToken}", c.get("/v1/courses", headers=auth))
-        rec("GET", "/v1/courses/{courseId}", None, "Bearer {accessToken}", c.get("/v1/courses/crs_lake_loop", headers=auth))
+        rec("GET", "/v1/courses/{courseId}", None, "Bearer {accessToken}", c.get("/v1/courses/crs_space_loop", headers=auth))
         cal = {  # 예시 값(실측 아님). model은 폰 SpeedEstimator가 만든 것을 서버는 해석하지 않고 보관
             "points": [{"speedKmh": 4.0, "gait": "WALK", "durationS": 20}, {"speedKmh": 8.0, "gait": "RUN", "durationS": 20}],
             "model": {"version": 1, "points": [{"v": 4.0, "limp": 0.9, "cad": 112, "amp": 0.31, "running": False},
@@ -132,14 +133,14 @@ def collect() -> dict:
         app.dependency_overrides[get_rng] = lambda: random.Random(21)
         try:
             rec("POST", "/v1/courses/{courseId}/entries", None, "Bearer {accessToken}",
-                c.post("/v1/courses/crs_lake_loop/entries", headers=auth))
+                c.post("/v1/courses/crs_space_loop/entries", headers=auth))
         finally:
             app.dependency_overrides.pop(get_rng, None)
         # 러닝: 시작 → 1분 묶음 2개 → 끝나지 않은 러닝 → 종료. 시각은 예시 값이라 입장 시각을 그 앞으로 돌림(시작은 입장 뒤여야 함)
         with tdb.Session() as s:
             s.execute(update(CourseEntry).values(entered_at=datetime(2026, 11, 6, 9, 55, tzinfo=timezone.utc)))
             s.commit()
-        body = {"clientRunId": "c-2026-11-06-001", "mapInstanceId": "map_crs_lake_loop",
+        body = {"clientRunId": "c-2026-11-06-001", "mapInstanceId": "map_crs_space_loop",
                 "goal": {"type": "DISTANCE", "value": 3000}, "startedAt": "2026-11-06T10:00:00Z"}
         run_id = rec("POST", "/v1/runs", body, "Bearer {accessToken}",
                      c.post("/v1/runs", json=body, headers=auth))["success"]["data"]["runId"]
@@ -164,11 +165,11 @@ def collect() -> dict:
             checker.join()   # 뒤 검증이 끝난 뒤 기록 읽기(예시가 매번 같게)
         finally:
             app.dependency_overrides.pop(get_ocr, None)
-        other = c.post("/v1/runs", headers=auth, json={"clientRunId": "c-2026-11-06-002", "mapInstanceId": "map_crs_lake_loop",
+        other = c.post("/v1/runs", headers=auth, json={"clientRunId": "c-2026-11-06-002", "mapInstanceId": "map_crs_space_loop",
                                                         "goal": {"type": "NONE"}, "startedAt": "2026-11-06T11:00:00Z"})
         rec("POST", "/v1/runs/{runId}/discard", None, "Bearer {accessToken}",
             c.post(f"/v1/runs/{other.json()['success']['data']['runId']}/discard", headers=auth))
-        third = c.post("/v1/runs", headers=auth, json={"clientRunId": "c-2026-11-06-003", "mapInstanceId": "map_crs_lake_loop",
+        third = c.post("/v1/runs", headers=auth, json={"clientRunId": "c-2026-11-06-003", "mapInstanceId": "map_crs_space_loop",
                                                         "goal": {"type": "NONE"}, "startedAt": "2026-11-06T12:00:00Z"})
         third_id = third.json()["success"]["data"]["runId"]
         c.post(f"/v1/runs/{third_id}/finish", headers=auth,
@@ -210,21 +211,21 @@ def collect() -> dict:
             c.post("/v1/friends", json=body, headers=auth2))
         rec("GET", "/v1/friends", None, "Bearer {accessToken}", c.get("/v1/friends", headers=auth2))
         rec("GET", "/v1/friends/running", None, "Bearer {accessToken}", c.get("/v1/friends/running", headers=auth2))
-        # 같이 달리기(계획 0047): 첫 사람이 섬에서 달리는 중 → 두 번째 사람(보정 있음)이 그 뒤로 입장
+        # 같이 달리기(계획 0047): 첫 사람이 우주 루프에서 달리는 중 → 두 번째 사람(보정 있음)이 그 뒤로 입장
         c.put("/v1/users/me/calibration", json=cal, headers=auth2)
-        conn, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", 6670.0, my["userId"], my["nickname"])
+        conn, _ = hub.join("map_crs_space_loop", "crs_space_loop", 3000.0, my["userId"], my["nickname"])
         hub.update(conn, 1240.0, 10.0, True, run=820.0)
         app.dependency_overrides[get_rng] = lambda: random.Random(21)
         try:
-            body = {"courseId": "crs_lake_loop"}
+            body = {"courseId": "crs_space_loop"}
             rec("POST", "/v1/friends/{userId}/run-together", body, "Bearer {accessToken}",
                 c.post(f"/v1/friends/{my['userId']}/run-together", json=body, headers=auth2))
         finally:
             app.dependency_overrides.pop(get_rng, None)
             hub.leave(conn, intentional=True)
-        # 홈(계획 0057): 친구(두 번째 사람)가 섬에서 달리는 중일 때 첫 사람의 홈. "오늘"은 주간 목표와 같은 예시 날
+        # 홈(계획 0057): 친구(두 번째 사람)가 우주 루프에서 달리는 중일 때 첫 사람의 홈. "오늘"은 주간 목표와 같은 예시 날
         me2 = c.get("/v1/users/me", headers=auth2).json()["success"]["data"]
-        conn2, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", 6670.0, me2["userId"], me2["nickname"])
+        conn2, _ = hub.join("map_crs_space_loop", "crs_space_loop", 3000.0, me2["userId"], me2["nickname"])
         hub.update(conn2, 900.0, 9.5, True, run=1800.0)
         app.dependency_overrides[get_now] = lambda: datetime(2026, 11, 6, 12, 0, tzinfo=timezone.utc)
         try:

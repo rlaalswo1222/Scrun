@@ -202,7 +202,7 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void CourseChip() => Assert.AreEqual("노을 호수 한 바퀴 · 지금 12명", RunSetupText.CourseChip("노을 호수 한 바퀴", 12));
+        public void CourseChip() => Assert.AreEqual("우주 루프 · 지금 12명", RunSetupText.CourseChip("우주 루프", 12));
 
         // ---------- 서버 응답 ----------
 
