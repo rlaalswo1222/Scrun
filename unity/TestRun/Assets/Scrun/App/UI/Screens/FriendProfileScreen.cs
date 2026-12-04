@@ -36,12 +36,12 @@ namespace Scrun.App
             notRunning = Q<Label>("not-running");
             runs = Q<VisualElement>("runs");
             runsEmpty = Q<Label>("runs-empty");
-            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Detail, "친구 정보를 불러오지 못했어요").Padded();
+            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Detail, "친구 정보를 불러오지 못했어요"); // 스크롤 안 위 줄 아래(본문 여백 안, QA 0096 #14)
             more = Q<Button>("more");
             more.clicked += OpenMore;
             runTogether.clicked += () => { if (running != null && sheet?.Open != true) sheet = FriendParts.RunTogether(this, running); };
             content.SetVisible(false);
-            more.SetEnabled(false);
+            more.SetVisible(false); // 프로필을 받은 뒤에만(받는 중·실패·친구 아님엔 숨김, QA 0096 #15)
         }
 
         protected internal override void OnShow()
@@ -89,7 +89,7 @@ namespace Scrun.App
         {
             content.SetVisible(true);
             state.Clear();
-            more.SetEnabled(true);
+            more.SetVisible(true);
             head.Clear();
             head.Add(FriendParts.Head(profile.Nickname, 88));
             name.text = profile.Nickname;
@@ -117,7 +117,7 @@ namespace Scrun.App
             sheet?.Close(); // 조용히 다시 받는 동안 연 삭제·같이 달리기 시트는 이제 소용없음
             FriendDirectory.Remove(userId);
             content.SetVisible(false);
-            more.SetEnabled(false);
+            more.SetVisible(false);
             state.Message("더 이상 친구가 아니에요", null, "친구 목록으로", () => { if (Nav?.Current == this) Nav.Pop(); }); // 임시 문구(상준)
         }
 

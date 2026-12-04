@@ -208,6 +208,7 @@ namespace Scrun.App
             if (s == null || !s.NavShown) return; // 이미 숨겨졌거나 아직 안 보인 화면
             s.NavShown = false;
             var root = s.Root;
+            FriendParts.Sheet.CloseIn(root); // 앱 틀에 붙은 아래 시트가 다음 화면 위에 남지 않게(QA 0096 #16)
             if (Transitions == null) root.style.display = DisplayStyle.None;
             else Transitions.Leave(root, motion, () => { if (!s.NavShown) root.style.display = DisplayStyle.None; });
             s.OnHide();

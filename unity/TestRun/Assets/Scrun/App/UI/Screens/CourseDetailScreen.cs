@@ -34,6 +34,8 @@ namespace Scrun.App
             this.ghost = ghost;
         }
 
+        const float HeroHeight = 366f; // HomeSpace.uss .cd-hero height(안전 영역 안 기준)
+
         protected override string Uxml => "UI/CourseDetail";
         public override bool HidesTabBar => true;
         public override string RootClass => SpaceArt.CourseDetailRootClass; // 우주 시안 C-02(계획 0062)
@@ -51,6 +53,7 @@ namespace Scrun.App
             liveTag = Q<Label>("live-tag");
             liveText = Q<Label>("live-text");
             content = Q<VisualElement>("content");
+            SafeArea.BleedTop(Q<ScrollView>("scroll"), Q<VisualElement>("hero"), HeroHeight); // 그림을 상태 표시줄 밑까지(QA 0096 #13)
             var zones = Q<VisualElement>("zones");
             zones.Add(CourseParts.Zones("cd-zones", "cd-zone-icon", labels: true));
             state = new StateView(Q<VisualElement>("state"), SkeletonKind.Detail, "코스를 불러오지 못했어요");

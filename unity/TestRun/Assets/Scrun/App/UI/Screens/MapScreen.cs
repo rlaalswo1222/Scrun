@@ -130,6 +130,7 @@ namespace Scrun.App
             mapTop = Q<VisualElement>("map-top");
             Q<Label>("course-label").text = CourseText.MapLabel(course.LengthM, course.Name);
             loadingView = Q<VisualElement>("map-loading");
+            SafeArea.Bleed(loadingView); // 흐린 하늘을 노치·홈 바 쪽까지(QA 0096 #13). 글자는 가운데 정렬이라 자리 그대로
             progress = Q<VisualElement>("progress");
             unavailable = Q<VisualElement>("unavailable");
             SafeArea.Bleed(unavailable);

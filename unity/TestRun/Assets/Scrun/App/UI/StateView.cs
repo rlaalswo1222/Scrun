@@ -22,6 +22,9 @@ namespace Scrun.App
         internal const string ErrorTitle = "문제가 생겼어요";                                        // Figma I-09
         internal const string ErrorBody = "잠시 후 다시 시도해 주세요. 계속되면 앱을 다시 실행해 주세요."; // Figma I-09
         internal const string HomeText = "홈으로";                                                   // Figma I-09
+        // 망은 있는데 서버에 못 닿음(시간 초과·연결 거부 등): "문제가 생겼어요" 대신 연결 문구(Feedback.Describe와 같은 말, QA 0096 #15)
+        internal const string NetFailTitle = "연결이 안 돼요";
+        internal const string NetFailBody = "인터넷 연결을 확인하고 다시 시도해 주세요.";
 
         // I-09 "홈으로"(AppRoot가 넣음: 홈 탭 첫 화면). 화면이 WithAlt로 다른 버튼을 주면 그것
         public static Action GoHome;
@@ -40,6 +43,7 @@ namespace Scrun.App
         readonly string failTitle;
         Action onAction, netRetry, onAlt;
         string altText;
+        bool netFail; // Failed가 연결 실패(그림도 인터넷 없음과 같은 것)
         bool noHome; // 홈 화면 자신: 실패에 "홈으로"를 붙이지 않음
         IVisualElementScheduledItem pulse, netWatch;
 
@@ -114,9 +118,11 @@ namespace Scrun.App
                 canRetry = d.canRetry;
                 why = d.body;
             }
-            if (canRetry) SetText(ErrorTitle, ErrorBody, retry != null ? RetryText : null, retry);
+            bool net = e != null && e.Failure == ApiFailure.Network;
+            if (net) SetText(NetFailTitle, NetFailBody, retry != null ? RetryText : null, retry);
+            else if (canRetry) SetText(ErrorTitle, ErrorBody, retry != null ? RetryText : null, retry);
             else SetText(failTitle, why, null, null);
-            Show(Mode.Failed);
+            Show(Mode.Failed, net);
         }
 
         // 화면이 정한 안내(없어진 코스·친구 등). actionText가 없으면 버튼 없음
@@ -145,9 +151,10 @@ namespace Scrun.App
             onAction = act;
         }
 
-        void Show(Mode m)
+        void Show(Mode m, bool connection = false)
         {
             Current = m;
+            netFail = m == Mode.Failed && connection;
             if (m != Mode.Offline) netRetry = null;
             bool msg = m == Mode.Failed || m == Mode.Offline || m == Mode.Message || m == Mode.Empty;
             Root.SetVisible(m != Mode.None);
@@ -161,8 +168,10 @@ namespace Scrun.App
             alt.text = altLabel ?? "";
             alt.SetVisible(altAct != null);
             pressAlt = altAct;
-            icon.EnableInClassList("state-icon--network", m == Mode.Offline);
-            icon.EnableInClassList("state-icon--error", m == Mode.Failed);
+            icon.EnableInClassList("state-icon--network", m == Mode.Offline || netFail);
+            icon.EnableInClassList("state-icon--error", m == Mode.Failed && !netFail);
+            // 화면이 정한 안내·빈 상태만 화면 모양(코스 C-05 작은 제목 등)을 따르고, 실패·인터넷 없음은 어느 화면이든 같은 모양(I-07·I-09, QA 0096 #15)
+            message.EnableInClassList("state-message--notice", m == Mode.Message || m == Mode.Empty);
             icon.EnableInClassList("state-icon--empty", m == Mode.Empty);
             foreach (var c in content) c?.SetVisible(m == Mode.None);
 

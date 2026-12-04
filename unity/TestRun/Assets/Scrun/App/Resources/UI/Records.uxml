@@ -6,64 +6,64 @@
     <Style src="project://database/Assets/Scrun/App/Resources/UI/RunResult.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Records.uss" />
     <ui:VisualElement class="rr rc ui-screen">
-        <ui:Label name="title" class="ui-title rc-title" />
-
         <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:Label name="title" class="ui-title rc-title" />
             <ui:Label name="pull" class="rc-pull" />
-
-            <!-- 누적 기록: 큰 km + 러닝·총 시간·평균 페이스 + 인증 안내 -->
-            <ui:VisualElement name="totals" class="ui-card rc-sum">
-                <ui:Label name="totals-title" class="rc-sum-title" />
-                <ui:VisualElement class="rc-big">
-                    <ui:Label name="total-km" class="rc-big-num" />
-                    <ui:Label text="km" class="rc-big-unit" />
-                </ui:VisualElement>
-                <ui:VisualElement class="rc-trio">
-                    <ui:VisualElement class="rc-trio-cell rc-trio-cell--runs">
-                        <ui:Label name="runs-key" class="rc-trio-key" />
-                        <ui:Label name="total-runs" class="rc-trio-value" />
+            <!-- 공통 상태(계획 0056): 처음 받는 동안 스켈레톤, 실패하면 여기에 -->
+            <ui:VisualElement name="state" />
+            <ui:VisualElement name="body">
+                <!-- 누적 기록: 큰 km + 러닝·총 시간·평균 페이스 + 인증 안내 -->
+                <ui:VisualElement name="totals" class="ui-card rc-sum">
+                    <ui:Label name="totals-title" class="rc-sum-title" />
+                    <ui:VisualElement class="rc-big">
+                        <ui:Label name="total-km" class="rc-big-num" />
+                        <ui:Label text="km" class="rc-big-unit" />
                     </ui:VisualElement>
-                    <ui:VisualElement class="rc-trio-cell rc-trio-cell--time">
-                        <ui:Label name="time-key" class="rc-trio-key" />
-                        <ui:Label name="total-time" class="rc-trio-value" />
+                    <ui:VisualElement class="rc-trio">
+                        <ui:VisualElement class="rc-trio-cell rc-trio-cell--runs">
+                            <ui:Label name="runs-key" class="rc-trio-key" />
+                            <ui:Label name="total-runs" class="rc-trio-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="rc-trio-cell rc-trio-cell--time">
+                            <ui:Label name="time-key" class="rc-trio-key" />
+                            <ui:Label name="total-time" class="rc-trio-value" />
+                        </ui:VisualElement>
+                        <ui:VisualElement class="rc-trio-cell rc-trio-cell--pace">
+                            <ui:Label name="pace-key" class="rc-trio-key" />
+                            <ui:Label name="total-pace" class="rc-trio-value" />
+                        </ui:VisualElement>
                     </ui:VisualElement>
-                    <ui:VisualElement class="rc-trio-cell rc-trio-cell--pace">
-                        <ui:Label name="pace-key" class="rc-trio-key" />
-                        <ui:Label name="total-pace" class="rc-trio-value" />
+                    <ui:Label name="totals-note" class="rc-note" />
+                </ui:VisualElement>
+
+                <!-- 달력: ‹ 2026년 12월 › / 그 달 요약 / 요일 / 날짜 칸(거리 4단계 색, 미인증만 달린 날은 점선) / 범례 -->
+                <ui:VisualElement name="cal" class="ui-card rc-cal">
+                    <ui:VisualElement class="rc-cal-head">
+                        <ui:Button name="prev" class="rc-cal-nav">
+                            <ui:VisualElement class="rc-cal-chev rc-cal-chev--prev" picking-mode="Ignore" />
+                        </ui:Button>
+                        <ui:Label name="month-title" class="rc-cal-title" />
+                        <ui:Button name="next" class="rc-cal-nav">
+                            <ui:VisualElement class="rc-cal-chev rc-cal-chev--next" picking-mode="Ignore" />
+                        </ui:Button>
                     </ui:VisualElement>
+                    <ui:Label name="month-sum" class="rc-cal-sum" />
+                    <ui:VisualElement name="weekdays" class="rc-cal-week" />
+                    <ui:VisualElement name="grid" class="rc-cal-grid" />
+                    <ui:VisualElement name="legend" class="rc-cal-legend" />
                 </ui:VisualElement>
-                <ui:Label name="totals-note" class="rc-note" />
-            </ui:VisualElement>
 
-            <!-- 달력: ‹ 2026년 12월 › / 그 달 요약 / 요일 / 날짜 칸(거리 4단계 색, 미인증만 달린 날은 점선) / 범례 -->
-            <ui:VisualElement name="cal" class="ui-card rc-cal">
-                <ui:VisualElement class="rc-cal-head">
-                    <ui:Button name="prev" class="rc-cal-nav">
-                        <ui:VisualElement class="rc-cal-chev rc-cal-chev--prev" picking-mode="Ignore" />
-                    </ui:Button>
-                    <ui:Label name="month-title" class="rc-cal-title" />
-                    <ui:Button name="next" class="rc-cal-nav">
-                        <ui:VisualElement class="rc-cal-chev rc-cal-chev--next" picking-mode="Ignore" />
-                    </ui:Button>
+                <!-- 고른 날: "12월 3일 (수) · 2회" + 그날 합, 기록 줄(누르면 F-03). 그 달에 기록이 없으면 안내 한 줄 -->
+                <ui:VisualElement name="day" class="rc-day">
+                    <ui:VisualElement name="day-head" class="rc-day-head">
+                        <ui:Label name="day-title" class="rc-day-title" />
+                        <ui:Label name="day-total" class="rc-day-total" />
+                    </ui:VisualElement>
+                    <ui:VisualElement name="day-runs" />
+                    <ui:Label name="month-empty" class="rc-month-empty" />
                 </ui:VisualElement>
-                <ui:Label name="month-sum" class="rc-cal-sum" />
-                <ui:VisualElement name="weekdays" class="rc-cal-week" />
-                <ui:VisualElement name="grid" class="rc-cal-grid" />
-                <ui:VisualElement name="legend" class="rc-cal-legend" />
-            </ui:VisualElement>
-
-            <!-- 고른 날: "12월 3일 (수) · 2회" + 그날 합, 기록 줄(누르면 F-03). 그 달에 기록이 없으면 안내 한 줄 -->
-            <ui:VisualElement name="day" class="rc-day">
-                <ui:VisualElement name="day-head" class="rc-day-head">
-                    <ui:Label name="day-title" class="rc-day-title" />
-                    <ui:Label name="day-total" class="rc-day-total" />
-                </ui:VisualElement>
-                <ui:VisualElement name="day-runs" />
-                <ui:Label name="month-empty" class="rc-month-empty" />
             </ui:VisualElement>
         </ui:ScrollView>
-
-        <!-- 공통 상태(계획 0056): 처음 받는 동안 스켈레톤, 실패하면 여기에 -->
-        <ui:VisualElement name="state" />
     </ui:VisualElement>
 </ui:UXML>

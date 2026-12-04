@@ -5,13 +5,14 @@
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/My.uss" />
     <ui:VisualElement class="fr my ui-screen">
-        <ui:VisualElement class="ui-row ui-row--between fr-header my-header">
-            <ui:Label text="마이" class="ui-title" />
-            <ui:Button name="settings" class="my-gear">
-                <ui:VisualElement class="my-gear-icon" picking-mode="Ignore" />
-            </ui:Button>
-        </ui:VisualElement>
         <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-row ui-row--between fr-header my-header">
+                <ui:Label text="마이" class="ui-title" />
+                <ui:Button name="settings" class="my-gear">
+                    <ui:VisualElement class="my-gear-icon" picking-mode="Ignore" />
+                </ui:Button>
+            </ui:VisualElement>
             <!-- 공통 상태(계획 0056): 프로필·칸을 처음 받는 동안 스켈레톤, 실패하면 여기에. 아래 줄 묶음(설정)은 그대로 씀 -->
             <ui:VisualElement name="state" />
             <ui:Button name="profile" class="ui-card ui-card--tap my-prof">

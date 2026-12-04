@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -116,13 +117,19 @@ namespace Scrun.App
 
         // ---- 아래 시트 ----
 
-        // 화면 위에 어둡게 덮고 아래 시트. 바깥(어두운 곳)을 누르거나 Close()로 닫음
+        // 화면 위에 어둡게 덮고 아래 시트. 바깥(어두운 곳)을 누르거나 Close()로 닫음.
+        // 앱 틀(app-root)이 있으면 거기에 붙여 상태 표시줄·탭 바까지 덮는다(QA 0096 #16: 화면 안에 붙으면 위 띠와 탭 바가 막 밖에 남고
+        // 시트를 연 채 탭을 바꿀 수 있었음). 그 화면의 USS를 같이 달아 모양은 그대로. 앱 틀이 없으면(테스트) 화면에 붙임.
+        // 그 화면이 숨으면(탭 바꾸기·다른 화면) Navigator가 CloseIn으로 닫는다
         public sealed class Sheet
         {
             public readonly VisualElement Dim, Body;
+            readonly VisualElement owner;
+            static readonly List<Sheet> open = new List<Sheet>();
 
             public Sheet(VisualElement screenRoot)
             {
+                owner = screenRoot;
                 Dim = new VisualElement { name = "fr-sheet" };
                 Dim.AddToClassList("fr"); // 화면 Root(TemplateContainer)에 바로 붙어 .fr 아래가 아니므로 글자 규칙(.fr .x)이 닿게
                 Dim.AddToClassList("fr-dim");
@@ -134,16 +141,33 @@ namespace Scrun.App
                 Body.RegisterCallback<ClickEvent>(e => e.StopPropagation());
                 Dim.RegisterCallback<ClickEvent>(_ => { if (!Locked) Close(); });
                 Dim.Add(Body);
-                screenRoot.Add(Dim);
+                var top = screenRoot.panel?.visualTree.Q("app-root");
+                if (top != null && top != screenRoot)
+                {
+                    for (int i = 0; i < screenRoot.styleSheets.count; i++) Dim.styleSheets.Add(screenRoot.styleSheets[i]);
+                    var cover = top.Q("loading"); // 로딩·오류 덮개(Feedback)보다는 아래
+                    if (cover != null && cover.parent == top) top.Insert(top.IndexOf(cover), Dim);
+                    else top.Add(Dim);
+                }
+                else screenRoot.Add(Dim);
+                open.Add(this);
             }
 
             public bool Open => Dim.parent != null;
+
+            // 그 화면에서 연 시트를 모두 닫음(화면이 숨을 때 Navigator가 부름). Close를 거치지 않고 떼어진 시트도 목록에서 뺌
+            public static void CloseIn(VisualElement screenRoot)
+            {
+                foreach (var s in open.ToArray())
+                    if (s.owner == screenRoot || s.Dim.parent == null) s.Close();
+            }
 
             // 저장 중처럼 바깥을 눌러 닫히면 안 될 때(닫힌 뒤 실패하면 "다시 시도"가 갈 곳이 없음, #95 리뷰). Close()는 그대로 닫음
             public bool Locked { get; set; }
 
             public void Close()
             {
+                open.Remove(this);
                 if (Dim.parent == null) return;
                 Dim.RemoveFromHierarchy();
                 Closed?.Invoke();

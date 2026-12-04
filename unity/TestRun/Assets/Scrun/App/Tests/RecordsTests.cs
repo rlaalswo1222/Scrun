@@ -120,7 +120,8 @@ namespace Scrun.App.Tests
         {
             var s = new RecordsScreen();
             s.Create(null);
-            Assert.IsFalse(Shown(s, "scroll"), "받기 전엔 안 보임");
+            Assert.IsFalse(Shown(s, "body"), "받기 전엔 본문 안 보임");
+            Assert.IsTrue(Shown(s, "title"), "제목은 처음부터(스크롤 안 맨 위, QA 0096 #14)");
 
             var nowLocal = DateTime.Now;
             int y = nowLocal.Year, m = nowLocal.Month;
@@ -136,7 +137,7 @@ namespace Scrun.App.Tests
                 Totals = new RunTotals { Runs = 3, DistanceM = 9000, DurationS = 5400, FirstStartedAt = runs[0].StartedAt, LastStartedAt = runs[2].StartedAt },
             };
             s.Show(p, (y, m), runs);
-            Assert.IsTrue(Shown(s, "scroll"));
+            Assert.IsTrue(Shown(s, "body"));
             Assert.AreEqual("9.0", s.Root.Q<Label>("total-km").text);
             Assert.AreEqual(RecordsText.Runs(3), s.Root.Q<Label>("total-runs").text);
             Assert.AreEqual(RecordsText.TotalTime(5400), s.Root.Q<Label>("total-time").text);
@@ -179,7 +180,7 @@ namespace Scrun.App.Tests
 
             // 기록이 하나도 없어도 빈 화면이 아니라 누적 0 + 이번 달 달력 + 안내 한 줄
             s.Show(new Progress(), (y, m), new List<RunSummary>());
-            Assert.IsTrue(Shown(s, "scroll"));
+            Assert.IsTrue(Shown(s, "body"));
             Assert.AreEqual("0.0", s.Root.Q<Label>("total-km").text);
             Assert.AreEqual("–", s.Root.Q<Label>("total-pace").text);
             Assert.AreEqual(RecordsText.NoteNone, s.Root.Q<Label>("totals-note").text);
@@ -284,7 +285,7 @@ namespace Scrun.App.Tests
         {
             var ghost = new RunSummary { RunId = "run_g", StartedAt = Utc(2026, 10, 5, 1), DistanceM = 5130, DurationS = 1880, Verification = "UNVERIFIED" };
             var host = new VisualElement();
-            new RunSetupView(host, new CourseDetail { CourseId = "crs_lake_loop", Name = "노을 호수 한 바퀴" },
+            new RunSetupView(host, new CourseDetail { CourseId = "crs_space_loop", Name = "우주 루프" },
                              new RunSetupPrefs(new MemoryPrefs()), ghost);
             Assert.IsTrue(host.Q("ghost-switch").ClassListContains("ghost-switch--on"), "고스트가 켜진 채");
             Assert.IsTrue(host.Q("ghost-picked").IsVisible());

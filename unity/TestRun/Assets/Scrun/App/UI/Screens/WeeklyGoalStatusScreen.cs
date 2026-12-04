@@ -33,7 +33,7 @@ namespace Scrun.App
             bars = Q<VisualElement>("bars");
             barsTitle = Q<Label>("bars-title");
             barsLegend = Q<Label>("bars-legend");
-            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "주간 목표를 불러오지 못했어요").Padded();
+            state = new StateView(Q<VisualElement>("state"), SkeletonKind.Cards, "주간 목표를 불러오지 못했어요"); // 스크롤 안 위 줄 아래(본문 여백 안, QA 0096 #14)
             done = Q<Label>("done");
             of = Q<Label>("of");
             next = Q<Label>("next");

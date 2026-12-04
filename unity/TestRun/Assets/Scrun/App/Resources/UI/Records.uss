@@ -7,6 +7,11 @@
     margin: 12px 20px 0 20px;
 }
 
+/* 스크롤 안(QA 0096 #14): 본문 여백 20이 이미 있음 */
+.ui-scroll .rc-title {
+    margin: 12px 0 0 0;
+}
+
 /* 당겨서 새로고침 안내(맨 위에서 아래로 끌 때만 보임, FriendParts.PullToRefresh가 --on) */
 .rc-pull {
     height: 0;

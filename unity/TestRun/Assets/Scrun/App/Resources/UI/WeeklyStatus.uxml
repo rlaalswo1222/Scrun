@@ -5,43 +5,46 @@
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/WeeklyStatus.uss" />
     <ui:VisualElement class="fr wg ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:Label text="주간 목표" class="ui-nav-title" />
-            <ui:VisualElement class="fr-nav-space" />
-        </ui:VisualElement>
-        <ui:ScrollView name="content" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
-            <!-- 이번 주 -->
-            <ui:VisualElement name="week-card" class="ui-card wg-week">
-                <ui:Label text="이번 주" class="ui-cap ui-c2" />
-                <ui:VisualElement class="wg-week-count">
-                    <ui:Label name="done" class="ui-num-xl wg-done" />
-                    <ui:Label name="of" class="ui-sub ui-c2 wg-of" />
-                </ui:VisualElement>
-                <ui:VisualElement name="dots" class="ui-orbs wg-dots" />
-                <ui:Label name="next" class="ui-sm ui-c2 wg-next" />
+        <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:Label text="주간 목표" class="ui-nav-title" />
+                <ui:VisualElement class="fr-nav-space" />
             </ui:VisualElement>
-            <!-- 목표 없음 -->
-            <ui:VisualElement name="empty" class="ui-card wg-card wg-empty">
-                <ui:Label text="아직 주간 목표가 없어요" class="ui-sub" />
-                <ui:Label text="정하면 오늘부터 7일이 한 주예요" class="ui-sm ui-c2 wg-empty-body" />
-            </ui:VisualElement>
-            <!-- 최근 8주 -->
-            <ui:VisualElement name="bars-card" class="ui-card wg-card">
-                <ui:VisualElement class="ui-row ui-row--between">
-                    <ui:Label name="bars-title" text="최근 8주" class="ui-text-strong" />
-                    <ui:VisualElement class="fr-chip">
-                        <ui:Label text="7일 주기" class="fr-chip-text" />
+            <!-- 공통 상태(계획 0056): 첫 로딩 스켈레톤·불러오기 실패 -->
+            <ui:VisualElement name="state" />
+            <ui:VisualElement name="content">
+                <!-- 이번 주 -->
+                <ui:VisualElement name="week-card" class="ui-card wg-week">
+                    <ui:Label text="이번 주" class="ui-cap ui-c2" />
+                    <ui:VisualElement class="wg-week-count">
+                        <ui:Label name="done" class="ui-num-xl wg-done" />
+                        <ui:Label name="of" class="ui-sub ui-c2 wg-of" />
                     </ui:VisualElement>
+                    <ui:VisualElement name="dots" class="ui-orbs wg-dots" />
+                    <ui:Label name="next" class="ui-sm ui-c2 wg-next" />
                 </ui:VisualElement>
-                <ui:VisualElement name="bars" class="wg-bars" />
-                <ui:Label name="bars-legend" class="ui-cap ui-c3 wg-legend" />
+                <!-- 목표 없음 -->
+                <ui:VisualElement name="empty" class="ui-card wg-card wg-empty">
+                    <ui:Label text="아직 주간 목표가 없어요" class="ui-sub" />
+                    <ui:Label text="정하면 오늘부터 7일이 한 주예요" class="ui-sm ui-c2 wg-empty-body" />
+                </ui:VisualElement>
+                <!-- 최근 8주 -->
+                <ui:VisualElement name="bars-card" class="ui-card wg-card">
+                    <ui:VisualElement class="ui-row ui-row--between">
+                        <ui:Label name="bars-title" text="최근 8주" class="ui-text-strong" />
+                        <ui:VisualElement class="fr-chip">
+                            <ui:Label text="7일 주기" class="fr-chip-text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="bars" class="wg-bars" />
+                    <ui:Label name="bars-legend" class="ui-cap ui-c3 wg-legend" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:ScrollView>
         <ui:VisualElement class="ui-foot">
             <ui:Button name="action" class="btn btn-primary wg-action" />
         </ui:VisualElement>
-        <!-- 공통 상태(계획 0056): 첫 로딩 스켈레톤·불러오기 실패 -->
-        <ui:VisualElement name="state" />
     </ui:VisualElement>
 </ui:UXML>

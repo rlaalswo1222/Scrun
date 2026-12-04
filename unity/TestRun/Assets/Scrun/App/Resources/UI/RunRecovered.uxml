@@ -4,12 +4,13 @@
          뒤로 가기 없음: 버튼으로만(D-22와 같음). 모양은 상준 우주 디자인 미리보기(계획 0068, verify.js summary), 카드·칸은 RunResult.uss -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/RunResult.uss" />
     <ui:VisualElement class="rr ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:VisualElement class="rr-nav-side" />
-            <ui:Label name="nav-title" class="ui-nav-title" />
-            <ui:VisualElement class="rr-nav-side" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:VisualElement class="rr-nav-side" />
+                <ui:Label name="nav-title" class="ui-nav-title" />
+                <ui:VisualElement class="rr-nav-side" />
+            </ui:VisualElement>
             <ui:VisualElement class="ui-head">
                 <ui:Label name="title" class="ui-title" />
                 <ui:Label name="lead" class="ui-text" />

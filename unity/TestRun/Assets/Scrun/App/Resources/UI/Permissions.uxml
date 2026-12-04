@@ -3,11 +3,12 @@
          "권한 설정하기"는 4개를 차례로 묻는다. 뒤로 가기는 자리만(흐름 맨 아래라 코드가 숨김) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/OnboardingSpace.uss" />
     <ui:VisualElement class="ob ui-screen">
-        <ui:VisualElement class="ui-nav">
-            <ui:Button name="back" class="ui-nav-act ui-nav-back" />
-            <ui:VisualElement class="ob-nav-space" />
-        </ui:VisualElement>
         <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="ui-scroll">
+            <!-- 위 줄도 내용과 같이 스크롤(프로토 .nav, QA 0096 #14) -->
+            <ui:VisualElement class="ui-nav">
+                <ui:Button name="back" class="ui-nav-act ui-nav-back" />
+                <ui:VisualElement class="ob-nav-space" />
+            </ui:VisualElement>
             <ui:Label text="측정을 위해&#10;권한이 필요해요" class="ui-title ob-title" />
             <ui:VisualElement name="rows" class="perm-list" />
         </ui:ScrollView>

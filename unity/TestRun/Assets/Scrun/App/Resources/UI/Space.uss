@@ -42,6 +42,11 @@
     margin: 0 12px;
 }
 
+/* 스크롤 안의 위 줄(프로토처럼 내용과 같이 스크롤, QA 0096 #14): 본문 여백 20 안에서 바깥으로 8 → 화면 끝에서 12(고정일 때와 같은 자리) */
+.ui-scroll .ui-nav {
+    margin: 0 -8px;
+}
+
 .ui-nav-title {
     position: absolute;
     left: 60px;

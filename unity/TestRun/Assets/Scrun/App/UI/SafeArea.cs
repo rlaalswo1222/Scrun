@@ -51,6 +51,29 @@ namespace Scrun.App
             SetIfChanged(el, -inset.paddingLeft, -inset.paddingTop, -inset.paddingRight, -inset.paddingBottom);
         }
 
+        // 맨 위 그림이 있는 스크롤 화면(코스 상세 C-02 등): 그림을 상태 표시줄·노치 밑까지 늘린다(계획 0097, QA 0096 #13).
+        // 스크롤을 안전 영역 위 여백만큼 위로 올리고 같은 만큼 안쪽 여백을 줘서 글자·버튼 자리는 그대로, 그림(art, position: absolute)만
+        // 그 여백 위로 올려 키운다. artHeight는 USS에 적은 그림 높이(안전 영역 안 기준)
+        public static void BleedTop(ScrollView scroll, VisualElement art, float artHeight)
+        {
+            if (scroll == null || art == null) return;
+            void Fit()
+            {
+                var safeArea = scroll.parent;
+                while (safeArea != null && !safeArea.ClassListContains("safe-area")) safeArea = safeArea.parent;
+                if (safeArea == null) return;
+                float top = safeArea.resolvedStyle.paddingTop;
+                if (scroll.style.marginTop.value.value == -top && art.style.height.value.value == artHeight + top) return;
+                scroll.style.marginTop = -top;
+                scroll.contentContainer.style.paddingTop = top;
+                art.style.top = -top;
+                art.style.height = artHeight + top;
+            }
+            scroll.RegisterCallback<AttachToPanelEvent>(_ => Fit());
+            scroll.RegisterCallback<GeometryChangedEvent>(_ => Fit()); // 돌리면 위 여백이 바뀜
+            Fit();
+        }
+
         static void SetIfChanged(VisualElement el, float l, float t, float r, float b)
         {
             var style = el.style;

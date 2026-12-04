@@ -5,9 +5,9 @@
     <!-- C-03 보정 필요 시트(FriendParts.Sheet 모양) -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
     <ui:VisualElement class="bc">
-        <ui:ScrollView mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="bc-scroll">
+        <ui:ScrollView name="scroll" mode="Vertical" vertical-scroller-visibility="Hidden" horizontal-scroller-visibility="Hidden" class="bc-scroll">
             <ui:VisualElement name="content" class="cd-content">
-                <ui:VisualElement class="cd-hero" picking-mode="Ignore" />
+                <ui:VisualElement name="hero" class="cd-hero" picking-mode="Ignore" />
                 <ui:VisualElement class="cd-body">
                     <ui:VisualElement class="cd-live-row">
                         <ui:VisualElement class="bc-live">
