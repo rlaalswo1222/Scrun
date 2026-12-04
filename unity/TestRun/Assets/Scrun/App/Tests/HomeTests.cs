@@ -24,7 +24,7 @@ namespace Scrun.App.Tests
         {
             var list = new List<RunningFriend>();
             for (int i = 0; i < n; i++)
-                list.Add(new RunningFriend { UserId = "u" + i, Nickname = "비락식혜" + i, CourseId = "crs_lake_loop", CourseName = "노을 호수 한 바퀴", DistanceM = 3200 });
+                list.Add(new RunningFriend { UserId = "u" + i, Nickname = "비락식혜" + i, CourseId = "crs_space_loop", CourseName = "우주 루프", DistanceM = 3200 });
             return list;
         }
 
@@ -196,8 +196,8 @@ namespace Scrun.App.Tests
             Assert.AreEqual("6.7", CourseText.KmNumber(6671));
             var friends = Friends(3);
             friends[2].CourseId = "crs_other";
-            Assert.AreEqual(2, CourseText.FriendsOn(friends, "crs_lake_loop"));
-            Assert.AreEqual(0, CourseText.FriendsOn(null, "crs_lake_loop"));
+            Assert.AreEqual(2, CourseText.FriendsOn(friends, "crs_space_loop"));
+            Assert.AreEqual(0, CourseText.FriendsOn(null, "crs_space_loop"));
             var runners = CourseParts.Runners(12);
             Assert.AreEqual(3, runners.childCount, "얼굴 둘 + \"+10\"");
             Assert.AreEqual("+10", ((Label)runners[2]).text);

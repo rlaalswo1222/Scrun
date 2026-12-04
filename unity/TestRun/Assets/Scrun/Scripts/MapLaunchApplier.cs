@@ -5,9 +5,9 @@ using UnityEngine.SceneManagement;
 
 namespace Scrun
 {
-    // 앱 맵 화면이 맵 씬(섬·우주 루프)을 불러올 때 남긴 코스·입장 위치(Scrun.App.MapLaunch)를 적용한다(계획 0022). 달리기 연결은 AppRunBridge(계획 0029).
-    // 씬 파일을 고치지 않도록(섬 씬은 각자 Build Island Scene으로 다시 만듦) 씬이 불릴 때 코드로 붙는다.
-    // 앱 없이 섬 씬만 Play하면 남긴 것이 없어서 아무것도 안 함(씬의 기본 코스 그대로).
+    // 앱 맵 화면이 맵 씬(우주 루프)을 불러올 때 남긴 코스·입장 위치(Scrun.App.MapLaunch)를 적용한다(계획 0022). 달리기 연결은 AppRunBridge(계획 0029).
+    // 씬 파일을 고치지 않도록 씬이 불릴 때 코드로 붙는다.
+    // 앱 없이 맵 씬만 Play하면 남긴 것이 없어서 아무것도 안 함(씬의 기본 자리 그대로).
     public sealed class MapLaunchApplier : MonoBehaviour
     {
         MapLaunch.Request request;
@@ -31,7 +31,7 @@ namespace Scrun
             AppRunBridge.Attach(scene); // 진짜 속도 → 내 아바타, 가짜 봇 끄기, 다른 사람 그리기(계획 0029)
         }
 
-        // 섬 씬만 Play할 때 쓰는 개발 도구(왼쪽 위 속도판, 아래 단축키 안내·순간이동, 폰 테스트 버튼, 오른쪽 위 근처 러너 목록)는
+        // 맵 씬만 Play할 때 쓰는 개발 도구(왼쪽 위 속도판, 아래 단축키 안내·순간이동, 폰 테스트 버튼, 오른쪽 위 근처 러너 목록)는
         // 앱에서 들어오면 끈다. 앱 화면(나가기·코스 이름)과 겹치고, 속도·거리 표시는 앱 HUD(S3)가 맡는다. 머리 위 이름표는 남김
         static void HideDevTools(Scene scene)
         {
@@ -67,18 +67,8 @@ namespace Scrun
                 Debug.LogError("[MapLaunch] 맵 씬에서 코스(Track)나 플레이어를 못 찾음 → 기본 코스로 시작");
                 return;
             }
-            // 섬은 도로망에서 코스를 고름. 우주 루프(SplineTrack)는 코스가 하나라 고를 것 없음
+            // 우주 루프(SplineTrack)는 코스가 하나라 고를 것 없음(옛 섬 도로망 코스 고르기는 계획 0097에서 뺌)
             string name = scene.name;
-            if (track is RouteTrack route)
-            {
-                if (!route.HasRoute(request.RouteId))
-                {
-                    Debug.LogError($"[MapLaunch] 도로망에 없는 코스: {request.RouteId}({request.CourseId}) → 기본 코스로 시작");
-                    return;
-                }
-                route.SetRoute(request.RouteId);
-                name = route.RouteName;
-            }
             float d = Mathf.Repeat(request.EntryPositionM, track.RunLapLength); // 서버와 같은 계산이라 한 바퀴 안이지만 혹시 몰라. 실제 거리 기준(세계 속도 배율, 계획 0083)
             player.runner.Teleport(d);
             RunnerTag.GatherBotsAround(d);

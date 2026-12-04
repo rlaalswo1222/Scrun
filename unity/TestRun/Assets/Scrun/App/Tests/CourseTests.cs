@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 
 namespace Scrun.App.Tests
 {
-    // 코스 화면(계획 0022): 서버 응답 읽기, 코스 ID → 섬 도로망 코스 ID, 문구
+    // 코스 화면(계획 0022): 서버 응답 읽기, 코스 → 맵 씬(계획 0097), 문구
     public class CourseTests
     {
 
@@ -52,12 +52,12 @@ namespace Scrun.App.Tests
         [Test]
         public void ListReadsServerCourses()
         {
-            http.Handler = _ => Ok("[{\"courseId\":\"crs_lake_loop\",\"name\":\"노을 호수 한 바퀴\",\"type\":\"LOOP_3D\"," +
-                                   "\"lengthM\":6671,\"runnersNow\":3,\"thumbnailUrl\":null}]");
+            http.Handler = _ => Ok("[{\"courseId\":\"crs_space_loop\",\"name\":\"우주 루프\",\"type\":\"LOOP_3D\"," +
+                                   "\"lengthM\":3000,\"runnersNow\":3,\"thumbnailUrl\":null}]");
             var list = Run(courses.ListAsync());
             Assert.AreEqual(1, list.Count);
-            Assert.AreEqual("crs_lake_loop", list[0].CourseId);
-            Assert.AreEqual(6671, list[0].LengthM);
+            Assert.AreEqual("crs_space_loop", list[0].CourseId);
+            Assert.AreEqual(3000, list[0].LengthM);
             Assert.AreEqual(3, list[0].RunnersNow);
             Assert.IsNull(list[0].ThumbnailUrl);
             Assert.AreEqual("GET", http.Sent[0].Method);
@@ -68,12 +68,12 @@ namespace Scrun.App.Tests
         [Test]
         public void DetailReadsExtraFields()
         {
-            http.Handler = _ => Ok("{\"courseId\":\"crs_coast_run\",\"name\":\"해안 절벽 순환\",\"type\":\"LOOP_3D\",\"lengthM\":8776," +
+            http.Handler = _ => Ok("{\"courseId\":\"crs_space_loop\",\"name\":\"우주 루프\",\"type\":\"LOOP_3D\",\"lengthM\":3000," +
                                    "\"runnersNow\":0,\"thumbnailUrl\":null,\"description\":\"d\",\"mood\":\"m\",\"maxRunnersPerMap\":20}");
-            var c = Run(courses.GetAsync("crs_coast_run"));
+            var c = Run(courses.GetAsync("crs_space_loop"));
             Assert.AreEqual(20, c.MaxRunnersPerMap);
             Assert.AreEqual("m", c.Mood);
-            StringAssert.EndsWith("/v1/courses/crs_coast_run", http.Sent[0].Url);
+            StringAssert.EndsWith("/v1/courses/crs_space_loop", http.Sent[0].Url);
         }
 
         [Test]
@@ -82,13 +82,13 @@ namespace Scrun.App.Tests
             http.Handler = _ => new HttpResponse
             {
                 Status = 201,
-                Body = "{\"resultType\":\"SUCCESS\",\"success\":{\"data\":{\"mapInstanceId\":\"map_crs_lake_loop\"," +
-                       "\"courseId\":\"crs_lake_loop\",\"entryPositionM\":1574.3,\"realtime\":null}},\"error\":null,\"meta\":{}}"
+                Body = "{\"resultType\":\"SUCCESS\",\"success\":{\"data\":{\"mapInstanceId\":\"map_crs_space_loop\"," +
+                       "\"courseId\":\"crs_space_loop\",\"entryPositionM\":1574.3,\"realtime\":null}},\"error\":null,\"meta\":{}}"
             };
-            var e = Run(courses.EnterAsync("crs_lake_loop"));
+            var e = Run(courses.EnterAsync("crs_space_loop"));
             Assert.AreEqual("POST", http.Sent[0].Method);
-            StringAssert.EndsWith("/v1/courses/crs_lake_loop/entries", http.Sent[0].Url);
-            Assert.AreEqual("map_crs_lake_loop", e.MapInstanceId);
+            StringAssert.EndsWith("/v1/courses/crs_space_loop/entries", http.Sent[0].Url);
+            Assert.AreEqual("map_crs_space_loop", e.MapInstanceId);
             Assert.AreEqual(1574.3f, e.EntryPositionM, 0.01f);
             Assert.IsNull(e.Realtime);
         }
@@ -99,52 +99,56 @@ namespace Scrun.App.Tests
         public void EnterFailureKeepsCode(int status, string code)
         {
             http.Handler = _ => Fail(status, code);
-            var ex = Assert.Throws<ApiException>(() => Run(courses.EnterAsync("crs_lake_loop")));
+            var ex = Assert.Throws<ApiException>(() => Run(courses.EnterAsync("crs_space_loop")));
             Assert.AreEqual(ApiFailure.Server, ex.Failure);
             Assert.AreEqual(code, ex.Code);
             Assert.IsNotNull(CourseText.Failure(code), "화면이 직접 안내하는 실패");
         }
 
-        // ---------- 앱 → 섬 씬 ----------
-        [TestCase("crs_lake_loop", "lake_loop")]
-        [TestCase("crs_island_tour", "island_tour")]
-        public void RouteIdDropsPrefix(string courseId, string routeId) =>
-            Assert.AreEqual(routeId, MapLaunch.RouteIdOf(courseId));
-
-        [TestCase(null)]
-        [TestCase("")]
-        [TestCase("lake_loop")]
-        [TestCase("crs_")]
-        public void RouteIdRejectsOtherShapes(string courseId) =>
-            Assert.Throws<ArgumentException>(() => MapLaunch.RouteIdOf(courseId));
-
+        // ---------- 앱 → 맵 씬 ----------
         [Test]
         public void LaunchIsTakenOnce()
         {
-            MapLaunch.Store(new MapEntry { CourseId = "crs_coast_run", EntryPositionM = 120.5f });
+            MapLaunch.Store(new MapEntry { CourseId = "crs_space_loop", EntryPositionM = 120.5f });
             Assert.IsTrue(MapLaunch.HasPending);
             var r = MapLaunch.Take();
-            Assert.AreEqual("coast_run", r.RouteId);
+            Assert.AreEqual("crs_space_loop", r.CourseId);
             Assert.AreEqual(120.5f, r.EntryPositionM, 0.001f);
             Assert.IsNull(MapLaunch.Take(), "두 번 적용되지 않게");
         }
 
-        // 코스 → 맵 씬(계획 0066): 우주 루프만 SpaceLoop, 섬 도로망 코스는 섬
-        [TestCase("crs_space_loop", "SpaceLoop")]
-        [TestCase("crs_lake_loop", "Island01")]
-        [TestCase("crs_island_tour", "Island01")]
-        public void SceneFollowsCourse(string courseId, string scene)
+        // 코스 → 맵 씬(계획 0066·0097): 맵은 우주 루프 하나. 옛 섬 코스·앱이 모르는 새 코스는 맵 없음
+        [Test]
+        public void SpaceLoopHasMap()
         {
-            Assert.AreEqual(scene, MapLaunch.SceneOf(courseId));
-            Assert.IsTrue(MapLaunch.IsMapScene(scene));
+            Assert.AreEqual("SpaceLoop", MapLaunch.SceneOf("crs_space_loop"));
+            Assert.IsTrue(MapLaunch.HasMap("crs_space_loop"));
+            Assert.IsTrue(MapLaunch.IsMapScene("SpaceLoop"));
         }
+
+        [TestCase("crs_lake_loop")]
+        [TestCase("crs_island_tour")]
+        [TestCase("crs_new_course")]
+        [TestCase("")]
+        [TestCase(null)]
+        public void OtherCoursesHaveNoMap(string courseId)
+        {
+            MapLaunch.Clear();
+            Assert.IsNull(MapLaunch.SceneOf(courseId));
+            Assert.IsFalse(MapLaunch.HasMap(courseId));
+            Assert.Throws<ArgumentException>(() => MapLaunch.Store(new MapEntry { CourseId = courseId }));
+            Assert.IsFalse(MapLaunch.HasPending, "맵이 없는 코스는 남기지 않음");
+        }
+
+        [Test]
+        public void IslandIsNotAMapScene() => Assert.IsFalse(MapLaunch.IsMapScene("Island01"), "빌드에서 빠진 옛 섬 맵");
 
         [Test]
         public void PendingBelongsToItsScene()
         {
             MapLaunch.Store(new MapEntry { CourseId = "crs_space_loop", EntryPositionM = 0f });
             Assert.IsTrue(MapLaunch.IsPendingFor("SpaceLoop"));
-            Assert.IsFalse(MapLaunch.IsPendingFor("Island01"), "섬 씬이 우주 루프 요청을 가져가지 않게");
+            Assert.IsFalse(MapLaunch.IsPendingFor("Island01"), "다른 씬이 우주 루프 요청을 가져가지 않게");
             Assert.AreEqual("SpaceLoop", MapLaunch.Take().SceneName);
             Assert.IsFalse(MapLaunch.IsPendingFor("SpaceLoop"));
         }
@@ -152,7 +156,7 @@ namespace Scrun.App.Tests
         [Test]
         public void ClearDropsPending()
         {
-            MapLaunch.Store(new MapEntry { CourseId = "crs_lake_loop", EntryPositionM = 1f });
+            MapLaunch.Store(new MapEntry { CourseId = "crs_space_loop", EntryPositionM = 1f });
             MapLaunch.Clear();
             Assert.IsFalse(MapLaunch.HasPending);
         }
@@ -165,7 +169,7 @@ namespace Scrun.App.Tests
         [TestCase(1049, "1.0km")]
         public void KmHasOneDecimal(int m, string text) => Assert.AreEqual(text, CourseText.Km(m));
 
-        [TestCase("노을 호수 한 바퀴", "노")]
+        [TestCase("우주 루프", "우")]
         [TestCase("🏝️ 섬 일주", "🏝️")] // 이모지(서로게이트 쌍 + 변형 선택자)를 반쪽만 자르지 않음
         [TestCase("", "")]
         [TestCase(null, "")]

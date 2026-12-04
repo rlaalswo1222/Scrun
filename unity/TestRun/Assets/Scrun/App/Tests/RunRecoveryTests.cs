@@ -30,10 +30,10 @@ namespace Scrun.App.Tests
         static ActiveRunRecord Record(string user = "u1", string runId = "run_1", DateTime? last = null, int seconds = 130) => new ActiveRunRecord
         {
             UserId = user,
-            Start = new RunStartBody { ClientRunId = "c1", MapInstanceId = "map_crs_lake_loop", StartedAt = Now.AddMinutes(-30),
+            Start = new RunStartBody { ClientRunId = "c1", MapInstanceId = "map_crs_space_loop", StartedAt = Now.AddMinutes(-30),
                                        Goal = new RunGoalBody { Type = "DISTANCE", Value = 3000 } },
             RunId = runId,
-            CourseName = "노을 호수 한 바퀴",
+            CourseName = "우주 루프",
             DistanceM = 320,
             DurationS = seconds,
             Samples = new List<float>(new float[seconds]),
@@ -42,7 +42,7 @@ namespace Scrun.App.Tests
 
         static ActiveRun Server(string runId = "run_1", DateTime? started = null, DateTime? last = null) => new ActiveRun
         {
-            Run = new RunSummary { RunId = runId, StartedAt = started ?? Now.AddMinutes(-30), CourseName = "노을 호수 한 바퀴",
+            Run = new RunSummary { RunId = runId, StartedAt = started ?? Now.AddMinutes(-30), CourseName = "우주 루프",
                                    DistanceM = 300, DurationS = 120 },
             LastActiveAt = last ?? Now.AddMinutes(-4),
         };

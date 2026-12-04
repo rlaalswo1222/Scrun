@@ -17,31 +17,31 @@ namespace Scrun.App
         Finished,         // D-22 "촬영 없이 마무리" 등 달리기를 끝내고 나감
     }
 
-    // 맵(가로, D-10 자리). Figma 흐름대로 가로로 돌린 뒤 입장(POST /entries)과 섬 씬 불러오기를 I-10 로딩 화면 아래에서 하고,
+    // 맵(가로, D-10 자리). Figma 흐름대로 가로로 돌린 뒤 입장(POST /entries)과 맵 씬 불러오기를 I-10 로딩 화면 아래에서 하고,
     // 입장이 안 되면(가득 참·없는 코스·연결 문제) I-11 카드("다른 코스 보기"·"다시 입장하기")로 알린다.
     // 서버 호출을 Feedback.Run으로 감싸지 않는 예외: 로딩은 I-10이, 실패 안내는 I-11 카드가 맡는다(로그인 만료만 공통 처리).
-    // 섬 씬(Island01)은 앱 위에 겹쳐 불러오고(additive: 앱 화면·로그인은 그대로), 이 화면을 떠나면 내린다.
-    // 고른 코스·입장 위치는 MapLaunch로 넘기고 섬 쪽 MapLaunchApplier가 적용한다. 앱 배경은 투명(ShowsWorld).
-    // 섬이 열리면 흐린 맵 위에 러닝 설정 → 거치 안내 → 달리는 매뉴얼(RunSetupView, 계획 0026)을 띄우고, 끝나면 맵을 보여 준다.
+    // 맵 씬(우주 루프 SpaceLoop, 계획 0097)은 앱 위에 겹쳐 불러오고(additive: 앱 화면·로그인은 그대로), 이 화면을 떠나면 내린다.
+    // 고른 코스·입장 위치는 MapLaunch로 넘기고 맵 씬 쪽 MapLaunchApplier가 적용한다. 앱 배경은 투명(ShowsWorld).
+    // 맵 씬이 열리면 흐린 맵 위에 러닝 설정 → 거치 안내 → 달리는 매뉴얼(RunSetupView, 계획 0026)을 띄우고, 끝나면 맵을 보여 준다.
     // 입장 응답의 realtime으로 같은 맵 실시간 방에 붙고(계획 0029, 화면은 IRunTogether만 봄), 달리기를 시작하면 HUD(RunHudView)를 띄운다.
-    // 섬과는 RunLink로 주고받는다(내 거리·속도, 달리는 중 스위치, 다른 러너).
+    // 맵 씬과는 RunLink로 주고받는다(내 거리·속도, 달리는 중 스위치, 다른 러너).
     // 안내가 끝나면 센서 준비 → 달림 인식 → 3·2·1(RunReadyView, 계획 0035)을 띄우고, 끝나면 달리기를 시작하고 서버에 알린다(POST /runs).
     // 달리는 동안 오른쪽 위 버튼은 멈춤(D-10) → 일시정지·종료 확인·목표 달성·인증 안내(RunEndView, 계획 0037).
     // 속도 시계열은 1분마다, 끝나면 남은 것과 종료를 서버에 올린다(RunRecordUploader, 못 보내면 기기에 남김).
     public sealed class MapScreen : AppScreen
     {
         const float EntryShare = 0.15f; // 진행 막대에서 입장 요청 몫(나머지는 씬 불러오기)
-        const int AppliedTimeoutMs = 2000; // 섬 쪽 입장 위치 적용(MapLaunch.Applied)을 기다리는 최대 시간
+        const int AppliedTimeoutMs = 2000; // 맵 씬 쪽 입장 위치 적용(MapLaunch.Applied)을 기다리는 최대 시간
         const int AfterAppliedFrames = 2;  // 적용 뒤 식생·LOD(카메라 위치로 매 프레임 갱신)가 새 자리로 한 번 바뀌도록
         internal static readonly Color Night = new Color32(0x0F, 0x1B, 0x3D, 0xFF); // App.uss --color-night(USS 변수는 C#에서 못 읽음)
 
-        // 섬 씬은 한 번에 한 화면만 잡는다. 앞 맵 화면이 섬 씬을 불러오기 시작해서 다 내릴 때까지 끝나지 않음 →
-        // 불러오는 도중에 나갔다가 바로 다시 들어와도 섬 씬이 둘 겹치거나 입장 정보(MapLaunch)를 앞 씬이 가져가지 않는다
-        static Task islandFree = Task.CompletedTask;
+        // 맵 씬은 한 번에 한 화면만 잡는다. 앞 맵 화면이 맵 씬을 불러오기 시작해서 다 내릴 때까지 끝나지 않음 →
+        // 불러오는 도중에 나갔다가 바로 다시 들어와도 맵 씬이 둘 겹치거나 입장 정보(MapLaunch)를 앞 씬이 가져가지 않는다
+        static Task mapSceneFree = Task.CompletedTask;
 
         // 이 프로젝트는 Play 때 도메인 리로드를 꺼 둠 → Play를 멈춘 사이 끝나지 않은 것이 다음 Play에 남지 않게
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => islandFree = Task.CompletedTask;
+        static void ResetStatics() => mapSceneFree = Task.CompletedTask;
 
         readonly CourseDetail course;
         readonly Action<MapExit, ApiException> onExit;
@@ -52,8 +52,8 @@ namespace Scrun.App
         VisualElement loadingView, progress, unavailable;
         Label unavailableTitle, unavailableBody;
         Button retry;
-        TaskCompletionSource<bool> islandHeld; // 이 화면이 섬 씬을 잡고 있는 동안(다 내리면 끝냄)
-        Scene island;
+        TaskCompletionSource<bool> mapSceneHeld; // 이 화면이 맵 씬을 잡고 있는 동안(다 내리면 끝냄)
+        Scene mapScene;
         bool sceneLoading;
         Camera appCamera;
         Color appCameraColor;
@@ -240,7 +240,7 @@ namespace Scrun.App
             }
         }
 
-        // 내 러닝복(계획 0067): 내 아바타·고스트가 입을 단계(마이 화면과 같은 outfitStage). 실패해도 입장은 계속(섬이 Lv.1 그대로)
+        // 내 러닝복(계획 0067): 내 아바타·고스트가 입을 단계(마이 화면과 같은 outfitStage). 실패해도 입장은 계속(맵 씬이 Lv.1 그대로)
         async void LoadMyOutfit()
         {
             try
@@ -256,6 +256,13 @@ namespace Scrun.App
 
         async Task EnterAndLoad()
         {
+            // 앱에 맵이 없는 코스(서버에 새 코스가 생겼는데 앱이 옛 버전): 자리를 잡기 전에 막음(다시 시도해도 같음)
+            if (!MapLaunch.HasMap(course.CourseId))
+            {
+                Debug.LogWarning($"[MapLaunch] 앱에 맵이 없는 코스: {course.CourseId}");
+                ShowUnavailable(CourseText.NoMapTitle, CourseText.NoMapBody, canRetry: false);
+                return;
+            }
             MapEntry entry;
             try
             {
@@ -270,20 +277,20 @@ namespace Scrun.App
             mapInstanceId = entry.MapInstanceId;
             nearFriend = entry.NearFriend;
             FriendDirectory.RefreshQuietly(); // 러너 카드 "친구" 배지(계획 0044). 실패해도 배지만 빠짐
-            calibrationLoad = LoadCalibrationAsync(); // 섬 불러오기와 같이. 센서 준비(D-07)가 끝나길 기다림
+            calibrationLoad = LoadCalibrationAsync(); // 맵 불러오기와 같이. 센서 준비(D-07)가 끝나길 기다림
             headphones ??= new HeadphoneWatch();
             SetProgress(EntryShare);
 
-            await islandFree;
+            await mapSceneFree;
             if (leaving) return;
-            islandHeld = new TaskCompletionSource<bool>();
-            islandFree = islandHeld.Task;
-            // 섬 씬이 깨어나는 동안 Camera.main이 섬 카메라를 가리키게(ScrunQuality·이름표가 앱 카메라를 잡지 않게) 미리 비켜 둔다
+            mapSceneHeld = new TaskCompletionSource<bool>();
+            mapSceneFree = mapSceneHeld.Task;
+            // 맵 씬이 깨어나는 동안 Camera.main이 맵 카메라를 가리키게(ScrunQuality·이름표가 앱 카메라를 잡지 않게) 미리 비켜 둔다
             YieldAppCamera();
             MapLaunch.Store(entry);
             string sceneName = MapLaunch.SceneOf(entry.CourseId);
-            JoinRoom(entry); // 섬을 불러오는 동안 붙어서, 맵이 열릴 때 다른 러너가 이미 보이게
-            LoadMyOutfit();  // JoinRoom(RunLink.Begin이 값을 비움) 뒤에. 섬을 불러오는 동안 받음
+            JoinRoom(entry); // 맵 씬을 불러오는 동안 붙어서, 맵이 열릴 때 다른 러너가 이미 보이게
+            LoadMyOutfit();  // JoinRoom(RunLink.Begin이 값을 비움) 뒤에. 맵 씬을 불러오는 동안 받음
 
             sceneLoading = true;
             try
@@ -301,20 +308,20 @@ namespace Scrun.App
                 sceneLoading = false;
             }
 
-            island = SceneManager.GetSceneByName(sceneName); // 한 번에 하나뿐(islandFree)
-            if (!island.IsValid() || !island.isLoaded)
+            mapScene = SceneManager.GetSceneByName(sceneName); // 한 번에 하나뿐(mapSceneFree)
+            if (!mapScene.IsValid() || !mapScene.isLoaded)
                 throw new InvalidOperationException($"맵 씬이 열리지 않음: {sceneName}");
             if (leaving) { ReleaseIsland(); return; } // 불러오는 사이 나가기를 누름
 
-            // 섬 씬의 하늘·안개·조명이 적용되게 활성 씬으로, 앱 카메라(단색 배경)와 그 소리 듣는 곳은 끔(섬 카메라 것만 남게)
-            SceneManager.SetActiveScene(island);
+            // 맵 씬의 하늘·안개·조명이 적용되게 활성 씬으로, 앱 카메라(단색 배경)와 그 소리 듣는 곳은 끔(맵 카메라 것만 남게)
+            SceneManager.SetActiveScene(mapScene);
             SetAppCamera(false);
             SetProgress(1f);
 
-            // 섬 쪽이 입장 위치로 옮기고 카메라를 맞춘 뒤에 흐린 배경을 찍는다(그동안 I-10이 덮고 있음)
+            // 맵 씬 쪽이 입장 위치로 옮기고 카메라를 맞춘 뒤에 흐린 배경을 찍는다(그동안 I-10이 덮고 있음)
             var applied = MapLaunch.Applied;
             if (await Task.WhenAny(applied, Task.Delay(AppliedTimeoutMs)) != applied)
-                Debug.LogWarning("[MapLaunch] 섬 쪽 입장 위치 적용 알림이 없음 → 지금 자리로 흐린 배경을 찍음");
+                Debug.LogWarning("[MapLaunch] 맵 씬 쪽 입장 위치 적용 알림이 없음 → 지금 자리로 흐린 배경을 찍음");
             if (leaving) return;
             int settled = Time.frameCount + AfterAppliedFrames;
             while (Time.frameCount < settled)
@@ -340,7 +347,7 @@ namespace Scrun.App
                     setupView = view;
                 }
                 // 센서 준비에서 X로 돌아오면 흐린 배경이 이미 있음 → 그대로 씀(아바타가 서 있어 같은 그림. 지우고 같은 프레임에 다시 찍으면
-                // Camera.main이 아직 섬 카메라를 못 잡아 남색만 남음, 11/16 에디터 확인)
+                // Camera.main이 아직 맵 카메라를 못 잡아 남색만 남음, 11/16 에디터 확인)
                 SetBackdrop(true);
                 mapTop.SetVisible(false);
                 Setup = null;
@@ -467,7 +474,7 @@ namespace Scrun.App
             nearFriend = null;
             string notice = startNotice;
             startNotice = null;
-            // 방에 붙어 있고 섬 코스 길이를 알 때만 판단(끊겼거나 섬 쪽 오류면 친구가 있는지 모름 → 옮기지도, "마쳤어요"라고 하지도 않음)
+            // 방에 붙어 있고 코스 길이를 알 때만 판단(끊겼거나 맵 씬 쪽 오류면 친구가 있는지 모름 → 옮기지도, "마쳤어요"라고 하지도 않음)
             bool canTell = together != null && together.Status == RunTogetherStatus.Connected && RunLink.LapLengthM > 0f &&
                            RunLink.TeleportPlayer != null;
             if (near != null && canTell)
@@ -717,7 +724,7 @@ namespace Scrun.App
             }
         }
 
-        // D-15 "다시 측정": 센서를 껐다 켬(#49 I-01 "다시 시도"와 같은 방식). 섬 쪽이 켠 센서라도 켜 둔 채로 끝나 "켠 쪽이 끈다"를 안 깸.
+        // D-15 "다시 측정": 센서를 껐다 켬(#49 I-01 "다시 시도"와 같은 방식). 맵 씬 쪽이 켠 센서라도 켜 둔 채로 끝나 "켠 쪽이 끈다"를 안 깸.
         // 카드는 폰 데이터가 다시 들어오면 저절로 닫힘
         void RetryMeasure()
         {
@@ -798,16 +805,16 @@ namespace Scrun.App
 
         // 흐린 배경(D-01–D-08·I-01)과 맵(D-09). 한 번 찍은 흐린 그림은 숨겼다 다시 보이기만 한다(D-08 ↔ D-09, X → D-01):
         // 다시 찍으면 캡처·흐림·CPU 읽기가 반복돼 아이폰 끊김·발열(리뷰), 그 사이 아바타는 서 있어 같은 그림.
-        // 처음 찍을 땐 섬 카메라를 쓰므로 섬이 열려 있어야 함
+        // 처음 찍을 땐 맵 카메라를 쓰므로 맵 씬이 열려 있어야 함
         void SetBackdrop(bool on)
         {
             if (backdrop != null)
             {
-                backdrop.SetShown(on); // 숨기면 섬 카메라 다시 켬
+                backdrop.SetShown(on); // 숨기면 맵 카메라 다시 켬
                 return;
             }
             if (!on || leaving) return;
-            // 앱 카메라는 태그를 비켜 둬서 Camera.main = 섬 카메라. 화면이 패널에서 떨어졌으면(await 사이) 흐림 없이 안내만
+            // 앱 카메라는 태그를 비켜 둬서 Camera.main = 맵 카메라. 화면이 패널에서 떨어졌으면(await 사이) 흐림 없이 안내만
             var panel = Root.panel;
             if (panel != null) backdrop = MapBackdrop.Show(panel.visualTree, Camera.main);
         }
@@ -942,7 +949,7 @@ namespace Scrun.App
             RunLink.End();
         }
 
-        // 섬 씬을 내리기 전에: 흐린 배경이 끈 섬 카메라·바꾼 그리기 간격을 먼저 되돌린다
+        // 맵 씬을 내리기 전에: 흐린 배경이 끈 맵 카메라·바꾼 그리기 간격을 먼저 되돌린다
         void CloseSetup()
         {
             setupView?.Hide();
@@ -1001,7 +1008,7 @@ namespace Scrun.App
             appCamera.backgroundColor = Night;
         }
 
-        // 맵을 열기 전에는 앱 씬이 활성 씬이다(섬 씬은 내릴 때 활성에서 뺌)
+        // 맵을 열기 전에는 앱 씬이 활성 씬이다(맵 씬은 내릴 때 활성에서 뺌)
         static Camera FindAppCamera()
         {
             foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
@@ -1012,31 +1019,31 @@ namespace Scrun.App
             return null;
         }
 
-        // 섬 씬을 내리고 앱 카메라를 되돌린다(섬이 바꾼 전역 설정은 섬의 ScrunQuality가 내려갈 때 되돌림).
+        // 맵 씬을 내리고 앱 카메라를 되돌린다(맵 씬이 바꾼 전역 설정은 맵 씬의 ScrunQuality가 내려갈 때 되돌림).
         // 불러오는 중이면 불러오기가 끝난 뒤 EnterAndLoad가 다시 부른다
         void ReleaseIsland()
         {
             SetAppCamera(true);
             if (sceneLoading) return;
-            var held = islandHeld;
-            islandHeld = null;
-            if (island.IsValid() && island.isLoaded)
+            var held = mapSceneHeld;
+            mapSceneHeld = null;
+            if (mapScene.IsValid() && mapScene.isLoaded)
             {
                 var app = appCamera != null ? appCamera.gameObject.scene : default;
                 if (app.IsValid()) SceneManager.SetActiveScene(app);
-                var op = SceneManager.UnloadSceneAsync(island);
-                island = default;
+                var op = SceneManager.UnloadSceneAsync(mapScene);
+                mapScene = default;
                 if (op != null)
                 {
                     op.completed += _ => held?.TrySetResult(true);
                     return;
                 }
             }
-            island = default;
+            mapScene = default;
             held?.TrySetResult(true);
         }
 
-        // 섬 씬을 부르기 전: MainCamera 태그와 소리 듣는 곳을 섬 카메라에 넘긴다. 앱 카메라는 섬이 다 열릴 때까지 화면을 칠함(켜 둠)
+        // 맵 씬을 부르기 전: MainCamera 태그와 소리 듣는 곳을 맵 카메라에 넘긴다. 앱 카메라는 맵 씬이 다 열릴 때까지 화면을 칠함(켜 둠)
         void YieldAppCamera()
         {
             if (appCamera == null) return;
@@ -1046,7 +1053,7 @@ namespace Scrun.App
             if (listener != null) listener.enabled = false;
         }
 
-        // 섬이 열리면 끄고(false), 섬을 내리면 태그·소리까지 되돌린다(true)
+        // 맵 씬이 열리면 끄고(false), 맵 씬을 내리면 태그·소리까지 되돌린다(true)
         void SetAppCamera(bool on)
         {
             if (appCamera == null) return;

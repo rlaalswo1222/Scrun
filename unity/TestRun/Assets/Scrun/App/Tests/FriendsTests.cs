@@ -112,9 +112,9 @@ namespace Scrun.App.Tests
             Assert.AreEqual("아직 러닝 기록이 없어요", FriendText.StatusLine(new Friend(), now));
             Assert.AreEqual("20분 전 러닝", FriendText.LastRunLine(new Friend { RunningNow = true, LastRunAt = now.AddMinutes(-20) }, now),
                 "G-01 아래쪽은 친구 목록의 옛 RunningNow를 안 봄");
-            var f = new RunningFriend { CourseName = "노을 호수 한 바퀴", DistanceM = 3200, PaceSPerKm = 350 };
+            var f = new RunningFriend { CourseName = "우주 루프", DistanceM = 3200, PaceSPerKm = 350 };
             Assert.AreEqual("3.2km 달리는 중", FriendText.RunningShort(f), "G-01은 거리만(코스는 같이 달리기 시트에)");
-            Assert.AreEqual("노을 호수 한 바퀴 · 3.2km · 5'50\"/km", FriendText.RunTogetherLine(f));
+            Assert.AreEqual("우주 루프 · 3.2km · 5'50\"/km", FriendText.RunTogetherLine(f));
             Assert.AreEqual("3.2km", FriendText.RunTogetherLine(new RunningFriend { DistanceM = 3200 }));
         }
 
@@ -165,7 +165,7 @@ namespace Scrun.App.Tests
                               "\"runningDistanceM\":3200,\"lastRunAt\":\"2026-11-20T11:40:00Z\"}]")
                 : r.Url.Contains("/v1/feed")
                     ? FakeHttp.Ok("{\"items\":[{\"runId\":\"r1\",\"startedAt\":\"2026-11-20T11:00:00Z\",\"endedAt\":\"2026-11-20T11:33:02Z\"," +
-                                  "\"courseId\":\"crs_lake_loop\",\"courseName\":\"노을 호수\",\"distanceM\":3510,\"durationS\":1982," +
+                                  "\"courseId\":\"crs_space_loop\",\"courseName\":\"우주 루프\",\"distanceM\":3510,\"durationS\":1982," +
                                   "\"avgPaceSPerKm\":565,\"verification\":\"UNVERIFIED\",\"feedId\":\"r1\",\"userId\":\"u1\",\"nickname\":\"비락식혜\"}]," +
                                   "\"nextCursor\":\"c2\"}")
                     : FakeHttp.Ok("{\"userId\":\"u1\",\"nickname\":\"비락식혜\",\"level\":3,\"verifiedCount\":5,\"runningNow\":false," +
@@ -276,7 +276,7 @@ namespace Scrun.App.Tests
         {
             var s = new FriendProfileScreen("u1");
             s.Create(null);
-            var run = FriendParts.RunTogether(s, new RunningFriend { UserId = "u1", Nickname = "비락식혜", CourseId = "crs_lake_loop", DistanceM = 3200 });
+            var run = FriendParts.RunTogether(s, new RunningFriend { UserId = "u1", Nickname = "비락식혜", CourseId = "crs_space_loop", DistanceM = 3200 });
             Assert.IsTrue(run.Open);
             Assert.IsNotNull(s.Root.Q("run-together-go"));
             s.Root.Q<Button>("run-together-close");
@@ -314,16 +314,16 @@ namespace Scrun.App.Tests
             http.Handler = _ => new HttpResponse
             {
                 Status = 201,
-                Body = "{\"resultType\":\"SUCCESS\",\"success\":{\"data\":{\"mapInstanceId\":\"map_crs_lake_loop\"," +
-                       "\"courseId\":\"crs_lake_loop\",\"entryPositionM\":982.1,\"realtime\":null," +
+                Body = "{\"resultType\":\"SUCCESS\",\"success\":{\"data\":{\"mapInstanceId\":\"map_crs_space_loop\"," +
+                       "\"courseId\":\"crs_space_loop\",\"entryPositionM\":982.1,\"realtime\":null," +
                        "\"nearFriend\":{\"userId\":\"u2\",\"behindM\":17.9}}},\"error\":null,\"meta\":{}}"
             };
-            var t = api.RunTogetherAsync("u2", "crs_lake_loop");
+            var t = api.RunTogetherAsync("u2", "crs_space_loop");
             Assert.IsTrue(t.IsCompleted);
             var e = t.GetAwaiter().GetResult();
             Assert.AreEqual("POST", http.Sent[0].Method);
             StringAssert.EndsWith("/v1/friends/u2/run-together", http.Sent[0].Url);
-            Assert.That(http.Sent[0].Body, Does.Contain("\"courseId\":\"crs_lake_loop\""));
+            Assert.That(http.Sent[0].Body, Does.Contain("\"courseId\":\"crs_space_loop\""));
             Assert.AreEqual(982.1f, e.EntryPositionM, 0.01f);
             Assert.AreEqual("u2", e.NearFriend.UserId);
             Assert.AreEqual(17.9f, e.NearFriend.BehindM, 0.01f);
