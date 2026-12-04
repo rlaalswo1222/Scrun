@@ -316,6 +316,7 @@
   - **촘촘한 속도 단서**(11/27): `Scripts/SpaceLoopSpeedCues`(`SpaceLoopTrack`에 붙음)가 실행할 때 길 가장자리 LED 마디(1m마다)·경계봉(2m마다)을 100m 덩어리 메쉬로 만듦. 원래 맵 간격(LED 6m·기둥 3.6m)이면 14 km/h에서 1초에 기둥 하나쯤만 지나감
 - **앱에서 열기(11/21, 계획 0066)**: 서버 코스 `crs_space_loop`(3,000 m)를 고르면 `MapLaunch.SceneOf`가 `SpaceLoop`을, 그 밖 코스는 `Island01`을 겹쳐 연다. 장면 파일은 안 고치고 불러올 때 `SpaceLoopAppSetup`이 붙임: 러너에 플레이어 표식, 다른 사람·고스트 몸 원본(플레이어 러너 복제, 고스트는 `App/Resources/RunnerGhost.mat` 반투명), `ScrunQuality`, 개발 키·키보드 속도·아바타 상태 글자 끄기. `AppRunBridge`·`MapLaunchApplier`는 `RouteTrack` 대신 `Track` 공통(경로 고르기는 섬만). 다른 사람 셔츠 색 칠하기는 Y Bot만(새 아바타는 색표 그림 하나라 이름표 색만). 저사양 단계에서는 호수 반사 카메라를 끔
 - 러닝복 6세트(11/21, 계획 0067): 아바타 v10 + `AvatarOutfit`(레벨 1–6 → `Outfit_L*` 하나만 켬, 재질 하나). 우주 맵 개발 키 O로 단계 바꾸기, 확인 장면 `Experiments/AvatarGait/OutfitLineup.unity`. 앱에서는 `AppRunBridge`가 입힘: 내 몸·고스트 = `RunLink.MyOutfitStage`(맵 입장 때 받음, 달리기 전에 못 받으면 Lv.1), 다른 러너 = `RemoteRunner.Level`, 러닝 중엔 안 바꿈. 몸 렌더러를 한꺼번에 켜는 코드를 새로 쓰면 그 뒤에 `AvatarOutfit.SetLevel`로 한 벌만 남길 것
+- **메쉬를 실행 중에 고치지 않는다(12/04, 계획 0095)**: 맵 FBX·구간 메시(`SpaceLoop/Models/*.asset`)는 읽기 꺼짐이라 폰 빌드에선 꼭짓점을 못 읽는다(에디터는 꺼져도 읽혀서 안 보임). 깎거나 파는 것은 편집기에서 구워 `Experiments/MapDress/Meshes/`에 두고 장면에 끼운다: 화성 벽 `SpaceLoopWallCarve`(MarsWallTools), 얼음 크레바스, 달 크레이터 `SpaceLoopCraters`(메뉴 Map Dress → Bake Moon Craters And Save, `baked`면 실행 중에 안 팜, 굽지 않은 채 저장하면 폰 빌드가 멈춤). 원래 메쉬를 필드로 들고 있으면 폰 빌드에 두 벌 실리니 GUID 문자열로만 기억
 - 큰 파일(메쉬두 키트·구간 메시 147MB)은 `python unity/tools/spaceloop_fetch.py`로 받는다(README "처음 받았을 때" 3번)
 - 작업 기록·측정(맥 에디터): `docs/unity/space_loop.md`. 아이폰 실측은 아직 0회
 
