@@ -35,14 +35,14 @@ def set_anchor(db, uid, anchor: date, target=3):
 # ---------- 처음 ----------
 def test_no_goal_is_empty(db_client, me):
     assert get(db_client, me) == {"targetCount": None, "cycleStart": None, "cycleEnd": None, "doneCount": 0,
-                                  "daysLeft": None, "nextTargetCount": None, "history": []}
+                                  "daysLeft": None, "nextTargetCount": None, "ranToday": False, "history": []}
 
 
 def test_first_goal_starts_today(db_client, me, db):
     today = today_of(db, my_id(db_client, me))
     out = data(put(db_client, me, 3))
     assert out == {"targetCount": 3, "cycleStart": today.isoformat(), "cycleEnd": (today + timedelta(days=6)).isoformat(),
-                   "doneCount": 0, "daysLeft": 7, "nextTargetCount": None, "history": []}
+                   "doneCount": 0, "daysLeft": 7, "nextTargetCount": None, "ranToday": False, "history": []}
     assert get(db_client, me) == out, "응답은 GET과 같음"
 
 
@@ -71,6 +71,25 @@ def test_only_verified_runs_of_five_minutes_count(db_client, me, db):
     ended_at(db, uid, datetime(2026, 11, 9, 23, 59, tzinfo=KST))                          # 설정 전날
     out = growth.weekly_payload(db, db.get(User, uid), now=datetime(2026, 11, 12, 21, tzinfo=KST))
     assert (out["doneCount"], out["history"]) == (1, [])
+
+
+def test_ran_today_is_a_counted_run_ending_today(db_client, me, db):
+    """홈 B-01 "오늘 달렸어요"(계획 0097): 오늘(사용자 시간대) 끝난 인정 기록이 있을 때만. 앱이 최근 기록 3개로 짐작하던 것을
+    서버가 판정 → 인정 기록 뒤에 짧은·미인증 러닝을 여러 번 해도 맞음. 어제 밤 기록·오늘 짧은 기록만으로는 아님."""
+    uid = my_id(db_client, me)
+    user = db.get(User, uid)
+    set_anchor(db, uid, date(2026, 11, 10))
+    now = datetime(2026, 11, 12, 21, tzinfo=KST)
+    ended_at(db, uid, datetime(2026, 11, 11, 23, 59, tzinfo=KST))                         # 어제 밤
+    ended_at(db, uid, datetime(2026, 11, 12, 8, tzinfo=KST), duration=299)                # 오늘, 5분 미만
+    assert growth.weekly_payload(db, user, now=now)["ranToday"] is False
+    ended_at(db, uid, datetime(2026, 11, 12, 9, tzinfo=KST))                              # 오늘 인정
+    for h in (10, 11, 12, 13):
+        ended_at(db, uid, datetime(2026, 11, 12, h, tzinfo=KST), status="UNVERIFIED")    # 그 뒤 미인증 4번
+    out = growth.weekly_payload(db, user, now=now)
+    assert (out["ranToday"], out["doneCount"]) == (True, 2)
+    assert growth.weekly_payload(db, user, now=datetime(2026, 11, 13, 0, 0, 1, tzinfo=KST))["ranToday"] is False, "자정 지나면"
+    assert data(db_client.get("/v1/home", headers=me))["weeklyGoal"]["ranToday"] is False, "홈도 같은 값(지금은 11/12가 아님)"
 
 
 def test_runs_earlier_on_the_setting_day_count(db_client, me, db):

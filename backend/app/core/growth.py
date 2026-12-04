@@ -178,7 +178,7 @@ def counted_in(db: Session, user: User, cycle: Cycle, until: Optional[datetime] 
 
 HISTORY_CYCLES = 7   # 이번 주기 앞의 이력 수(H-07 "최근 8주" = 7 + 이번, 계획 0054)
 EMPTY_WEEKLY = {"targetCount": None, "cycleStart": None, "cycleEnd": None, "doneCount": 0, "daysLeft": None,
-                "nextTargetCount": None, "history": []}
+                "nextTargetCount": None, "ranToday": False, "history": []}
 
 
 def _today(user: User, now: Optional[datetime]) -> date:
@@ -193,6 +193,7 @@ def _current_cycle(db: Session, user: User, goal: WeeklyGoal, today: date) -> Cy
 def weekly_payload(db: Session, user: User, now: Optional[datetime] = None) -> dict:
     """GET /users/me/weekly-goal(계획 0054). 목표가 없으면 빈 응답. 끝 날짜는 주기 마지막 날(포함), 남은 날은 오늘 포함(최대 7).
     변경 예약 = 이번 주기 목표와 지금 목표가 다를 때 지금 목표(다음 주기부터). 이력은 이번 주기 앞 최대 7개, 옛 것부터.
+    ranToday = 오늘(사용자 시간대) 끝난 러닝 중 1회로 인정된 것이 있는지(홈 B-01 "오늘 달렸어요", 계획 0097).
     주기 목표 줄과 인정 기록을 범위로 한 번씩만 읽어(주기마다 묻지 않음) 사용자 시간대 날짜로 나눈다. 셈 규칙은 counted_in과 같음"""
     goal = db.get(WeeklyGoal, user.id)
     if goal is None:
@@ -207,8 +208,10 @@ def weekly_payload(db: Session, user: User, now: Optional[datetime] = None) -> d
         WeeklyGoalCycle.cycle_start <= cur.start)).all())
     tz = _tz(user)
     done = {s: 0 for s in starts}
+    ran_today = False
     for (ended,) in db.execute(select(Run.ended_at).where(*_weekly_runs(user, first, cur.end))).all():
         day = ended.astimezone(tz).date()
+        ran_today = ran_today or day == today
         start = first + step * ((day - first).days // POLICY.cycle_days)
         if start in done:
             done[start] += 1
@@ -216,7 +219,8 @@ def weekly_payload(db: Session, user: User, now: Optional[datetime] = None) -> d
                for s in starts[:-1]]
     return {"targetCount": cur.target, "cycleStart": cur.start, "cycleEnd": cur.end - timedelta(days=1),
             "doneCount": done[cur.start], "daysLeft": min(POLICY.cycle_days, (cur.end - today).days),
-            "nextTargetCount": goal.target_count if goal.target_count != cur.target else None, "history": history}
+            "nextTargetCount": goal.target_count if goal.target_count != cur.target else None,
+            "ranToday": ran_today, "history": history}
 
 
 def set_weekly_target(db: Session, user: User, target: int, now: Optional[datetime] = None) -> None:
