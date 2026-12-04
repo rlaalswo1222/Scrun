@@ -15,8 +15,8 @@ namespace Scrun.App
         readonly VisualElement root;
         readonly RunSession session;
         readonly IRunTogether together;
-        readonly Label distance, time, goal, aheadName, aheadGap, behindName, behindGap, toast, net, dev, unsteady, ghostBanner;
-        readonly VisualElement goalFill, gaps, ahead, behind;
+        readonly Label distance, time, goal, aheadName, aheadGap, behindName, behindGap, toast, net, devSpeed, devText, unsteady, ghostBanner;
+        readonly VisualElement goalFill, gaps, ahead, behind, dev;
         readonly IVisualElementScheduledItem tick, frameTick;
         readonly LoopMinimap minimap;  // 왼쪽 위 루프 미니맵(BL-12 ③, 계획 0041)
         readonly Label mapProgress;
@@ -58,7 +58,9 @@ namespace Scrun.App
             behindGap = Q<Label>("hud-behind-gap");
             toast = Q<Label>("hud-toast");
             net = Q<Label>("hud-net");
-            dev = Q<Label>("hud-dev");
+            dev = Q<VisualElement>("hud-dev");
+            devSpeed = Q<Label>("hud-dev-speed");
+            devText = Q<Label>("hud-dev-text");
             unsteady = Q<Label>("hud-unsteady");
             unsteady.text = RunEndText.Unsteady;
             unsteady.SetVisible(false);
@@ -100,6 +102,19 @@ namespace Scrun.App
                 together.Left -= OnLeft;
             }
             root.RemoveFromHierarchy();
+        }
+
+        // 끝 창(D-17·D-18·D-19·D-22·측정 끊김·발열)이 떠 있는 동안 HUD 전체(미니맵·카드·앞뒤 러너·이름표·개발 표시)를 숨긴다
+        // (QA 0096 #1·#2·#7, 프로토 hud-off). 값 갱신은 계속해서 다시 보일 때 바로 맞는 값. 이름표 위치 계산(매 프레임)은 쉰다
+        public bool Hidden { get; private set; }
+
+        public void SetHidden(bool hidden)
+        {
+            if (hidden == Hidden) return;
+            Hidden = hidden;
+            root.SetVisible(!hidden);
+            if (hidden) frameTick?.Pause();
+            else frameTick?.Resume();
         }
 
         public static string GoalText(RunGoal g) => $"목표 {g.ValueText}{(g.Kind == GoalKind.Distance ? " " : "")}{g.UnitText}";
@@ -195,8 +210,10 @@ namespace Scrun.App
             {
                 double? rtt = together?.RoundTripMs;
                 // 11/27 민재: 아래 작은 글씨라 달리며 안 보임 → 위(미니맵 옆) 상자, 속도는 크게
-                dev.text = $"<size=34><b>{RunLink.PlayerSpeedKmh:0.0}</b></size> km/h" + MethodsDev() +
-                           $"\n왕복 {(rtt.HasValue ? rtt.Value.ToString("0") + "ms" : "-")} · {together?.Status.ToString() ?? "혼자"}";
+                devSpeed.text = $"{RunLink.PlayerSpeedKmh:0.0} km/h";
+                devText.text = (MethodsDev() +
+                                $"\n왕복 {(rtt.HasValue ? rtt.Value.ToString("0") + "ms" : "-")} · {together?.Status.ToString() ?? "혼자"}")
+                               .TrimStart('\n', ' ', '·'); // 속도 줄이 따로라 앞의 줄바꿈·구분점은 뺌
             }
         }
 
@@ -302,7 +319,7 @@ namespace Scrun.App
         void RefreshToast()
         {
             double now = RealtimeClock.Now();
-            if (now < toastUntil) return;
+            if (now < toastUntil || Hidden) return; // 끝 창으로 숨긴 동안 온 알림은 쌓아 뒀다가 다시 보일 때 띄움(안 보이는 동안 3초씩 흘려보내지 않게)
             if (moment == null && toasts.Count == 0)
             {
                 toast.SetVisible(false);

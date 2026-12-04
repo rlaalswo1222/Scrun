@@ -365,7 +365,7 @@
     width: 3px;
     height: 18px;
     border-radius: 1.5px;
-    background-color: var(--color-text);
+    background-color: var(--color-night); /* 흰 원 위 진한 아이콘(QA 0096 #11: 흰 글자색이라 안 보였음) */
     rotate: 45deg;
 }
 
@@ -379,7 +379,7 @@
     width: 4px;
     height: 16px;
     border-radius: 2px;
-    background-color: var(--color-text);
+    background-color: var(--color-night); /* 흰 원 위 진한 아이콘(QA 0096 #11: 흰 글자색이라 안 보였음) */
     display: none;
 }
 

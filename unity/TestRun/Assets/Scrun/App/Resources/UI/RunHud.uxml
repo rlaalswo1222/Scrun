@@ -55,7 +55,11 @@
         </ui:VisualElement>
 
         <!-- 위 미니맵 옆: 개발 빌드에서만(시연·실측용 속도·세 방식·에어팟 공중 시간·왕복 지연) -->
-        <ui:Label name="hud-dev" class="hud-dev" picking-mode="Ignore" />
+        <ui:VisualElement name="hud-dev" class="hud-dev" picking-mode="Ignore">
+            <!-- 큰 속도는 따로 Label: 한 Label에 큰 글자 태그를 섞으면 줄 높이를 못 재서 바탕이 얇은 띠로만 그려졌음 -->
+            <ui:Label name="hud-dev-speed" class="hud-dev-speed" picking-mode="Ignore" />
+            <ui:Label name="hud-dev-text" class="hud-dev-text" picking-mode="Ignore" />
+        </ui:VisualElement>
 
         <!-- 가운데: 러너 정보 카드(BL-22, D-12). 배지는 BOT·친구(계획 0044) + Lv(계획 0059). 카드에서 친구 추가는 안 함(0044 정할 것 3) -->
         <ui:VisualElement name="hud-runner-card" class="hud-runner-card">

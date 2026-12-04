@@ -63,6 +63,7 @@ namespace Scrun.App
         RunSetupView setupView;
         RunReadyView readyView;
         MapBackdrop backdrop;
+        MapBackdrop endBackdrop; // 끝 창 뒤 흐림. 안내 흐림과 칸을 나눔: 센서 준비가 출발 뒤 늦게 닫히며 보내는 Blur(false)가 이걸 숨기지 않게
         Task<CalibrationState> calibrationLoad; // 입장 뒤 서버 보정 불러오기 결과(센서 준비 D-07의 보정값 줄)
         HeadphoneWatch headphones;   // 입장부터 나갈 때까지 에어팟 모션 연결을 지켜보게 함(D-07 이어폰 줄)
         string mapInstanceId;        // 입장 응답(POST /runs)
@@ -524,17 +525,41 @@ namespace Scrun.App
             return v;
         }
 
-        // 패널을 띄우면 윗줄(코스 이름·멈춤 버튼)을 숨김(Figma D-17–D-22에 없음). 패널은 이 둘로만 띄우고 닫는다
+        // 패널을 띄우면 윗줄(코스 이름·멈춤 버튼)과 HUD를 숨김(Figma D-17–D-22에 없음, QA 0096 #1·#2). 패널은 이 둘로만 띄우고 닫는다
+        // (D-17 ↔ D-18은 RunEndView 안에서 바뀌고 흐림·숨김은 그대로)
         void ShowEnd(Action<RunEndView> show)
         {
-            show(EndView());
+            var v = EndView();
+            show(v);
             mapTop.SetVisible(false);
+            hud?.SetHidden(true);
+            BlurRunMap(v.Shown != RunEndPanel.Goal); // D-19는 달리기가 계속되는 화면이라 맵 그대로(Figma D-19·프로토)
         }
 
         void HideEnd()
         {
             endView?.Hide();
+            BlurRunMap(false);
+            hud?.SetHidden(false);
             mapTop.SetVisible(true);
+        }
+
+        // 끝 창 뒤 흐린 맵(프로토 pause·endConfirm·runEnd, QA 0096 #7). 달리기 전 안내와 같은 MapBackdrop을 창을 열 때 한 장 찍고
+        // 닫으면 놓는다(다시 열 땐 그 사이 바뀐 맵을 새로 찍음). 떠 있는 동안 맵 카메라가 꺼져 멈춘 동안 발열도 줆.
+        void BlurRunMap(bool on)
+        {
+            if (!on)
+            {
+                endBackdrop?.Dispose();
+                endBackdrop = null;
+                return;
+            }
+            if (endBackdrop != null || leaving) return;
+            // 안내 흐림이 남아 있으면 먼저 놓는다: 둘이 같이 깔린 채 다른 순서로 놓으면 맵 카메라·그리기 간격이 엉뚱한 값으로 돌아감
+            backdrop?.Dispose();
+            backdrop = null;
+            var panel = Root.panel;
+            if (panel != null) endBackdrop = MapBackdrop.Show(panel.visualTree, Camera.main);
         }
 
         // D-10 멈춤 → D-17: 시간 멈춤, 내 아바타 서 있음(남의 화면에도 running=false로 대기, Figma D-17 노트)
@@ -641,7 +666,8 @@ namespace Scrun.App
             i.Charging = charging;
 
             var c = measure.Update(i);
-            if (c.HideLost && shown == RunEndPanel.MeasureLost) HideEnd();
+            // 같은 틱에 측정 복구와 발열이 함께 오면 D-15를 닫지 않고 바로 I-12로 바꿈: 닫았다 열면 흐린 맵을 놓았다가 다시 찍음(동기 읽기라 끊김, 리뷰)
+            if (c.HideLost && shown == RunEndPanel.MeasureLost && !c.AskHeat) HideEnd();
             if (c.ShowLost) ShowEnd(v => v.ShowMeasureLost());
             if (c.AirPodsDropped) hud?.Notice(RunEndText.AirPodsDropped);
             bool canLower = RunLink.CanLowerQuality?.Invoke() ?? false;
@@ -940,6 +966,7 @@ namespace Scrun.App
             Application.focusChanged -= OnFocusChanged;
             runTick?.Pause();
             endView?.Hide();
+            BlurRunMap(false); // 맵 씬을 내리기 전에 끈 맵 카메라·그리기 간격을 되돌림
             if (topButton != null) SetTopButtonPause(false);
             hud?.Dispose();
             hud = null;

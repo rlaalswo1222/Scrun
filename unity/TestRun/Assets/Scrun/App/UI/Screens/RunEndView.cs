@@ -48,6 +48,7 @@ namespace Scrun.App
             container.pickingMode = PickingMode.Ignore;
             root = container;
 
+            SafeArea.Bleed(Q<VisualElement>("end-dim"));
             pause = Q<VisualElement>("pause");
             confirm = Q<VisualElement>("confirm");
             goal = Q<VisualElement>("goal");
@@ -170,9 +171,9 @@ namespace Scrun.App
         public const string HeatBody = "그래픽 품질을 낮추면 발열과 배터리 사용을 줄일 수 있어요."; // I-12(Figma 문구)
         public const string HeatBodyLowest = "그래픽 품질은 이미 가장 낮아요. 잠시 쉬거나 충전해 주세요."; // 임시(Figma에 없음)
 
-        // D-18: "2.10km · 12:08\n기록은 계기판을 인증하면 저장돼요. 인증하지 않으면 미인증 기록으로 남아요."
+        // D-18: "2.10km · 12:08\n인증하면 경험치와 레벨에 반영돼요. 인증하지 않아도 기록은 남아요."
         public static string ConfirmBody(float m, double sec) =>
-            $"{Km(m)} · {RunSession.TimeText(sec)}\n기록은 계기판을 인증하면 저장돼요. 인증하지 않으면 미인증 기록으로 남아요.";
+            $"{Km(m)} · {RunSession.TimeText(sec)}\n인증하면 경험치와 레벨에 반영돼요. 인증하지 않아도 기록은 남아요.";
 
         // D-19 배너: "목표 달성! 3.0km 완주" / 시간 목표는 "목표 달성! 30분 완주"
         public static string GoalBanner(RunGoal g) => $"목표 달성! {g.ValueText}{g.UnitText} 완주";
