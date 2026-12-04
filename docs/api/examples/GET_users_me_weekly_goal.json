@@ -16,6 +16,7 @@
         "doneCount": 1,
         "daysLeft": 7,
         "nextTargetCount": 4,
+        "ranToday": true,
         "history": []
       }
     },

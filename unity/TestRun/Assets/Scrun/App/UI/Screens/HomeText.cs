@@ -34,9 +34,6 @@ namespace Scrun.App
         public const string EmptySet = "목표 정하기";
         public const string EmptyMsg = "목표가 없어도 달릴 수 있어요";
 
-        // 주간 목표에 세는 러닝(서버 growth.py counts_weekly: 인증 완료 + 공식 시간 5분 이상)
-        public const int WeeklyMinS = 300;
-
         // 서버 daysLeft(오늘 포함, 목표가 있으면 1–7). 없으면 비움(앱이 지어내지 않음)
         public static string DaysLeft(WeeklyGoal g) => g?.DaysLeft is int d ? $"{d}일 남음" : "";
 
@@ -46,19 +43,14 @@ namespace Scrun.App
         public static string CountDone(WeeklyGoal g) => Math.Max(0, g?.DoneCount ?? 0).ToString();
         public static string CountTarget(WeeklyGoal g) => $"/{g?.TargetCount ?? 0}회";
 
-        public static string WeekMessage(WeeklyGoal g, bool ranToday)
+        // "오늘 달렸어요"는 서버 판정(weeklyGoal.ranToday: 오늘 사용자 시간대에 끝난 인정 러닝, 계획 0097)
+        public static string WeekMessage(WeeklyGoal g)
         {
             int n = g?.TargetCount ?? 0, done = g?.DoneCount ?? 0, left = Math.Max(0, n - done);
             if (done >= n) return "이번 주 목표를 채웠어요";
-            if (ranToday) return $"오늘 달렸어요. {left}번 더 달리면 목표 달성";
+            if (g?.RanToday == true) return $"오늘 달렸어요. {left}번 더 달리면 목표 달성";
             return left == 1 ? "오늘 달리면 목표 달성" : $"{left}번 더 달리면 목표 달성";
         }
-
-        // 오늘(폰 시간대) 주간 목표에 세는 러닝을 했는지. 홈 응답의 최근 기록 3개로만 봄: 오늘 그 뒤에 짧은·미인증 러닝을 3번 넘게 하면
-        // 놓침(서버가 판정 필드를 주면 그것으로, 계획 0091 PR 3 표)
-        public static bool RanToday(IEnumerable<RunSummary> recent, DateTime nowLocal) =>
-            (recent ?? Enumerable.Empty<RunSummary>()).Any(r => r != null && RunResultText.IsVerified(r.Verification)
-                && r.DurationS >= WeeklyMinS && r.StartedAt.ToLocalTime().Date == nowLocal.Date);
 
         // ---- 이름판 ----
         // "다음 옷까지 0.4km"(레벨마다 러닝복 한 벌, BL-34), 마지막이면 "모든 러닝복을 모았어요"

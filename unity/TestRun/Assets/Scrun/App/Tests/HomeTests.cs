@@ -103,27 +103,14 @@ namespace Scrun.App.Tests
         [Test]
         public void WeekMessages()
         {
-            WeeklyGoal G(int n, int d) => new WeeklyGoal { TargetCount = n, DoneCount = d };
-            Assert.AreEqual("이번 주 목표를 채웠어요", HomeText.WeekMessage(G(3, 3), false));
-            Assert.AreEqual("이번 주 목표를 채웠어요", HomeText.WeekMessage(G(3, 4), true));
-            Assert.AreEqual("오늘 달렸어요. 1번 더 달리면 목표 달성", HomeText.WeekMessage(G(3, 2), true));
-            Assert.AreEqual("오늘 달리면 목표 달성", HomeText.WeekMessage(G(3, 2), false));
-            Assert.AreEqual("3번 더 달리면 목표 달성", HomeText.WeekMessage(G(5, 2), false));
+            WeeklyGoal G(int n, int d, bool ran) => new WeeklyGoal { TargetCount = n, DoneCount = d, RanToday = ran };
+            Assert.AreEqual("이번 주 목표를 채웠어요", HomeText.WeekMessage(G(3, 3, false)));
+            Assert.AreEqual("이번 주 목표를 채웠어요", HomeText.WeekMessage(G(3, 4, true)));
+            Assert.AreEqual("오늘 달렸어요. 1번 더 달리면 목표 달성", HomeText.WeekMessage(G(3, 2, true)));
+            Assert.AreEqual("오늘 달리면 목표 달성", HomeText.WeekMessage(G(3, 2, false)));
+            Assert.AreEqual("3번 더 달리면 목표 달성", HomeText.WeekMessage(G(5, 2, false)));
             Assert.AreEqual("1일 남음", HomeText.DaysLeft(new WeeklyGoal { TargetCount = 3, DaysLeft = 1 }), "서버 값 그대로(오늘 포함)");
             Assert.AreEqual("", HomeText.DaysLeft(new WeeklyGoal { TargetCount = 3 }), "서버가 안 주면 지어내지 않음");
-        }
-
-        // 오늘 센 러닝 = 인증 완료 + 5분 이상 + 오늘(폰 시간대). 서버 주간 횟수와 같은 기준
-        [Test]
-        public void RanTodayCountsOnlyWeeklyRuns()
-        {
-            var now = new DateTime(2026, 12, 3, 21, 0, 0, DateTimeKind.Local);
-            RunSummary R(DateTime at, int sec, string v) => new RunSummary { StartedAt = at.ToUniversalTime(), DurationS = sec, Verification = v };
-            Assert.IsTrue(HomeText.RanToday(new[] { R(now.AddHours(-2), 300, VerifyStatus.Verified) }, now));
-            Assert.IsFalse(HomeText.RanToday(new[] { R(now.AddHours(-2), 299, VerifyStatus.Verified) }, now), "5분 미만");
-            Assert.IsFalse(HomeText.RanToday(new[] { R(now.AddHours(-2), 900, VerifyStatus.Unverified) }, now), "미인증");
-            Assert.IsFalse(HomeText.RanToday(new[] { R(now.AddDays(-1), 900, VerifyStatus.Verified) }, now), "어제");
-            Assert.IsFalse(HomeText.RanToday(null, now));
         }
 
         [Test]

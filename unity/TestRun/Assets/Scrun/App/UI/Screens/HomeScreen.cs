@@ -157,7 +157,7 @@ namespace Scrun.App
             {
                 weekDone.text = HomeText.CountDone(g);
                 weekTarget.text = HomeText.CountTarget(g);
-                weekMsg.text = HomeText.WeekMessage(g, HomeText.RanToday(home.RecentRuns, DateTime.Now));
+                weekMsg.text = HomeText.WeekMessage(g);
                 orbit.Set(g.TargetCount ?? 0, g.DoneCount);
             }
             else

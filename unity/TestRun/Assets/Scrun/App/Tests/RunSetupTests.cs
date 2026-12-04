@@ -217,7 +217,7 @@ namespace Scrun.App.Tests
                 {
                     // 서버 stub_data.WEEKLY_GOAL 모양
                     Handler = _ => FakeHttp.Ok("{\"targetCount\":3,\"cycleStart\":\"2026-11-03\",\"cycleEnd\":\"2026-11-09\"," +
-                                               "\"doneCount\":2,\"daysLeft\":3,\"nextTargetCount\":null,\"history\":[]}")
+                                               "\"doneCount\":2,\"daysLeft\":3,\"nextTargetCount\":null,\"ranToday\":true,\"history\":[]}")
                 };
                 var session = new Session(new MemorySecureStore());
                 session.SetTokens("access", "refresh");
@@ -228,6 +228,7 @@ namespace Scrun.App.Tests
                 Assert.AreEqual(3, g.TargetCount);
                 Assert.AreEqual(2, g.DoneCount);
                 Assert.IsNull(g.NextTargetCount);
+                Assert.IsTrue(g.RanToday, "홈 \"오늘 달렸어요\"는 서버 판정(계획 0097)");
                 StringAssert.EndsWith("/v1/users/me/weekly-goal", http.Sent[0].Url);
             }
             finally

@@ -206,6 +206,7 @@ namespace Scrun.App
         public int DoneCount { get; set; }
         public int? DaysLeft { get; set; }        // 오늘 포함
         public int? NextTargetCount { get; set; } // 변경 예약값(다음 주기부터)
+        public bool RanToday { get; set; }        // 오늘(사용자 시간대) 끝난 러닝 중 1회로 인정된 것이 있는지(홈 "오늘 달렸어요", 계획 0097)
         public List<WeeklyGoalCycle> History { get; set; } = new List<WeeklyGoalCycle>(); // 이번 주기 앞 최대 7개, 옛 것부터
     }
 

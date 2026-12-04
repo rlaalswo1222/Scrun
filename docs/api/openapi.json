@@ -6565,6 +6565,12 @@
             "title": "Nexttargetcount",
             "description": "변경 예약값. 다음 주기부터 적용"
           },
+          "ranToday": {
+            "type": "boolean",
+            "title": "Rantoday",
+            "description": "오늘(사용자 시간대) 끝난 러닝 중 1회로 인정된 것(인증 완료 + 5분 이상)이 있는지. 목표가 없으면 false. 홈 B-01 \"오늘 달렸어요\"",
+            "default": false
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/WeeklyGoalCycle"

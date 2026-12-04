@@ -24,6 +24,7 @@ WEEKLY_GOAL_EMPTY = {
     "doneCount": 0,
     "daysLeft": None,
     "nextTargetCount": None,
+    "ranToday": False,
     "history": [],
 }
 
