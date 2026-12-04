@@ -5,7 +5,7 @@
 옛 전체본: `docs/log/HANDOFF_minjae_20261203.md`(12/03 정리 전: 11/26–11/30 머지 기록 자세히·로깅 1–3단계 경위·11/27 OCR 로그 답), `_20261126.md`(11/20–11/26 세션별), `_20261119.md`, `_20261118.md`
 
 ## 11/30 이전부터 열린 것 (끝난 머지 기록은 보관본·계획 문서)
-- **운영(오라클) = `46d2d62`**(#174까지, 11/30 밤 배포). #175–#178은 앱·맵·문서만이라 서버 배포 필요 없음. **팀 아이폰은 새 빌드를 다시 깔아야 계기판 인증이 됨**(옛 빌드는 건너뛰기만)
+- **운영(오라클) = `d7a226b`**(#196까지, 12/04 밤 배포: #181 `progress.totals`, #193 섬 코스 숨김 마이그레이션 `e6c1a9d3f7b2`, #194 `ranToday`). 확인: 섬 코스 4개 `active = false`, 공개 `/v1/agreements`·`/healthz` 200. **팀 아이폰은 새 빌드를 다시 깔아야 계기판 인증이 됨**(옛 빌드는 건너뛰기만)
 - **계기판 OCR 하이브리드(ADR-0016·계획 0089, #170·#172·#173) 맥에서 할 것**: 새 빌드 → 아이폰 15에서 값 대조(IL2CPP·ARM, iOS `LoadImage` 픽셀), 읽기·예열 시간·`main_max_ms`(개발 빌드 `meta.json`), 앱 크기(+약 22 MB), 끝에서 끝(폰 읽기 → device → 서버 검증 MATCH), 실사진 대조(`speedlab/ocr/data/`). 출시 전 남은 것: 마감을 폰 시계로 판단(서버 시각 차이 보정), 모델 올리기도 메인 스레드, 오픈소스 고지 화면(PP-OCR Apache-2.0), DISCARDED·RUN_NOT_FOUND 재시도, 노션 API 명세(photo·confirm 지우고 device), k6 S4 새 API(집 PC), 서버 검증 시간 제한 기본값(계획 0055, 지금 `.env` 60, 0081 뒤 앱 인증 묶음 3.9–4.6초 `docs/product/console_ocr.md`). **운영 배포 위험**: 이미지 빌드가 OCR 모델을 modelscope.cn에서 받음(11/25 PC 빌드 DNS 실패 2번, 다시 하면 됨) → 막히면 모델을 GitHub Release 등으로(짧은 계획 먼저). 작업 요령: 편집기가 뒤에 있으면 패키지를 안 받고 MCP가 끊김 → worktree 배치 모드, 배치 모드가 바꾼 YBot·PolyHaven `.meta`·URP·ProjectSettings는 커밋 전 되돌림. 저장소 `.venv`에 onnxruntime·rapidocr
 - **속도 연속 기록 CSV(계획 0090, #171) 맥**: Swift 컴파일·칸 22개 → 헬스장 "8 → 10 → 7 km/h 각 3분" + 멈출 때 끝 표시. 개발 빌드 `Documents/run-log/speed-*.csv`, 분석 `speedlab/exp/speed_trace.py`
 - **우주 루프 아이폰 15 실측(맥, 계획 0088에 기록)**: 렌더 배율 1.0·그림자 2048 두 단(섬도 재기), 꾸미기·움직임 37개·크레이터가 늘린 그리기 호출(기준 300 이하·30 fps), 달 구간 크레이터 파는 순간 끊김(가설), #177·#178 뒤 모습. 측정 빌드 메뉴 Scrun → Space Loop → iOS 성능 측정 빌드
@@ -94,7 +94,7 @@
 - 위험: 헬스장 실험(지환), 실시간 공동 맵 실기기. 에셋은 사지 않기로(11/19), 스토어 출시는 12/21 종강 뒤(11/19)
 
 ## 환경 메모 (영역 문서에 없는 것만)
-- **오라클**(주소·배포·서비스 셋은 `backend/README.md`, 계획 0019, ADR-0008): SSH 키 `~/.ssh/oracle_key`는 Windows 노트북에만. 배포 `ssh -i ~/.ssh/oracle_key ubuntu@161.118.211.155 '~/scrun/backend/deploy/update.sh develop'`(마이그레이션도, Caddyfile이 바뀌면 Caddy도 새로 만듦). 확인: `cd ~/scrun && git log --oneline -1`, `docker exec scrun-caddy-1 grep -c realtime:8000 /etc/caddy/Caddyfile`이 1, 공개 `https://161-118-211-155.sslip.io/v1/agreements` 200. 운영 SSH는 11/25 민재 허용, 머지는 자동 모드에서 막힘(민재 확인)
+- **오라클**(주소·배포·서비스 셋은 `backend/README.md`, 계획 0019, ADR-0008): SSH 키 `~/.ssh/oracle_key`는 Windows 노트북에만. 배포 `ssh -i ~/.ssh/oracle_key ubuntu@161.118.211.155 '~/scrun/backend/deploy/update.sh develop'`(마이그레이션도, Caddyfile이 바뀌면 Caddy도 새로 만듦). 확인: `cd ~/scrun && git log --oneline -1`, `docker exec scrun-caddy-1 grep -c realtime:8000 /etc/caddy/Caddyfile`이 2(저장소 Caddyfile과 같음), 공개 `https://161-118-211-155.sslip.io/v1/agreements` 200. 운영 SSH는 11/25 민재 허용, 머지는 자동 모드에서 막힘(민재 확인)
   - 로그: 컨테이너를 새로 만들면 `docker logs`는 끊기지만 journald에 남음 → `journalctl CONTAINER_NAME=scrun-api-1 --since …`(OCR은 `scrun-ocr-1`, 실시간은 `scrun-realtime-1`)
   - 운영 DB 읽기(읽기 전용만): `ssh -i ~/.ssh/oracle_key ubuntu@161.118.211.155 'cd ~/scrun/backend/deploy && docker compose -f docker-compose.server.yml exec -T db psql -U scrun -d scrun' < 쿼리.sql`
   - 임시 설정: `.env`에 `VERIFY_OCR_TIMEOUT_S=60`(compose 기본 15) → 실물 계기판 사진으로 잰 뒤 정함(0055)
