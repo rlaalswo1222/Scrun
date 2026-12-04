@@ -5,8 +5,11 @@ namespace Scrun
 {
     // 달 구간 크레이터(11/30 상준 "달 크레이터 해줘", 계획 0088). 달 땅 메쉬(Zone_Z4_*/SL_Ground)를 실행할 때 복사해 파냄:
     //  안쪽은 그릇 모양으로 낮추고(깊이 = 반지름 × depth), 가장자리는 둥글게 솟게(rim), 그릇 안은 조금 어둡게·가장자리는 조금 밝게(정점 색).
-    //  장면 파일에는 원래 땅 메쉬 그대로 두고(자리 목록만 저장), 실행 중에만 바꾼 복사본을 씀 → 맵 원본·장면이 안 바뀜.
-    //  자리는 편집기 도구(ZoneDressTools.BuildCraters)가 길·건물·소품을 피해 정해 둠
+    //  자리는 편집기 도구(ZoneDressTools.BuildCraters)가 길·건물·소품을 피해 정해 둠. 맵 원본 메쉬는 안 바뀜(복사본을 팜).
+    //  12/04(계획 0095): 처음엔 실행할 때(Awake) 팠는데, 달 땅 메쉬(Zone_Z4_Moon_SL_Ground_Up.asset)가 읽기 꺼짐(isReadable 0)이라
+    //  폰에서는 "Not allowed to access vertices/colors" 오류만 나고 크레이터가 하나도 안 생겼음(에디터는 읽기가 꺼져도 읽혀서 안 보였음)
+    //  → 화성 벽(SpaceLoopWallCarve)처럼 편집기 도구(ZoneDressTools.BakeCraters)가 판 메쉬를 Experiments/MapDress/Meshes/에 구워 땅에 끼움(baked).
+    //  원래 땅 메쉬는 GUID 문자열로만 기억(참조로 들면 폰 빌드에 땅이 두 벌 실림). 굽지 않은 채 저장하면 폰 빌드가 멈춤(CraterBakeBuildCheck)
     public class SpaceLoopCraters : MonoBehaviour
     {
         // sun: 그 자리에서 해가 있는 쪽(수평, 정규화). 0이면 그림자 안 구움(1차 저장분). peak: 가운데 봉우리(반지름 비율). rays: 밝은 방사 줄 수(0 = 없음)
@@ -17,15 +20,24 @@ namespace Scrun
         public MeshFilter ground;   // 옛 필드(1차 저장분). grounds가 비어 있으면 이것만
         public List<Crater> craters = new List<Crater>();
 
-        readonly List<(MeshFilter mf, Mesh original, Mesh carved)> done = new List<(MeshFilter, Mesh, Mesh)>();
-        public int Touched { get; private set; }   // 파인 꼭짓점 수(확인용)
+        // 구운 땅 하나: 구운 메쉬가 끼워진 곳과, 되돌릴 원래 메쉬(에셋 GUID + 메쉬 이름, 편집기에서만 씀)
+        [System.Serializable] public struct BakedGround { public MeshFilter mf; public string originalGuid, originalName; }
+        public bool baked;
+        public List<BakedGround> bakedGrounds = new List<BakedGround>();
 
-        void Awake() { if (Application.isPlaying) Carve(); }
+        readonly List<(MeshFilter mf, Mesh original, Mesh carved)> done = new List<(MeshFilter, Mesh, Mesh)>();
+        public List<(MeshFilter mf, Mesh original, Mesh carved)> Done => done;
+        [SerializeField, HideInInspector] int touched;
+        public int Touched { get => touched; private set => touched = value; }   // 파인 꼭짓점 수(확인용, 구운 뒤에도 남음)
+
+        void Awake() { if (Application.isPlaying && !baked) Carve(); }
         void OnDestroy() { Restore(); }
+
+        public void ForgetDone() { done.Clear(); }   // 구운 뒤: 지울 때 원래 메쉬로 되돌리지 않게
 
         public void Carve()
         {
-            if (craters.Count == 0) return;
+            if (baked || craters.Count == 0) return;   // 구운 땅은 이미 파여 있음(다시 파면 두 번 파임)
             if (done.Count > 0) Restore();
             var list = new List<MeshFilter>(grounds); if (list.Count == 0 && ground) list.Add(ground);
             Touched = 0;
@@ -35,6 +47,8 @@ namespace Scrun
         void CarveOne(MeshFilter mf)
         {
             var original = mf.sharedMesh;
+            // 폰 빌드에서 읽기 꺼진 메쉬는 꼭짓점이 없음 → 오류 대신 건너뜀(구워 두지 않은 장면만 해당)
+            if (!Application.isEditor && !original.isReadable) { Debug.LogWarning("[크레이터] 굽지 않은 땅이라 못 팜: " + original.name); return; }
             // 이 조각 범위에 크레이터가 없으면 건드리지 않음
             var wb = mf.GetComponent<Renderer>() ? mf.GetComponent<Renderer>().bounds : new Bounds(mf.transform.position, Vector3.one * 1e5f);
             bool any = false;

@@ -113,7 +113,7 @@ namespace Scrun.Experiments.EditorTools
         {
             if (EditorApplication.isPlaying) return "재생 중에는 안 됨";
             string log = PreviewAll(false);
-            log += IceWallApply() + " / " + MoonGroundApply() + " / " + PlanetsApply() + " / ";
+            log += IceWallApply() + " / " + MoonGroundApply() + " / " + PlanetsApply() + " / " + BakeCraters() + " / ";
             var scene = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(scene);
             return (EditorSceneManager.SaveScene(scene) ? "저장함 " : "저장 실패 ") + scene.path + " : " + log;
         }
@@ -121,15 +121,18 @@ namespace Scrun.Experiments.EditorTools
         public static string RemoveAll()
         {
             int n = 0;
-            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) { cr.Restore(); Object.DestroyImmediate(cr.gameObject); }
+            var cr = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (cr) { if (!UnbakeCraters(cr)) return "멈춤: 구운 달 땅을 원래대로 못 되돌림(원래 메쉬 없음)"; cr.Restore(); Object.DestroyImmediate(cr.gameObject); }
             IceWallPreview(false); MoonGroundPreview(false); PlanetsPreview(false);
             for (int z = 1; z <= 4; z++) { var zr = ZoneRoot(z); var d = zr ? zr.Find("Dress_Z" + z) : null; if (d) { Object.DestroyImmediate(d.gameObject); n++; } }
             return "꾸미기 " + n + "구간 뺌(저장 전)";
         }
 
-        // carve: 크레이터를 지금 파서 보여 줌(찍기용). 저장할 때는 false(장면엔 원래 땅 메쉬, 실행 때 파냄)
+        // carve: 크레이터를 지금 파서 보여 줌(찍기용). 저장할 때는 false로 만든 뒤 BakeCraters가 구워 끼움
         public static string PreviewAll(bool carve = true)
         {
+            // 구운 달 땅을 먼저 원래대로(꾸미기·크레이터 자리를 평평한 원래 땅에서 정해야 매번 같음)
+            //  미리보기 뒤 그냥 저장하면 굽지 않은 장면이 되는데, 그 장면은 폰 빌드가 멈춰서 알 수 있음(CraterBakeBuildCheck)
+            if (!UnbakeCraters(Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include))) return "멈춤: 구운 달 땅을 원래대로 못 되돌림(원래 메쉬 없음)";
             string log = "";
             for (int z = 1; z <= 4; z++) log += Preview(z) + " / ";
             log += IceWallPreview(true) + " / " + MoonGroundPreview(true) + " / " + PlanetsPreview(true) + " / ";
@@ -536,7 +539,7 @@ namespace Scrun.Experiments.EditorTools
             var mfs = new List<MeshFilter>();
             if (zr) foreach (Transform ch in zr) if (ch.name.StartsWith("SL_Ground")) { var f = ch.GetComponent<MeshFilter>(); if (f) mfs.Add(f); }
             if (!zr || !track || mfs.Count == 0) return "달 땅 없음";
-            var old = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (old) { old.Restore(); Object.DestroyImmediate(old.gameObject); }
+            var old = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include); if (old) { if (!UnbakeCraters(old)) return "멈춤: 구운 달 땅을 원래대로 못 되돌림(원래 메쉬 없음)"; old.Restore(); Object.DestroyImmediate(old.gameObject); }
             var obstacles = new List<Bounds>();
             void AddObs(Transform root)
             {
@@ -613,7 +616,87 @@ namespace Scrun.Experiments.EditorTools
             EditorSceneManager.MarkSceneDirty(goC.scene);
             string where = "";
             foreach (var c in list) { float bs = 0, bd = 1e9f; for (float s = 2400; s < 3000; s += 2f) { var q = track.GetPoint(s); float dd = Vector2.Distance(new Vector2(q.x, q.z), c.xz); if (dd < bd) { bd = dd; bs = s; } } where += (int)bs + "m·" + (int)bd + "m·R" + c.radius.ToString("F0") + " "; }
-            return "달 크레이터 " + list.Count + "개(땅 조각 " + mfs.Count + "), 둔덕 돌 " + nRock + "(피한 물체 " + obstacles.Count + ")" + (carve ? " 파서 보임, 파인 꼭짓점 " + comp.Touched : " 실행 때 파냄") + " [" + where + "]";
+            return "달 크레이터 " + list.Count + "개(땅 조각 " + mfs.Count + "), 둔덕 돌 " + nRock + "(피한 물체 " + obstacles.Count + ")" + (carve ? " 파서 보임, 파인 꼭짓점 " + comp.Touched : " 저장 때 구움") + " [" + where + "]";
+        }
+
+        // 12/04(계획 0095): 달 땅 메쉬가 읽기 꺼짐이라 폰에서는 실행 중에 못 팜 → 판 메쉬를 에셋으로 굽고 땅에 끼움(화성 벽 MarsWallTools와 같은 방식).
+        //  구운 메쉬도 읽기 끔(실행 중 꼭짓점을 읽는 코드가 없으니 CPU 사본을 안 남김). 원래 메쉬는 GUID·이름 문자열로만 기억.
+        //  다시 구울 땐 같은 파일에 덮어씀(GUID가 그대로라 장면 diff가 안 생김)
+        const string CraterMeshDir = "Assets/Scrun/Experiments/MapDress/Meshes/";
+        const string CraterMeshPrefix = "SL_Ground_Z4_Craters";
+
+        [MenuItem("Scrun/Experiments/Map Dress/Bake Moon Craters And Save")]
+        public static void BakeCratersMenu()
+        {
+            var c = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include);
+            bool wasBaked = c && c.baked;
+            string log = BakeCraters();
+            if (c && !c.baked && wasBaked) { Debug.LogError("[꾸미기] " + log); return; }
+            var scene = EditorSceneManager.GetActiveScene(); EditorSceneManager.MarkSceneDirty(scene);
+            Debug.Log("[꾸미기] " + log + " / " + (EditorSceneManager.SaveScene(scene) ? "저장함 " : "저장 실패 ") + scene.path);
+        }
+
+        public static string BakeCraters()
+        {
+            if (EditorApplication.isPlaying) return "재생 중에는 안 됨";
+            var c = Object.FindAnyObjectByType<SpaceLoopCraters>(FindObjectsInactive.Include);
+            if (!c) return "달 크레이터 없음";
+            if (!UnbakeCraters(c)) return "굽기 멈춤: 원래 달 땅 메쉬가 없음(python unity/tools/spaceloop_fetch.py로 받은 뒤 다시)";
+            c.Restore(); c.Carve();
+            if (c.Done.Count == 0) return "굽기 안 함: 파인 땅 없음";
+            System.IO.Directory.CreateDirectory(CraterMeshDir);
+            var keep = new HashSet<string>(); int i = 0;
+            foreach (var d in c.Done)
+            {
+                string path = CraterMeshDir + CraterMeshPrefix + (i == 0 ? "" : "_" + i) + ".asset";
+                var original = d.original;
+                d.carved.hideFlags = HideFlags.None;
+                var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+                if (mesh)
+                {
+                    EditorUtility.CopySerialized(d.carved, mesh);
+                    d.mf.sharedMesh = mesh; Object.DestroyImmediate(d.carved);
+                }
+                else { AssetDatabase.CreateAsset(d.carved, path); mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path); d.mf.sharedMesh = mesh; }
+                mesh.name = CraterMeshPrefix + (i == 0 ? "" : "_" + i);
+                var so = new SerializedObject(mesh);
+                so.FindProperty("m_IsReadable").boolValue = false; so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(mesh);
+                c.bakedGrounds.Add(new SpaceLoopCraters.BakedGround { mf = d.mf, originalGuid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(original)), originalName = original.name });
+                keep.Add(path); i++;
+            }
+            // 땅 조각 수가 줄었을 때 남은 옛 파일만 지움(이 이름으로 시작하는 것만)
+            foreach (var g in AssetDatabase.FindAssets(CraterMeshPrefix, new[] { CraterMeshDir.TrimEnd('/') }))
+            {
+                var p = AssetDatabase.GUIDToAssetPath(g);
+                if (System.IO.Path.GetFileName(p).StartsWith(CraterMeshPrefix) && !keep.Contains(p)) AssetDatabase.DeleteAsset(p);
+            }
+            c.ForgetDone(); c.baked = true;
+            EditorUtility.SetDirty(c); AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(c.gameObject.scene);
+            BoundaryTunnelTools.ClearGroundCache();
+            return "달 크레이터 구움: 메쉬 " + i + "개, 파인 꼭짓점 " + c.Touched;
+        }
+
+        // 구운 땅을 원래 메쉬로 되돌림(크레이터를 다시 만들거나 뺄 때). 원래 메쉬를 하나라도 못 찾으면 아무것도 안 바꾸고 false
+        public static bool UnbakeCraters(SpaceLoopCraters c)
+        {
+            if (!c || !c.baked) return true;
+            var found = new List<(MeshFilter mf, Mesh orig)>();
+            foreach (var b in c.bakedGrounds)
+            {
+                if (!b.mf) continue;
+                Mesh orig = null;
+                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(AssetDatabase.GUIDToAssetPath(b.originalGuid)))
+                    if (o is Mesh m && m.name == b.originalName) { orig = m; break; }
+                if (!orig) { Debug.LogError("[크레이터] 원래 땅 메쉬를 못 찾아 되돌리지 않음: " + b.originalName + " (GUID " + b.originalGuid + ")"); return false; }
+                found.Add((b.mf, orig));
+            }
+            foreach (var f in found) f.mf.sharedMesh = f.orig;
+            c.bakedGrounds.Clear(); c.baked = false;
+            EditorUtility.SetDirty(c); EditorSceneManager.MarkSceneDirty(c.gameObject.scene);
+            BoundaryTunnelTools.ClearGroundCache();
+            return true;
         }
 
         public static string Preview(int z)
