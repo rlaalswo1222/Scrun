@@ -21,11 +21,12 @@
             <ui:VisualElement name="list" />
         </ui:ScrollView>
 
-        <!-- G-04 친구 없음: 무대 300(프로토 padMini slot: 출발대·로켓 그림 위 우주복 캐릭터, 왼쪽 빈 자리 점선 + 빛 + 둥근 +) + 안내 -->
+        <!-- G-04 친구 없음: 무대 300(프로토 padMini astro·slot: 무대 뒤 빛, 출발대·로켓 그림 위 우주복 캐릭터 동작(PadAstro), 왼쪽 빈 자리 점선 + 빛 + 둥근 +) + 안내 -->
         <ui:VisualElement name="no-friends" class="fr-none">
             <ui:VisualElement class="fr-none-body">
                 <ui:VisualElement class="fr-pad" picking-mode="Ignore">
                     <ui:VisualElement name="pad-scene" class="fr-pad-scene" picking-mode="Ignore">
+                        <ui:VisualElement name="pad-glow" class="fr-pad-glow" picking-mode="Ignore" />
                         <ui:VisualElement class="fr-pad-img" picking-mode="Ignore" />
                         <ui:VisualElement name="pad-spot" class="fr-pad-spot" picking-mode="Ignore" />
                         <ui:VisualElement name="pad-beam" class="fr-pad-beam" picking-mode="Ignore" />
@@ -36,7 +37,10 @@
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:Label text="함께 달릴 친구를 추가해 보세요" class="ui-heading ui-center fr-none-title" />
-                <ui:Label text="친구가 달리고 있으면 바로 같이 달릴 수 있고,&#10;서로의 인증된 러닝도 볼 수 있어요" class="ui-text ui-c2 ui-center fr-none-lead" />
+                <ui:VisualElement class="fr-none-lead">
+                    <ui:Label text="친구가 달리고 있으면 바로 같이 달릴 수 있고," class="ui-text ui-c2 ui-center fr-none-line" />
+                    <ui:Label text="서로의 인증된 러닝도 볼 수 있어요" class="ui-text ui-c2 ui-center fr-none-line" />
+                </ui:VisualElement>
             </ui:VisualElement>
         </ui:VisualElement>
 

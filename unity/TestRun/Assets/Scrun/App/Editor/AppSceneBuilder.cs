@@ -141,10 +141,14 @@ namespace Scrun.App.Editor
             // B 홈 무대(계획 0091 PR 3, unity/tools/home_stage_assets.py: 상준 프로토 렌더). 투명 배경이라 고품질 압축
             foreach (var name in new[] { "HomeStage", "HomeStageRail", "HomePlanets", "OrbDone" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
-            // H 마이 인증 마크 별(status_star)·G-04 친구 빈 화면 출발대 + 로켓(pad3_base_v5 + pad3_rocket_v5 한 장으로, 계획 0091 PR 5,
-            // 상준 프로토 렌더). 투명 배경이라 고품질 압축
+            // H 마이 인증 마크 별(status_star)·G-04 친구 빈 화면 바닥 빛 + 출발대 + 로켓(pad2_base_clean + pad2_rocket 한 장으로,
+            // 계획 0094, unity/tools/friends_pad_assets.py: 상준 프로토 렌더). 투명 배경이라 고품질 압축, 무대 뒤 빛은 그라데이션이라 무압축
             foreach (var name in new[] { "StatusStar", "FriendsPad" })
                 SetImage($"{ImageDir}/Space/{name}.png", uncompressed: false);
+            SetImage($"{ImageDir}/Space/FriendsGlow.png", uncompressed: true);
+            // G-04 우주복 캐릭터 동작 묶음(계획 0094, PadAstro가 Resources에서 불러 씀). 손 흔들기가 2208×3664라 최대 크기 4096
+            foreach (var name in PadAstro.SheetNames)
+                SetImage($"Assets/Scrun/App/Resources/{PadAstro.ResourceDir}/{name}.png", uncompressed: false, maxSize: 4096);
         }
 
         // 홈 무대 아바타(계획 0091 PR 3, HomeStage가 Resources에서 불러 씀): 아바타 v10(러닝복 6벌이 든 FBX) + 우주 루프 맵과 같은
@@ -199,7 +203,7 @@ namespace Scrun.App.Editor
             Debug.LogError($"[AppScene] 빈 레이어가 없어 '{layer}'를 못 만듦");
         }
 
-        static void SetImage(string path, bool uncompressed)
+        static void SetImage(string path, bool uncompressed, int maxSize = 2048)
         {
             if (AssetImporter.GetAtPath(path) is not TextureImporter ti)
             {
@@ -209,7 +213,7 @@ namespace Scrun.App.Editor
             var compression = uncompressed ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
             if (ti.textureType == TextureImporterType.Default && !ti.mipmapEnabled && ti.alphaIsTransparency &&
                 ti.wrapMode == TextureWrapMode.Clamp && ti.npotScale == TextureImporterNPOTScale.None &&
-                ti.textureCompression == compression)
+                ti.textureCompression == compression && ti.maxTextureSize == maxSize)
                 return;
             ti.textureType = TextureImporterType.Default;
             ti.mipmapEnabled = false;
@@ -217,6 +221,7 @@ namespace Scrun.App.Editor
             ti.wrapMode = TextureWrapMode.Clamp;
             ti.npotScale = TextureImporterNPOTScale.None;
             ti.textureCompression = compression;
+            ti.maxTextureSize = maxSize;
             ti.SaveAndReimport();
         }
 
