@@ -41,8 +41,9 @@ namespace Scrun.App
         // 큰 숫자 "3.02"(기록 목록·피드와 같은 반올림)
         public static string BigKm(int meters) => FriendText.Km(meters, unit: false);
 
-        // 단위: 인증 완료면 "km", 아니면 E-14 "km · 센서 값"
-        public static string Unit(string verification) => IsVerified(verification) ? "km" : "km · 센서 값";
+        // 단위 아래 줄: 인증 완료가 아니면 E-14 "센서 값", 인증 완료면 없음(null). 예전엔 단위 옆에 "km · 센서 값"으로 붙였는데
+        // 오른쪽 "함께 달린 러너"가 안 줄어들어 아이폰 mini에서 단위가 그 밑으로 겹침(계획 0093 2번) → 숫자 옆엔 "km"만, 이건 숫자 아래 작은 줄
+        public static string UnitNote(string verification) => IsVerified(verification) ? null : "센서 값";
 
         // 목표 칸: "3.0km"·"30분", 목표 없음은 "없음"(임시)
         public static string Goal(RunGoalBody g)
@@ -166,23 +167,21 @@ namespace Scrun.App
             return new List<int>();
         }
 
-        // 가로축 길이(분): 프로토 T = max(1, round(초 / 60)). 눈금 자리는 이 길이에 대한 비율
-        public static int GraphMinutes(double seconds) => Math.Max(1, (int)Math.Round(seconds / 60.0, MidpointRounding.AwayFromZero));
-
-        // 아래 분 눈금 간격: 1·2·5·10·15·20·30·60분 중 칸이 5개 이하가 되는 것(프로토 12/2)
-        public static int MinuteStep(int minutes)
+        // 아래 시간 눈금(계획 0093 4번). 가로축 = 실제 기록 길이(선이 그 길이를 꽉 채우므로). 프로토는 축을 round(초/60)분(최소 1분)으로 잡아
+        // 18초 기록 끝이 "1분"으로 보였음(아이폰 12/04). 2분 미만은 초 눈금(5·10·15·30·60초 중 칸 5개 이하), 그 이상은 분 눈금
+        // (1·2·5·10·15·20·30·60분 중 칸 5개 이하, 프로토 12/2 간격). at = 눈금 자리(0–1, 실제 길이에 대한 비율)
+        public static List<(double at, string label)> TimeTicks(double seconds)
         {
-            foreach (int step in new[] { 1, 2, 5, 10, 15, 20, 30, 60 })
-                if (minutes / (double)step <= 5) return step;
-            return 60;
-        }
-
-        public static List<int> MinuteTicks(int minutes)
-        {
-            var t = new List<int>();
-            if (minutes <= 0) return t;
-            int step = MinuteStep(minutes);
-            for (int m = 0; m <= minutes; m += step) t.Add(m);
+            var t = new List<(double, string)>();
+            if (!(seconds > 0)) return t;
+            bool underTwoMin = seconds < 120;
+            int secPerUnit = underTwoMin ? 1 : 60;
+            int step = 0;
+            foreach (int s in underTwoMin ? new[] { 5, 10, 15, 30, 60 } : new[] { 1, 2, 5, 10, 15, 20, 30, 60 })
+                if (seconds / secPerUnit / s <= 5) { step = s; break; }
+            if (step == 0) step = 60;
+            for (int v = 0; v * secPerUnit <= seconds + 1e-6; v += step)
+                t.Add((v * secPerUnit / seconds, v + (underTwoMin ? "초" : "분")));
             return t;
         }
 

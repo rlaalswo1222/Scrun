@@ -6,7 +6,8 @@
         "UnityEditor.TestRunner",
         "Scrun.App",
         "Scrun.ConsoleOcr",
-        "Unity.InferenceEngine"
+        "Unity.InferenceEngine",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

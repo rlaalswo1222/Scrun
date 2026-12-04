@@ -20,8 +20,8 @@ namespace Scrun.App.Tests
         public void DistanceAndUnitFollowVerification()
         {
             Assert.AreEqual("3.02", RunResultText.BigKm(3029), "버림(목록·피드와 같게)");
-            Assert.AreEqual("km", RunResultText.Unit("VERIFIED"));
-            Assert.AreEqual("km · 센서 값", RunResultText.Unit("UNVERIFIED"), "E-14");
+            Assert.IsNull(RunResultText.UnitNote("VERIFIED"));
+            Assert.AreEqual("센서 값", RunResultText.UnitNote("UNVERIFIED"), "E-14(숫자 아래 줄)");
             Assert.AreEqual(("인증 완료", true), RunResultText.Chip("VERIFIED"));
             Assert.AreEqual(("미인증", false), RunResultText.Chip("UNVERIFIED"));
             Assert.AreEqual(("인증 대기", false), RunResultText.Chip("PENDING"));
@@ -115,15 +115,18 @@ namespace Scrun.App.Tests
             Assert.AreEqual(new[] { 5, 10 }, RunResultText.SpeedTicks(0f, 12.25f).ToArray(), "벨트 출발(0)부터면 고른 간격으로 3개 이하");
             Assert.AreEqual(new[] { 9 }, RunResultText.SpeedTicks(8.75f, 9.55f).ToArray());
 
-            Assert.AreEqual(33, RunResultText.GraphMinutes(1979), "32:59 → 33분(프로토 반올림)");
-            Assert.AreEqual(1, RunResultText.GraphMinutes(20), "1분이 안 돼도 1분 축");
-            Assert.AreEqual(1, RunResultText.MinuteStep(5));
-            Assert.AreEqual(2, RunResultText.MinuteStep(6));
-            Assert.AreEqual(10, RunResultText.MinuteStep(33), "33분 / 5 > 5 → 10분");
-            Assert.AreEqual(new[] { 0, 10, 20, 30 }, RunResultText.MinuteTicks(33).ToArray());
-            Assert.AreEqual(new[] { 0, 5, 10, 15, 20 }, RunResultText.MinuteTicks(20).ToArray(), "끝과 같으면 넣음");
-            Assert.AreEqual(new[] { 0, 1 }, RunResultText.MinuteTicks(1).ToArray());
-            Assert.IsEmpty(RunResultText.MinuteTicks(0));
+            // 가로축 = 실제 길이(계획 0093 4번, 아이폰 12/04: 18초 기록 끝이 "1분")
+            string Labels(double s) => string.Join(",", RunResultText.TimeTicks(s).Select(x => x.label));
+            Assert.AreEqual("0초,5초,10초,15초", Labels(18), "2분 미만은 초 눈금, 18초를 넘는 눈금 없음");
+            Assert.AreEqual(15 / 18.0, RunResultText.TimeTicks(18)[3].at, 1e-9, "자리는 실제 길이에 대한 비율");
+            Assert.AreEqual("0초,15초,30초,45초", Labels(59));
+            Assert.AreEqual("0초,15초,30초,45초,60초", Labels(61));
+            Assert.AreEqual("0초,30초,60초,90초", Labels(90));
+            Assert.AreEqual("0분,1분,2분", Labels(120), "2분부터 분 눈금, 끝과 같으면 넣음");
+            Assert.AreEqual("0분,2분,4분,6분,8분,10분", Labels(600));
+            Assert.AreEqual("0분,10분,20분,30분", Labels(1979), "32:59 → 10분 간격");
+            Assert.AreEqual(30 * 60 / 1979.0, RunResultText.TimeTicks(1979)[3].at, 1e-9);
+            Assert.IsEmpty(RunResultText.TimeTicks(0));
 
             Assert.AreEqual(1, RunResultText.OutfitBefore(Rewards(0, 3000, 1, 2)));
             var capped = Rewards(0, 3000, 5, 6);
@@ -163,7 +166,20 @@ namespace Scrun.App.Tests
             Assert.AreEqual("인증 완료", s.Root.Q<Label>("chip-text").text);
             Assert.AreEqual("3.0km", s.Root.Q<Label>("goal").text);
             Assert.IsTrue(Shown("companions") && Shown("share"));
+            Assert.AreEqual("비", s.Root.Q("companion-heads")[0].Q<Label>().text);
+
+            // 봇은 속도계 머리(계획 0093 3번: 봇 이름이 다 "페이스 …"라 첫 글자 머리가 모두 "페")
+            d.Companions.Add(new Companion { Nickname = "페이스 6:40", Kind = "BOT" });
+            d.Companions.Add(new Companion { Nickname = "페이스 7:30", Kind = "BOT" });
+            s.Show(d);
+            var heads = s.Root.Q("companion-heads");
+            Assert.AreEqual(3, heads.childCount);
+            Assert.IsFalse(heads[0].ClassListContains("fr-head--bot"), "친구 먼저");
+            Assert.IsTrue(heads[1].ClassListContains("fr-head--bot") && heads[2].ClassListContains("fr-head--bot"));
+            Assert.IsNull(heads[1].Q<Label>(), "글자 없음");
+            d.Companions.RemoveRange(1, 2);
             Assert.IsFalse(Shown("note"));
+            Assert.IsFalse(Shown("unit-note"), "인증 완료면 숫자 아래 줄 없음");
             Assert.IsFalse(Shown("graph-card"), "E-12엔 속도 그래프 없음(12/2 상준)");
             Assert.IsNull(s.Root.Q("compare"), "E-15 대조 없음");
             Assert.AreEqual(RunResultText.ShareTitle, s.Root.Q<Label>("share-title").text);
@@ -173,7 +189,8 @@ namespace Scrun.App.Tests
             d.Console = null;
             d.Companions.Clear();
             s.Show(d);
-            Assert.AreEqual("km · 센서 값", s.Root.Q<Label>("unit").text, "E-14");
+            Assert.AreEqual("센서 값", s.Root.Q<Label>("unit-note").text, "E-14(숫자 아래 줄)");
+            Assert.IsTrue(Shown("unit-note"));
             Assert.AreEqual(RunResultText.UnverifiedNote, s.Root.Q<Label>("note").text);
             Assert.IsFalse(Shown("companions"));
 
