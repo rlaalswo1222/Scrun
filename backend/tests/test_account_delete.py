@@ -200,8 +200,8 @@ def test_companion_deleted_mid_run_is_not_saved(db_client, db, kakao):
     enter(db_client, db, b)
     run_id = started_id(db_client, b)
     ua = my_id(db_client, a)
-    conn_a, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", 6670.0, ua, "러너1")
-    conn_b, _ = hub.join("map_crs_lake_loop", "crs_lake_loop", 6670.0, my_id(db_client, b), "러너2")
+    conn_a, _ = hub.join("map_crs_test_a", "crs_test_a", 6670.0, ua, "러너1")
+    conn_b, _ = hub.join("map_crs_test_a", "crs_test_a", 6670.0, my_id(db_client, b), "러너2")
     try:
         hub.update(conn_a, 10.0, 9.0, True, run=10.0)
         hub.update(conn_b, 20.0, 9.0, True, run=20.0)

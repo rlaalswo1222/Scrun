@@ -26,6 +26,7 @@ from app.core.config import settings
 from app.core.friend_code import ALPHABET as CODE_ALPHABET, LENGTH as CODE_LENGTH
 
 _ULID = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+# 섬 코스 4개는 12/04부터 숨김(계획 0097) → 옛 기록처럼 남는 코스로 둠. k6 S2·S3·S4와 같이 한 코스 여러 방이 생기면 우주 루프 하나로 바꾼다
 COURSES = ("crs_space_loop", "crs_island_tour", "crs_lake_loop", "crs_forest_run", "crs_coast_run")
 NICK_PREFIX = "부하"
 SAMPLE_CHUNK_S = 60   # 앱이 60초마다 올림(계획 0037, Api.PutSamplesAsync)

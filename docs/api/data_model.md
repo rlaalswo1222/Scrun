@@ -4,7 +4,7 @@
 
 ## 원칙
 - **DB**: PostgreSQL(ADR-0008 제안)
-- **ID**: 시간순 정렬되는 문자열(ULID). API에선 앞에 종류를 붙여 보여 줌(`usr_`, `run_`, `vrf_` …). 운영 데이터(코스·임팩트·약관)는 읽기 쉬운 고정 ID(`crs_lake_loop`)
+- **ID**: 시간순 정렬되는 문자열(ULID). API에선 앞에 종류를 붙여 보여 줌(`usr_`, `run_`, `vrf_` …). 운영 데이터(코스·임팩트·약관)는 읽기 쉬운 고정 ID(`crs_space_loop`)
 - **시각**: 전부 `timestamptz`(UTC). 사용자 시간대는 `users.timezone`, 주간 목표 주기는 서버가 그 시간대로 계산
 - **계정 삭제**: 사용자에 딸린 모든 행은 `users` 삭제 때 같이 지워진다(`ON DELETE CASCADE`). 다른 사람 기록 안에 남는 내 흔적(함께 달린 러너)도 지운다. 백업에 남는 기간은 개인정보처리방침에 적음(BL-40)
 - **판정은 서버**: 공식 기록 값·레벨·인증 횟수·주간 목표 집계는 서버가 정해 저장. 캐시(`user_progress`)는 기록에서 언제든 다시 계산할 수 있게
@@ -112,15 +112,15 @@ erDiagram
 **courses** — 운영 데이터
 | 칸 | 형식 | 설명 |
 |---|---|---|
-| **id** | text | `crs_lake_loop` |
+| **id** | text | `crs_space_loop` |
 | name, description, mood | text | |
 | thumbnail_url | text, null | 없으면 null(앱 기본 그림) |
 | type | text | `LOOP_3D`·`VIDEO`(실사 영상은 최하위, 자리만) |
 | length_m | int | |
 | max_runners_per_map | smallint | 20 |
-| active | bool | 목록에 보일지 |
+| active | bool | 목록에 보일지. false면 목록에서 빠지고 상세·입장 404(옛 기록은 코스 이름 그대로) |
 
-코스 데이터는 마이그레이션으로 넣는다(`seed_courses`, 계획 0021): 기존 섬 맵(Island01) 코스 4개 `crs_lake_loop`·`crs_coast_run`·`crs_forest_run`·`crs_island_tour`, 길이는 Unity `RoadNetwork.BuildRoute`와 같은 계산으로 잰 한 바퀴 m(6671·8776·9695·10884). 임시 맵이라 새 맵(BL-43 3km 루프)이 나오면 새 마이그레이션으로 바꾼다
+코스 데이터는 마이그레이션으로 넣는다. **지금 열린 코스는 우주 루프 `crs_space_loop`(3,000 m, `space_loop_course`, ADR-0013) 하나**. 옛 섬 맵(Island01) 코스 4개 `crs_lake_loop`·`crs_coast_run`·`crs_forest_run`·`crs_island_tour`(`seed_courses`, 계획 0021)는 12/04 `active = false`로 숨겼다(`hide_island_courses`, 계획 0097). 줄을 지우지 않는 건 그 코스로 달린 기록(`runs.course_id`)이 가리키기 때문. 테스트는 테스트 전용 코스 `crs_test_a`–`d`(`tests/conftest.py`)를 쓴다
 
 **course_entries** — 맵 입장 = 자리 잡기. 사람당 한 줄(다른 코스에 들어가면 옮겨짐). 입장 API가 코스 줄을 잠그고(`SELECT … FOR UPDATE`) 인원을 센 뒤 여기에 써서, 동시에 들어와도 최대 인원을 넘지 않는다(계획 0021). 실시간 서버(BL-25) 뒤에는 연결 수로 세므로 다시 본다
 | 칸 | 형식 | 설명 |

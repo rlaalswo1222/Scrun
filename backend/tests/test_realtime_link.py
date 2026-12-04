@@ -12,7 +12,7 @@ from app.realtime.link import INTERNAL_HEADER, HubBusy, RemoteHub, internal_toke
 from tests.test_courses import db, me  # noqa: F401 (픽스처)
 
 TOKEN = internal_token(settings.jwt_secret)
-LAKE, LAKE_M = "map_crs_lake_loop", 6670.0
+MAP_A, COURSE_A_M = "map_crs_test_a", 6670.0
 
 
 @pytest.fixture
@@ -27,16 +27,16 @@ def remote(token=TOKEN) -> RemoteHub:
 
 
 def test_remote_answers_like_the_hub(fresh_hub):
-    a, _ = hub.join(LAKE, "crs_lake_loop", LAKE_M, "U_A", "러너A")
-    b, _ = hub.join(LAKE, "crs_lake_loop", LAKE_M, "U_B", "러너B")
+    a, _ = hub.join(MAP_A, "crs_test_a", COURSE_A_M, "U_A", "러너A")
+    b, _ = hub.join(MAP_A, "crs_test_a", COURSE_A_M, "U_B", "러너B")
     hub.start_tracking("U_A", "run_1")
     assert hub.update(b, 100.0, 9.0, True, 1200.0) and hub.update(a, 90.0, 8.0, True)
     r = remote()
     assert r.present_user_ids() == hub.present_user_ids() == {"U_A", "U_B"}
-    assert r.running_positions("crs_lake_loop", except_user="U_A") == hub.running_positions("crs_lake_loop", "U_A") == [100.0]
-    assert r.in_map("U_B") == hub.in_map("U_B") == ("crs_lake_loop", 100.0)
+    assert r.running_positions("crs_test_a", except_user="U_A") == hub.running_positions("crs_test_a", "U_A") == [100.0]
+    assert r.in_map("U_B") == hub.in_map("U_B") == ("crs_test_a", 100.0)
     assert r.in_map("U_nobody") is None
-    assert r.running_now(["U_B", "U_nobody"]) == {"U_B": RunningNow(course_id="crs_lake_loop", run_m=1200.0, kmh=9.0)}
+    assert r.running_now(["U_B", "U_nobody"]) == {"U_B": RunningNow(course_id="crs_test_a", run_m=1200.0, kmh=9.0)}
     assert r.companions("U_A", "run_1") == hub.companions("U_A", "run_1") == [Companion("RUNNER", "U_B", "러너B")]
     r.stop_tracking("U_A", "run_1")
     assert hub.companions("U_A", "run_1") == []
@@ -49,7 +49,7 @@ def test_remote_answers_like_the_hub(fresh_hub):
 
 
 def test_wrong_secret_is_404_and_remote_falls_back(fresh_hub):
-    hub.join(LAKE, "crs_lake_loop", LAKE_M, "U_A", "러너A")
+    hub.join(MAP_A, "crs_test_a", COURSE_A_M, "U_A", "러너A")
     c = TestClient(app)
     assert c.post("/internal/hub/present_user_ids", json={}).status_code == 404
     assert c.post("/internal/hub/present_user_ids", json={}, headers={INTERNAL_HEADER: "x" * 64}).status_code == 404
@@ -62,7 +62,7 @@ def test_wrong_secret_is_404_and_remote_falls_back(fresh_hub):
 def test_unreachable_realtime_does_not_break_callers():
     r = RemoteHub("http://127.0.0.1:9", TOKEN)   # 아무도 안 듣는 곳 = 죽음
     assert r.present_user_ids() == set()
-    assert r.running_positions("crs_lake_loop") == []
+    assert r.running_positions("crs_test_a") == []
     assert r.in_map("U_A") is None
     assert r.running_now(["U_A"]) == {}
     assert r.companions("U_A", "run_1") == []

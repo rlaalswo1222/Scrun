@@ -39,8 +39,8 @@ RUNS = [
     {
         "runId": "run_01HZX",
         "startedAt": "2026-11-05T11:02:00Z",
-        "courseId": "crs_lake_loop",
-        "courseName": "노을 호수 한 바퀴",
+        "courseId": "crs_space_loop",
+        "courseName": "우주 루프",
         "distanceM": 3120,
         "durationS": 1080,
         "avgPaceSPerKm": 346,
@@ -50,8 +50,8 @@ RUNS = [
     {
         "runId": "run_01HZW",
         "startedAt": "2026-11-03T10:40:00Z",
-        "courseId": "crs_lake_loop",
-        "courseName": "노을 호수 한 바퀴",
+        "courseId": "crs_space_loop",
+        "courseName": "우주 루프",
         "distanceM": 2450,
         "durationS": 900,
         "avgPaceSPerKm": 367,

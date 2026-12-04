@@ -13,7 +13,7 @@ from app.realtime.hub import Hub, hub, lap_position, pace_name
 from tests.helpers import data, signup
 from tests.test_courses import calibrate, db, enter, user_id_of  # noqa: F401 (db 픽스처)
 
-LAKE, LAKE_M = "map_crs_lake_loop", 6671
+MAP_A, COURSE_A_M = "map_crs_test_a", 6671
 
 
 # ---------- 방 로직 ----------
@@ -42,8 +42,8 @@ def h():
     return hub_
 
 
-def join(h, uid, map_id=LAKE, course_id="crs_lake_loop"):
-    return h.join(map_id, course_id, LAKE_M, uid, f"닉{uid}")
+def join(h, uid, map_id=MAP_A, course_id="crs_test_a"):
+    return h.join(map_id, course_id, COURSE_A_M, uid, f"닉{uid}")
 
 
 def placed(h, uid, d=0.0, v=0.0, running=False, **kw):
@@ -54,8 +54,8 @@ def placed(h, uid, d=0.0, v=0.0, running=False, **kw):
 
 def test_runner_is_hidden_until_first_state(h):
     a, wa = placed(h, "a", 10.0)
-    assert wa["type"] == "welcome" and wa["you"] == "a" and wa["runners"] == [] and wa["courseLengthM"] == LAKE_M
-    b, wb = join(h, "b")                     # 섬을 불러오는 중(아직 state 없음)
+    assert wa["type"] == "welcome" and wa["you"] == "a" and wa["runners"] == [] and wa["courseLengthM"] == COURSE_A_M
+    b, wb = join(h, "b")                     # 맵을 불러오는 중(아직 state 없음)
     assert [r["userId"] for r in wb["runners"]] == ["a"] and wb["runners"][0]["nickname"] == "닉a"
     assert h.drain(a) == [] and h.states(a)["runners"] == [], "첫 state 전엔 안 보임(시작점 0m에 나타나지 않게)"
     assert h.update(b, 4000.0, 9.0, False)
@@ -69,7 +69,7 @@ def test_runner_is_hidden_until_first_state(h):
 def test_state_is_wrapped_clamped_and_hidden_from_self(h):
     a, _ = placed(h, "a")
     b, _ = placed(h, "b")
-    assert h.update(a, LAKE_M + 10.5, 45.0, True)
+    assert h.update(a, COURSE_A_M + 10.5, 45.0, True)
     assert no_at(h.states(b)["runners"]) == [{"userId": "a", "d": 10.5, "v": 30.0, "running": True}]
     assert [r["userId"] for r in h.states(a)["runners"]] == ["b"]
     assert not h.update(a, math.nan, 1.0, True) and not h.update(a, 1.0, "9", True) and not h.update(a, True, 1.0, True)
@@ -139,7 +139,7 @@ def test_moving_to_another_map_leaves_the_old_room(h):
     a, _ = placed(h, "a")
     b, _ = placed(h, "b")
     h.drain(b)
-    join(h, "a", "map_crs_island_tour", "crs_island_tour")
+    join(h, "a", "map_crs_test_d", "crs_test_d")
     assert a.replaced and h.drain(b) == [{"type": "left", "userId": "a"}]
     assert h.states(a) is None
     assert h.present_user_ids() == {"a", "b"}
@@ -147,7 +147,7 @@ def test_moving_to_another_map_leaves_the_old_room(h):
 
 def test_wake_is_called_for_events(h):
     woken = []
-    a, _ = h.join(LAKE, "crs_lake_loop", LAKE_M, "a", "a", wake=lambda: woken.append(1))
+    a, _ = h.join(MAP_A, "crs_test_a", COURSE_A_M, "a", "a", wake=lambda: woken.append(1))
     h.update(a, 0.0, 0.0, False)
     placed(h, "b")
     assert woken == [1]
@@ -159,8 +159,8 @@ def test_running_positions_for_entry(h):
     c, _ = placed(h, "c", 300.0, 9.0, True)
     join(h, "d")
     h.leave(c)                                       # 끊김(곧 빠질 수 있음) → 뺌
-    assert h.running_positions("crs_lake_loop") == [100.0]
-    assert h.running_positions("crs_lake_loop", except_user="a") == []
+    assert h.running_positions("crs_test_a") == [100.0]
+    assert h.running_positions("crs_test_a", except_user="a") == []
 
 
 
@@ -207,7 +207,7 @@ def bots_of(msgs):
 
 def test_bots_appear_when_someone_starts_running(hb):
     a, wa = join(hb, "a")
-    assert wa["runners"] == [] and hb.states(a)["runners"] == [], "섬에 나타나기 전엔 봇도 없음(놓을 기준이 없음)"
+    assert wa["runners"] == [] and hb.states(a)["runners"] == [], "맵에 나타나기 전엔 봇도 없음(놓을 기준이 없음)"
     hb.update(a, 1000.0, 0.0, False)
     assert hb.drain(a) == [], "러닝 설정·카운트다운 중(서 있음)엔 아직 없음: 그 사이 봇이 멀리 가 버리지 않게"
     hb.clock.t += 90
@@ -233,18 +233,18 @@ def test_bots_are_in_the_same_place_for_everyone(hb):
 
 
 def test_bot_position_wraps_around_the_lap(hb):
-    a, _ = placed(hb, "a", LAKE_M - 10.0, 9.0, True)
+    a, _ = placed(hb, "a", COURSE_A_M - 10.0, 9.0, True)
     first = [r for r in hb.states(a)["runners"] if r["userId"] == "bot_1"][0]
     assert first["d"] == 15.0  # 6661 + 25 → 바퀴를 넘어 15m
     hb.clock.t += 3600 * 2  # 2시간 = 18 km
     first = [r for r in hb.states(a)["runners"] if r["userId"] == "bot_1"][0]
-    assert 0.0 <= first["d"] < LAKE_M
+    assert 0.0 <= first["d"] < COURSE_A_M
 
 
 def test_a_bot_makes_room_for_a_person_and_comes_back(hb):
     a, _ = placed(hb, "a", 1000.0, 9.0, True)
     hb.drain(a)
-    b, wb = join(hb, "b")  # 섬을 불러오는 중이어도 자리는 차지
+    b, wb = join(hb, "b")  # 맵을 불러오는 중이어도 자리는 차지
     assert hb.drain(a) == [{"type": "left", "userId": "bot_4"}], "사람에게서 가장 먼 봇(1145m)부터 빠짐"
     assert hb.drain(b) == [] and [r["userId"] for r in wb["runners"]] == ["a", "bot_1", "bot_2", "bot_3", "bot_5"]
     hb.leave(b, intentional=True)
@@ -286,7 +286,7 @@ def test_six_people_means_no_bots(hb):
 def test_bots_are_not_people(hb):
     a, _ = placed(hb, "a", 100.0, 9.0, True)
     assert hb.present_user_ids() == {"a"}, "인원(지금 N명)엔 사람만"
-    assert hb.running_positions("crs_lake_loop", except_user="a") == [], "입장 위치는 사람만 기준"
+    assert hb.running_positions("crs_test_a", except_user="a") == [], "입장 위치는 사람만 기준"
 
 
 def test_bots_go_with_the_room(hb):
@@ -354,7 +354,7 @@ def test_bad_or_missing_token_is_closed(db_client, runner):
 
 def test_token_for_a_map_you_left_is_closed(db_client, runner):
     headers, lake = runner("k_1")
-    data(enter(db_client, headers, "crs_island_tour"))  # 자리를 옮김
+    data(enter(db_client, headers, "crs_test_d"))  # 자리를 옮김
     with connect(db_client, lake) as ws:
         assert closed_with(ws) == rt.CLOSE_NOT_IN_MAP
 
@@ -364,7 +364,7 @@ def test_two_runners_see_each_other(db_client, runner):
     _, eb = runner("k_2")
     with connect(db_client, ea) as wa:
         w = recv(wa, "welcome")
-        assert w["runners"] == [] and w["courseLengthM"] == LAKE_M and w["mapInstanceId"] == LAKE
+        assert w["runners"] == [] and w["courseLengthM"] == COURSE_A_M and w["mapInstanceId"] == MAP_A
         state(wa, 50.0)
         with connect(db_client, eb) as wb:
             wb_welcome = recv(wb, "welcome")
@@ -389,7 +389,7 @@ def test_two_runners_see_each_other(db_client, runner):
         # B가 끊겨도 30초 동안은 left 없음 → 바로 다시 붙으면 그대로 이어짐
         with connect(db_client, eb) as wb:
             assert [r["nickname"] for r in recv(wb, "welcome")["runners"]] == ["러너1"]
-        assert data(db_client.get("/v1/courses/crs_lake_loop", headers=signup(db_client, "k_9")))["runnersNow"] == 2
+        assert data(db_client.get("/v1/courses/crs_test_a", headers=signup(db_client, "k_9")))["runnersNow"] == 2
 
 
 def test_runners_carry_level(db_client, db, runner):
@@ -437,7 +437,7 @@ def test_leave_frees_the_seat_right_away(db_client, runner, db):  # noqa: F811
     """leave로 나가면 "지금 N명"에서 바로 빠짐(입장 2분이 안 지났어도)."""
     hb, eb = runner("k_2")
     viewer = signup(db_client, "k_9")
-    count = lambda: data(db_client.get("/v1/courses/crs_lake_loop", headers=viewer))["runnersNow"]  # noqa: E731
+    count = lambda: data(db_client.get("/v1/courses/crs_test_a", headers=viewer))["runnersNow"]  # noqa: E731
     with connect(db_client, eb) as wb:
         recv(wb, "welcome")
         state(wb)
@@ -457,10 +457,10 @@ def test_freeing_a_seat_keeps_a_newer_entry(db_client, runner, db, test_db):  # 
     db.execute(CourseEntry.__table__.update().where(CourseEntry.user_id == uid)
                .values(entered_at=old_at + timedelta(seconds=5)))  # 다시 입장(입장 시각이 바뀜)
     db.commit()
-    rt._free_seat(test_db.Session, uid, "crs_lake_loop", old_at)
+    rt._free_seat(test_db.Session, uid, "crs_test_a", old_at)
     db.expire_all()
     assert db.get(CourseEntry, uid) is not None
-    rt._free_seat(test_db.Session, uid, "crs_island_tour", old_at + timedelta(seconds=5))  # 다른 코스 자리도 안 지움
+    rt._free_seat(test_db.Session, uid, "crs_test_d", old_at + timedelta(seconds=5))  # 다른 코스 자리도 안 지움
     db.expire_all()
     assert db.get(CourseEntry, uid) is not None
 
@@ -517,7 +517,7 @@ def test_entry_lands_behind_a_running_runner(db_client, runner):
         recv(wa, "pong")  # 앞의 state가 처리됨(메시지는 순서대로)
         for i in range(5):
             _, eb = runner(f"k_{2 + i}")
-            behind = (10.0 - eb["entryPositionM"]) % LAKE_M
+            behind = (10.0 - eb["entryPositionM"]) % COURSE_A_M
             assert 20.0 <= behind <= 40.0, eb["entryPositionM"]
 
 
@@ -532,4 +532,4 @@ def test_bots_over_websocket(db_client, runner, monkeypatch):
         assert bot["bot"] is True and bot["nickname"] == "페이스 6:40" and bot["userId"] == "bot_1"
         s = recv(wa, "states")
         assert [r["userId"] for r in s["runners"]] == ["bot_1"] and s["runners"][0]["bot"] is True
-        assert data(db_client.get("/v1/courses/crs_lake_loop", headers=signup(db_client, "k_9")))["runnersNow"] == 1
+        assert data(db_client.get("/v1/courses/crs_test_a", headers=signup(db_client, "k_9")))["runnersNow"] == 1

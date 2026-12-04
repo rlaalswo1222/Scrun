@@ -22,9 +22,9 @@ CALLS = [
     ("PUT", "/v1/users/me/weekly-goal", {"targetCount": 4}, 200),
     ("GET", "/v1/home", None, 200),
     ("GET", "/v1/courses", None, 200),
-    ("GET", "/v1/courses/crs_lake_loop", None, 200),
-    ("POST", "/v1/courses/crs_lake_loop/entries", None, 201),
-    ("POST", "/v1/runs", {"clientRunId": "c1", "mapInstanceId": "map_crs_lake_loop", "goal": {"type": "DISTANCE", "value": 3000},
+    ("GET", "/v1/courses/crs_space_loop", None, 200),
+    ("POST", "/v1/courses/crs_space_loop/entries", None, 201),
+    ("POST", "/v1/runs", {"clientRunId": "c1", "mapInstanceId": "map_crs_space_loop", "goal": {"type": "DISTANCE", "value": 3000},
                           "startedAt": "2026-11-06T10:00:00Z"}, 201),
     ("GET", "/v1/runs?month=2026-11", None, 200),
     ("GET", "/v1/runs/active", None, 200),
@@ -45,7 +45,7 @@ CALLS = [
     ("GET", "/v1/friends/running", None, 200),
     ("GET", "/v1/friends/usr_f1", None, 200),
     ("DELETE", "/v1/friends/usr_f1", None, 204),
-    ("POST", "/v1/friends/usr_f1/run-together", {"courseId": "crs_lake_loop"}, 201),
+    ("POST", "/v1/friends/usr_f1/run-together", {"courseId": "crs_space_loop"}, 201),
     ("GET", "/v1/feed", None, 200),
     ("POST", "/v1/events", {"events": [{"name": "APP_OPEN", "occurredAt": "2026-11-06T09:00:00Z"}]}, 204),
 ]
@@ -96,7 +96,7 @@ REAL = {
 
 
 def real_key(method: str, path: str) -> Optional[tuple[str, str]]:
-    """실제 주소(/v1/courses/crs_lake_loop?x=1)가 진짜 API면 REAL의 (동작, 주소 틀)을, 아니면 None.
+    """실제 주소(/v1/courses/crs_space_loop?x=1)가 진짜 API면 REAL의 (동작, 주소 틀)을, 아니면 None.
     똑같은 주소가 먼저(/v1/users/me가 /v1/users/{userId}보다), 그다음 {..} 자리를 채운 틀을 이름순으로."""
     path = path.split("?")[0]
     if (method, path) in REAL:

@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from app.db.models import CourseEntry, Run, RunGhost, RunSample
 from tests.helpers import data, fail, run_together, signup
 
-LAKE = "map_crs_lake_loop"
+MAP_A = "map_crs_test_a"
 
 
 def iso(dt: datetime) -> str:
@@ -25,7 +25,7 @@ def db(test_db):
     s.close()
 
 
-def enter(client, db, headers, course="crs_lake_loop"):
+def enter(client, db, headers, course="crs_test_a"):
     """보정을 올리고 맵에 들어감(시작은 마지막으로 들어간 맵이어야 함). 입장 시각은 1시간 전으로 돌려
     테스트가 지난 시각으로 시작할 수 있게(시작은 입장 뒤여야 함)."""
     r = client.put("/v1/users/me/calibration", headers=headers,
@@ -44,7 +44,7 @@ def me(db_client, db):
 
 
 def start(client, headers, cid="c1", started=None, goal=None, **extra):
-    body = {"clientRunId": cid, "mapInstanceId": LAKE, "goal": goal or {"type": "DISTANCE", "value": 3000},
+    body = {"clientRunId": cid, "mapInstanceId": MAP_A, "goal": goal or {"type": "DISTANCE", "value": 3000},
             "startedAt": iso(started or ago(minutes=20)), **extra}
     return client.post("/v1/runs", json=body, headers=headers)
 
@@ -74,7 +74,7 @@ def test_start_saves_active_run_with_my_share_default(db_client, me, db):
     assert datetime.fromisoformat(out["startedAt"].replace("Z", "+00:00")) == started
     row = db.scalar(select(Run).where(Run.id == out["runId"]))
     assert (row.status, row.course_id, row.map_instance_id, row.goal_type, row.goal_value, row.shared) == \
-           ("ACTIVE", "crs_lake_loop", LAKE, "DISTANCE", 3000, False)
+           ("ACTIVE", "crs_test_a", MAP_A, "DISTANCE", 3000, False)
 
 
 def test_same_client_run_id_returns_first_run(db_client, me, db):
@@ -98,7 +98,7 @@ def test_client_run_id_is_per_user(db_client, me, db):
 
 
 def test_start_needs_the_map_i_entered_last(db_client, me, db):
-    enter(db_client, db, me, course="crs_coast_run")  # 다른 코스로 옮김
+    enter(db_client, db, me, course="crs_test_b")  # 다른 코스로 옮김
     r = start(db_client, me)
     fail(r, 400, "VALIDATION_ERROR")
     assert r.json()["error"]["details"]["fields"][0]["field"] == "mapInstanceId"
@@ -122,7 +122,7 @@ def test_goal_none_and_time(db_client, me, db):
 
 def test_start_rejects_future_and_naive_times(db_client, me):
     fail(start(db_client, me, cid="f", started=datetime.now(timezone.utc) + timedelta(hours=1)), 400, "VALIDATION_ERROR")
-    r = db_client.post("/v1/runs", headers=me, json={"clientRunId": "n", "mapInstanceId": LAKE, "goal": {"type": "NONE"},
+    r = db_client.post("/v1/runs", headers=me, json={"clientRunId": "n", "mapInstanceId": MAP_A, "goal": {"type": "NONE"},
                                                      "startedAt": "2026-11-06T10:00:00"})
     fail(r, 400, "VALIDATION_ERROR")
 
@@ -197,7 +197,7 @@ def test_active_shows_latest_unfinished_run_with_samples_so_far(db_client, me):
     samples(db_client, me, run_id, 60, [10.8] * 60)
     out = data(db_client.get("/v1/runs/active", headers=me))
     run = out["run"]
-    assert run["runId"] == run_id and run["verification"] == "PENDING" and run["courseName"] == "노을 호수 한 바퀴"
+    assert run["runId"] == run_id and run["verification"] == "PENDING" and run["courseName"] == "테스트 코스 A"
     assert (run["distanceM"], run["durationS"]) == (330, 120)  # 9 km/h 60초 150m + 10.8 km/h 60초 180m
     until = datetime.fromisoformat(out["recoverableUntil"].replace("Z", "+00:00"))
     assert timedelta(hours=23, minutes=59) < until - datetime.now(timezone.utc) <= timedelta(hours=24)
@@ -235,7 +235,7 @@ def test_finish_moves_to_pending_with_sensor_values(db_client, me, db):
     out = data(finish(db_client, me, run_id, distance=3120, duration=1080))
     assert (out["runId"], out["verification"], out["distanceM"], out["durationS"], out["avgPaceSPerKm"]) == \
            (run_id, "PENDING", 3120, 1080, 346)
-    assert out["courseId"] == "crs_lake_loop" and out["shared"] is True
+    assert out["courseId"] == "crs_test_a" and out["shared"] is True
     row = db.scalar(select(Run).where(Run.id == run_id))
     assert (row.status, row.sensor_distance_m, row.official_source, row.official_distance_m) == ("PENDING", 3120, "SENSOR", 3120)
 

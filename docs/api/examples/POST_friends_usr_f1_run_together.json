@@ -4,7 +4,7 @@
     "path": "/v1/friends/01JC0Z8H3K6Q2W9EXAMPLE0000/run-together",
     "auth": "Bearer {accessToken}",
     "body": {
-      "courseId": "crs_lake_loop"
+      "courseId": "crs_space_loop"
     }
   },
   "status": 201,
@@ -12,8 +12,8 @@
     "resultType": "SUCCESS",
     "success": {
       "data": {
-        "mapInstanceId": "map_crs_lake_loop",
-        "courseId": "crs_lake_loop",
+        "mapInstanceId": "map_crs_space_loop",
+        "courseId": "crs_space_loop",
         "entryPositionM": 1228.4,
         "realtime": {
           "url": "ws://testserver/v1/realtime",

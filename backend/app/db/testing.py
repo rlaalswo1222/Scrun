@@ -64,6 +64,12 @@ class TestDatabase:
         with self.engine.begin() as conn:
             conn.execute(text("TRUNCATE users CASCADE"))
 
+    def remove_test_courses(self) -> None:
+        """테스트가 넣은 코스(crs_test_로 시작, tests/conftest.py)를 지운다. 예시 만들기가 운영 코스만 보이게.
+        그 코스를 가리키는 기록·자리는 reset(사용자 CASCADE)으로 먼저 지워져 있어야 한다."""
+        with self.engine.begin() as conn:
+            conn.execute(text(r"DELETE FROM courses WHERE id LIKE 'crs\_test\_%'"))
+
     def stop(self) -> None:
         self.app.dependency_overrides.pop(get_db, None)
         self.app.dependency_overrides.pop(get_sessionmaker, None)

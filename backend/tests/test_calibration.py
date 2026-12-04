@@ -56,7 +56,7 @@ def test_로그인_없이는_안_됨(db_client):
 
 def test_보정을_올리면_맵에_들어갈_수_있다(db_client):
     me = signup(db_client, "k_1")
-    fail(db_client.post("/v1/courses/crs_lake_loop/entries", headers=me), 409, "CALIBRATION_REQUIRED")
+    fail(db_client.post("/v1/courses/crs_test_a/entries", headers=me), 409, "CALIBRATION_REQUIRED")
     db_client.put(URL, json=upload(), headers=me)
-    r = db_client.post("/v1/courses/crs_lake_loop/entries", headers=me)
+    r = db_client.post("/v1/courses/crs_test_a/entries", headers=me)
     assert r.status_code == 201, r.text
