@@ -9,9 +9,13 @@ namespace Scrun.App
     // 주간 목표 리마인더(BL-46, 계획 0079)는 이 기기 스위치(WeeklyReminder). 켤 때 알림 권한이 없으면 묻고, 거부했으면 iOS 설정으로.
     // 아직 없는 것(정할 것 1 나): "친구가 달릴 때"(서버 푸시)·공동 맵 인증 마크 보이기(API 없음)는 잠긴 스위치 + "준비 중". 계정 삭제는 계획 0058(확인 시트 → DELETE /users/me).
     // 개발 빌드면 맨 아래 "네이티브 점검"(예전 마이 자리에서 옮김)
+    // 데이터 묶음 끝 "앱 버전", 그 아래 "개발자" 묶음(달리기 화면 시연용·개발용, 계획 0102. 출시 빌드는 버전 줄 7번 뒤에 보임)
     public sealed class SettingsScreen : AppScreen
     {
-        VisualElement content, feedSwitch, reminderSwitch;
+        VisualElement content, feedSwitch, reminderSwitch, devSection, hudSwitch;
+        readonly TapUnlock versionTaps = new TapUnlock();
+        internal const string HudDevTitle = "개발용 달리기 화면";
+        internal const string HudDevSub = "달릴 때 위에 정확한 속도·연결 상태를 보여요";
         Label headphones;
         UserSettings settings;
         List<Agreement> agreements;
@@ -54,7 +58,22 @@ namespace Scrun.App
             // 확정 11/06(BL-40 ①): OCR 직후 폐기. 개발 빌드 아이폰은 보낸 사진을 이 폰 앱 폴더에 남김(계획 0085) → 그대로 보여 줌
             data.Add(MyParts.Row("계기판 사진", null, VerifyPhotoLog.Enabled ? "개발 빌드: 폰에 남김" : "인증 직후 삭제", null, chevron: false));
             data.Add(MyParts.Row("약관·개인정보처리방침", null, null, OpenTerms));
+            // 앱 버전(출시 앱 기본 정보). 출시 빌드에서 7번 누르면 아래 개발자 묶음이 나타남(계획 0102)
+            var version = MyParts.Row("앱 버전", null, Application.version, TapVersion, chevron: false);
+            version.name = "app-version";
+            data.Add(version);
             MyParts.MarkLast(data);
+
+            // 개발자(계획 0102): 달리기 화면 시연용·개발용. 개발 빌드는 늘, 출시 빌드는 버전 7번 뒤에 보임
+            devSection = new VisualElement { name = "dev-section" };
+            content.Add(devSection);
+            var devGroup = MyParts.Group(devSection, "개발자");
+            var hud = MyParts.SwitchRow(HudDevTitle, HudDevSub, HudMode.Dev, SetHudDev);
+            hud.name = "hud-dev";
+            hudSwitch = hud.Q<VisualElement>("switch");
+            devGroup.Add(hud);
+            MyParts.MarkLast(devGroup);
+            devSection.SetVisible(HudMode.GroupShown);
 
             var foot = new VisualElement();
             foot.AddToClassList("my-foot");
@@ -77,6 +96,21 @@ namespace Scrun.App
                 remind.AddToClassList("link-button");
                 content.Add(remind);
             }
+        }
+
+        internal void SetHudDev(bool on)
+        {
+            HudMode.SetDev(on);
+            MyParts.SetSwitch(hudSwitch, on);
+        }
+
+        // 출시 빌드: 7번째 누름에서 개발자 묶음을 보이고 기억(개발 빌드는 이미 보여서 세지 않음)
+        internal void TapVersion()
+        {
+            if (HudMode.GroupShown) return;
+            if (!versionTaps.Tap(Time.unscaledTime)) return;
+            HudMode.UnlockGroup();
+            devSection.SetVisible(true);
         }
 
         // 이어폰 상태는 구독하는 동안에만 정확(IHeadphones 주석) → 보이는 동안만 구독

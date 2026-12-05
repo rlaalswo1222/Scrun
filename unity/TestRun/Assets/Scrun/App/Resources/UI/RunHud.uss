@@ -161,24 +161,12 @@
     align-items: center;
 }
 
-/* 둘째 줄 속도(계획 0100): 나보다 빠름 ▲ 주황, 느림 ▼ 회청, 멈춤 회색 */
+/* 둘째 줄 속도(계획 0100): 흰색 한 가지, 나보다 빠르면 ▲ 느리면 ▼(계획 0103에서 색 바꾸기는 뺌) */
 .course .hud-tag-speed {
     padding: 0;
     margin: 1px 0 0 0;
     font-size: 10px;
     color: var(--color-on-color);
-}
-
-.course .hud-tag-speed--up {
-    color: var(--color-warn);
-}
-
-.course .hud-tag-speed--down {
-    color: var(--color-muted);
-}
-
-.course .hud-tag-speed--stop {
-    color: rgba(255, 255, 255, 0.7);
 }
 
 /* 끊겨 흐린 동안엔 속도를 못 믿어 숨김 */
@@ -229,6 +217,8 @@
     color: var(--color-success);
     background-color: var(--color-success-soft);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+    border-width: 1px; /* Lv.6 금색 테와 칩 크기를 맞춤(다른 레벨은 투명) */
+    border-color: rgba(0, 0, 0, 0);
 }
 
 .course .hud-tag-name {
@@ -244,6 +234,21 @@
     color: var(--color-text);
     background-color: var(--color-lime);
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+    border-width: 1px; /* Lv.6 금색 테와 칩 크기를 맞춤(다른 레벨은 투명) */
+    border-color: rgba(0, 0, 0, 0);
+}
+
+/* 레벨 칩 색(계획 0103): 그 레벨 러닝복 색(계획 0067). 이름표 칩·러너 카드 칩 둘 다. 위 두 규칙보다 뒤에 둬야 이김 */
+.course .hud-lv--1 { background-color: rgb(138, 155, 181); color: var(--color-night); }   /* 기본: 회청 */
+.course .hud-lv--2 { background-color: var(--color-primary); color: var(--color-on-color); } /* 기능성: 브랜드 파랑 */
+.course .hud-lv--3 { background-color: rgb(255, 107, 94); color: var(--color-on-color); } /* 스포츠: 코랄 레드 */
+.course .hud-lv--4 { background-color: rgb(154, 107, 255); color: var(--color-on-color); } /* 퍼포먼스: 보라 */
+.course .hud-lv--5 { background-color: rgb(168, 232, 60); color: var(--color-night); }    /* 레이스: 라임(파랑 싱글렛은 Lv.2와 겹쳐 신발 색) */
+/* 엘리트: 검정 + 금색. 친구 밑줄 노랑과 헷갈리지 않게 칩을 금색으로 채우지 않음 */
+.course .hud-lv--6 {
+    background-color: rgb(20, 22, 28);
+    color: rgb(242, 193, 78);
+    border-color: rgb(242, 193, 78);
 }
 
 .course .hud-card-sub {

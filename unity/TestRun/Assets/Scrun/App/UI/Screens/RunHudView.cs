@@ -24,6 +24,7 @@ namespace Scrun.App
         readonly RunnerTagsView tagsView; // 이름표·러너 카드(BL-22)
         readonly List<MinimapRunner> mapRunners = new List<MinimapRunner>();
         readonly Queue<string> toasts = new Queue<string>();
+        readonly bool showDev = HudMode.Dev; // 개발 상자(계획 0102: 설정의 시연용·개발용, 달리기를 시작할 때 정함)
         readonly RunMoments moments; // 구간 알림(D-24·D-25, 계획 0041)
         string moment;               // 다음에 띄울 구간 알림(들어옴·나감보다 먼저)
         readonly List<(string, float)> others = new List<(string, float)>();
@@ -78,8 +79,8 @@ namespace Scrun.App
             minimap.style.flexGrow = 1;
             Q<VisualElement>("hud-map").Add(minimap);
             tagsView = new RunnerTagsView(root, together);
-            dev.SetVisible(Debug.isDebugBuild);
-            if (Debug.isDebugBuild) dev.Add(MarkButton(() => MarkTapped?.Invoke()));
+            dev.SetVisible(showDev);
+            if (HudMode.MarkButtonShown(showDev)) dev.Add(MarkButton(() => MarkTapped?.Invoke()));
             toast.SetVisible(false);
             net.SetVisible(false);
 
@@ -210,7 +211,7 @@ namespace Scrun.App
             bool stale = together != null && OthersStale(together.Status);
             gaps.EnableInClassList("hud-dimmed", stale);
 
-            if (Debug.isDebugBuild)
+            if (showDev)
             {
                 double? rtt = together?.RoundTripMs;
                 // 11/27 민재: 아래 작은 글씨라 달리며 안 보임 → 위(미니맵 옆) 상자, 속도는 크게

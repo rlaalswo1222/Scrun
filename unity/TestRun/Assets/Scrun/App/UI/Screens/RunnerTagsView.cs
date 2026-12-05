@@ -9,7 +9,8 @@ namespace Scrun.App
     // 이름표 위치는 섬이 매 프레임 RunLink.Heads에 넣고(화면 픽셀), 여기서 HUD 층에 붙여 누를 수 있게 한다.
     // 이름표 둘째 줄에 속도 "약 9 km/h ▲"(계획 0100, 사람만. 1 km/h 어림은 계획 0101).
     // 카드: 이름·나와의 간격·속도(사람만)·이번 러닝 거리·닫기(Figma "누적 거리"는 전체 누적으로 읽혀서 바꿈, 상준 확인). 봇은 간격만. 친구면 "친구" 배지(계획 0044, FriendDirectory).
-    // 레벨: 카드 머리와 이름표에 "Lv.N" 칩(계획 0059, 서버가 입장 때 보낸 값). 인증 마크는 안 보임(Figma D-12 "레벨 배지·간격·누적 거리만")
+    // 속도 줄은 흰색 한 가지(계획 0103: 빠름·느림 색 바꾸기는 뺌, ▲▼만 남김).
+    // 레벨: 카드 머리와 이름표에 "Lv.N" 칩(계획 0059, 서버가 입장 때 보낸 값), 색은 그 레벨 러닝복 색(계획 0103, USS hud-lv--1–6). 인증 마크는 안 보임(Figma D-12 "레벨 배지·간격·누적 거리만")
     public sealed class RunnerTagsView
     {
         public const string BotSubtitle = "일정한 페이스로 함께 달리는 페이스메이커예요"; // 임시 문구(상준)
@@ -37,7 +38,6 @@ namespace Scrun.App
             public bool LevelSet;
             public bool SpeedDrawn;           // 속도 줄을 한 번이라도 그렸는지
             public int? DrawnKmh, DrawnMine;  // 그때 쓴 상대·내 어림 속도(둘 중 하나라도 바뀌면 다시 그림 → ▲▼가 내 카드 숫자와 같은 순간에 바뀜)
-            public SpeedTrend? ShownTrend;
         }
 
         string openId;
@@ -222,6 +222,7 @@ namespace Scrun.App
                     string text = LevelText(r);
                     tp.Level.text = text ?? "";
                     tp.Level.SetVisible(text != null);
+                    SetLevelColor(tp.Level, r);
                 }
                 int? theirs = speeds.TryGetValue(r.UserId, out var sp) ? sp.Kmh : null;
                 if (!tp.SpeedDrawn || theirs != tp.DrawnKmh || myKmh != tp.DrawnMine)
@@ -229,15 +230,7 @@ namespace Scrun.App
                     tp.SpeedDrawn = true;
                     tp.DrawnKmh = theirs;
                     tp.DrawnMine = myKmh;
-                    var (text, trend) = SpeedText(theirs, myKmh);
-                    tp.Speed.text = text;
-                    if (trend != tp.ShownTrend)
-                    {
-                        tp.ShownTrend = trend;
-                        tp.Speed.EnableInClassList("hud-tag-speed--up", trend == SpeedTrend.Faster);
-                        tp.Speed.EnableInClassList("hud-tag-speed--down", trend == SpeedTrend.Slower);
-                        tp.Speed.EnableInClassList("hud-tag-speed--stop", trend == SpeedTrend.Stopped);
-                    }
+                    tp.Speed.text = SpeedText(theirs, myKmh);
                 }
             }
             return tag;
@@ -246,18 +239,26 @@ namespace Scrun.App
         // "Lv.2". 봇·레벨 모름(옛 서버)은 null(칩 숨김)
         public static string LevelText(RemoteRunner r) => r.IsBot || r.Level is not int lv ? null : MyText.Level(lv);
 
-        public enum SpeedTrend { Same, Faster, Slower, Stopped }
+        // 레벨 칩 색(계획 0103): 그 레벨 러닝복 색. 러닝복은 6벌이라 Lv.7 이상은 엘리트(6) 색. 모르면 색 클래스 없음(칩도 숨김)
+        public static int? LevelColor(int? level) => level is int lv ? Math.Max(1, Math.Min(MyText.LevelStartKm.Length, lv)) : (int?)null;
+
+        // 이름표 칩·카드 칩 같이. 봇은 칩이 없으니(LevelText) 색도 없음
+        static void SetLevelColor(VisualElement chip, RemoteRunner r)
+        {
+            int? c = LevelColor(r.IsBot ? null : r.Level);
+            for (int i = 1; i <= MyText.LevelStartKm.Length; i++) chip.EnableInClassList("hud-lv--" + i, c == i);
+        }
 
         // 이름표 둘째 줄(계획 0100·0101): "약 10 km/h ▲"(나보다 빠름), "약 8 km/h ▼"(느림), "약 9 km/h"(같음), "멈춤".
         // 둘 다 화면에 보이는 정수(ApproxSpeed)끼리 비교: 숫자가 같으면 화살표 없고, 다르면 늘 화살표. 내가 멈췄으면(null) 0으로 보고 달리는 사람은 ▲
-        public static (string text, SpeedTrend trend) SpeedText(int? theirKmh, int? myKmh)
+        public static string SpeedText(int? theirKmh, int? myKmh)
         {
-            if (theirKmh is not int theirs) return (ApproxSpeed.StoppedText, SpeedTrend.Stopped);
+            if (theirKmh is not int theirs) return ApproxSpeed.StoppedText;
             int mine = myKmh ?? 0;
             string text = ApproxSpeed.Text(theirs);
-            if (theirs > mine) return (text + " ▲", SpeedTrend.Faster);
-            if (theirs < mine) return (text + " ▼", SpeedTrend.Slower);
-            return (text, SpeedTrend.Same);
+            if (theirs > mine) return text + " ▲";
+            if (theirs < mine) return text + " ▼";
+            return text;
         }
 
         public void Open(string userId)
@@ -285,6 +286,7 @@ namespace Scrun.App
             string level = LevelText(r);
             cardLevel.text = level ?? "";
             cardLevel.SetVisible(level != null);
+            SetLevelColor(cardLevel, r);
             cardSub.text = sub ?? "";
             cardSub.SetVisible(sub != null);
             cardGap.text = gap;

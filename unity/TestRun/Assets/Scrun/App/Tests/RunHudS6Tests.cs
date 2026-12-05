@@ -177,11 +177,22 @@ namespace Scrun.App.Tests
         [Test]
         public void TagSpeedComparesShownNumbers()
         {
-            Assert.AreEqual(("약 10 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(10, 9));
-            Assert.AreEqual(("약 8 km/h ▼", RunnerTagsView.SpeedTrend.Slower), RunnerTagsView.SpeedText(8, 9));
-            Assert.AreEqual(("약 9 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9, 9));
-            Assert.AreEqual(("약 9 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9, null), "내가 멈췄으면 달리는 사람은 ▲");
-            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(null, 9));
+            Assert.AreEqual("약 10 km/h ▲", RunnerTagsView.SpeedText(10, 9));
+            Assert.AreEqual("약 8 km/h ▼", RunnerTagsView.SpeedText(8, 9));
+            Assert.AreEqual("약 9 km/h", RunnerTagsView.SpeedText(9, 9));
+            Assert.AreEqual("약 9 km/h ▲", RunnerTagsView.SpeedText(9, null), "내가 멈췄으면 달리는 사람은 ▲");
+            Assert.AreEqual("멈춤", RunnerTagsView.SpeedText(null, 9));
+        }
+
+        // 계획 0103: 레벨 칩 색 = 러닝복 단계(6벌), 넘으면 엘리트, 모르면 없음
+        [Test]
+        public void LevelChipColorFollowsOutfitStage()
+        {
+            Assert.AreEqual(1, RunnerTagsView.LevelColor(1));
+            Assert.AreEqual(4, RunnerTagsView.LevelColor(4));
+            Assert.AreEqual(6, RunnerTagsView.LevelColor(9), "Lv.7 이상은 엘리트 색");
+            Assert.AreEqual(1, RunnerTagsView.LevelColor(0), "이상한 값은 Lv.1");
+            Assert.IsNull(RunnerTagsView.LevelColor(null));
         }
 
         [Test]
