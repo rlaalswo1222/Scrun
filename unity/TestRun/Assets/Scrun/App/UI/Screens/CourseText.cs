@@ -25,11 +25,8 @@ namespace Scrun.App
         public static string Initial(string name) =>
             string.IsNullOrEmpty(name) ? "" : StringInfo.GetNextTextElement(name);
 
-        // 코스 카드·맵 윗줄: "한 바퀴 6.7km"
+        // 코스 카드: "한 바퀴 6.7km". 달리는 맵 윗줄의 "한 바퀴 3.0km · 우주 루프"는 12/06 민재 결정으로 뺌(계획 0104)
         public static string Lap(int meters) => "한 바퀴 " + Km(meters);
-
-        // 맵 윗줄(D-10 자리): "한 바퀴 6.7km · 호수 한 바퀴"
-        public static string MapLabel(int meters, string name) => $"{Lap(meters)} · {name}";
 
         // 상세 "코스 길이" 칸 숫자(단위 km는 옆 글자): "6.7"
         public static string KmNumber(int meters) => Km(meters).Replace("km", "");

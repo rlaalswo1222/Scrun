@@ -30,7 +30,6 @@
         </ui:VisualElement>
 
         <ui:VisualElement name="map-top" class="map-top" picking-mode="Ignore">
-            <ui:Label name="course-label" class="map-course-label" picking-mode="Ignore" />
             <!-- 달리기 전엔 나가기(X), 달리는 동안엔 멈춤(D-10, 멈춤 모양 클래스는 MapScreen.SetTopButtonPause) → D-17 일시정지(계획 0037) -->
             <ui:Button name="leave" class="map-round-btn">
                 <ui:VisualElement class="map-x-bar" picking-mode="Ignore" />

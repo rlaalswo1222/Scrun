@@ -186,10 +186,9 @@ namespace Scrun.App.Tests
         public void OtherFailuresUseCommonNotice() => Assert.IsNull(CourseText.Failure("RATE_LIMITED"));
 
         [Test]
-        public void LapAndMapLabel()
+        public void LapAndPeopleCount()
         {
             Assert.AreEqual("한 바퀴 6.7km", CourseText.Lap(6671));
-            Assert.AreEqual("한 바퀴 3.0km · 호수 한 바퀴", CourseText.MapLabel(3000, "호수 한 바퀴"));
             Assert.AreEqual("0명", CourseText.PeopleCount(-1));
         }
 

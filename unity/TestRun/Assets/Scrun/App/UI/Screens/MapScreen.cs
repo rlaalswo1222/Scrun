@@ -129,7 +129,6 @@ namespace Scrun.App
             topButton = Q<Button>("leave");
             topButton.clicked += OnTopButton;
             mapTop = Q<VisualElement>("map-top");
-            Q<Label>("course-label").text = CourseText.MapLabel(course.LengthM, course.Name);
             loadingView = Q<VisualElement>("map-loading");
             SafeArea.Bleed(loadingView); // 흐린 하늘을 노치·홈 바 쪽까지(QA 0096 #13). 글자는 가운데 정렬이라 자리 그대로
             progress = Q<VisualElement>("progress");
@@ -525,7 +524,7 @@ namespace Scrun.App
             return v;
         }
 
-        // 패널을 띄우면 윗줄(코스 이름·멈춤 버튼)과 HUD를 숨김(Figma D-17–D-22에 없음, QA 0096 #1·#2). 패널은 이 둘로만 띄우고 닫는다
+        // 패널을 띄우면 윗줄(멈춤 버튼)과 HUD를 숨김(Figma D-17–D-22에 없음, QA 0096 #1·#2). 패널은 이 둘로만 띄우고 닫는다
         // (D-17 ↔ D-18은 RunEndView 안에서 바뀌고 흐림·숨김은 그대로)
         void ShowEnd(Action<RunEndView> show)
         {
