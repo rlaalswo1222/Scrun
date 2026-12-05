@@ -295,8 +295,20 @@
     align-items: flex-end;
 }
 
-.hud-stat--time {
+/* 시간 칸, 계획 0101 셋째 칸 내 속도 "약 9 km/h" */
+.hud-stat--time,
+.hud-stat--speed {
     margin-left: var(--space-4);
+}
+
+/* "약": 숫자(22px)보다 작게, 바닥선이 아니라 숫자 가운데에 맞춤(받침 ㄱ이 바닥선 밑으로 내려와 처져 보였음, 시안 yak_align) */
+.course .hud-approx {
+    align-self: center;
+    font-size: var(--font-size-body-sm);
+    color: var(--color-on-color);
+    margin: 0 3px 0 0;
+    padding: 0;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
 }
 
 .course .hud-big {
