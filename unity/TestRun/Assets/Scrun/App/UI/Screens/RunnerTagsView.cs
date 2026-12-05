@@ -7,7 +7,8 @@ namespace Scrun.App
 {
     // 다른 러너 머리 위 이름표와 러너 정보 카드(BL-22, Figma D-12, 계획 0041 정할 것 5·6).
     // 이름표 위치는 섬이 매 프레임 RunLink.Heads에 넣고(화면 픽셀), 여기서 HUD 층에 붙여 누를 수 있게 한다.
-    // 카드: 이름·나와의 간격·이번 러닝 거리·닫기(Figma "누적 거리"는 전체 누적으로 읽혀서 바꿈, 상준 확인). 봇은 간격만. 친구면 "친구" 배지(계획 0044, FriendDirectory).
+    // 이름표 둘째 줄에 속도 "9.6 km/h ▲"(계획 0100, 사람만).
+    // 카드: 이름·나와의 간격·속도(사람만)·이번 러닝 거리·닫기(Figma "누적 거리"는 전체 누적으로 읽혀서 바꿈, 상준 확인). 봇은 간격만. 친구면 "친구" 배지(계획 0044, FriendDirectory).
     // 레벨: 카드 머리와 이름표에 "Lv.N" 칩(계획 0059, 서버가 입장 때 보낸 값). 인증 마크는 안 보임(Figma D-12 "레벨 배지·간격·누적 거리만")
     public sealed class RunnerTagsView
     {
@@ -15,18 +16,34 @@ namespace Scrun.App
 
         readonly IRunTogether together;
         readonly VisualElement layer, card;
-        readonly Label cardName, cardBadge, cardLevel, cardSub, cardGap, cardDist;
-        readonly VisualElement cardDistRow;
+        readonly Label cardName, cardBadge, cardLevel, cardSub, cardGap, cardDist, cardSpeed;
+        readonly VisualElement cardDistRow, cardSpeedRow;
         readonly Dictionary<string, VisualElement> tags = new Dictionary<string, VisualElement>();
-        readonly Dictionary<string, Label> tagLevels = new Dictionary<string, Label>(); // 사람만(봇은 칩 없음)
-        readonly Dictionary<string, int?> shownLevels = new Dictionary<string, int?>();  // 칩에 쓴 값(매 프레임 글자를 새로 만들지 않게)
+        readonly Dictionary<string, TagParts> parts = new Dictionary<string, TagParts>(); // 사람만(봇은 Lv 칩·속도 줄 없음)
         readonly List<string> gone = new List<string>();
         readonly HashSet<string> present = new HashSet<string>();
         readonly List<Rect> placed = new List<Rect>();
         readonly List<(VisualElement tag, Vector2 at)> pendingTags = new List<(VisualElement, Vector2)>();
         const float StackGap = 2f;
         const int MaxStack = 1; // 겹치면 이만큼만 위로 올리고, 그래도 겹치면 숨김(먼 사람 이름표가 기둥처럼 쌓이지 않게, 12/05)
+        public const float SameKmh = 0.5f;    // 나와 이만큼 넘게 차이 나야 ▲▼(계획 0100)
+        public const float StoppedKmh = RunnerGait.StopKmh; // 이보다 느리면 "멈춤"(아바타가 서 있기로 바뀌는 문턱과 같게)
+        const float SpeedEverySec = 1f;       // 속도 글자는 1초에 한 번만 바꿈(초당 2번 오는 값이 매번 바뀌면 떨려 보임)
+
+        // 사람 이름표 안의 Lv 칩·속도 줄과 지금 쓰여 있는 값(매 프레임 글자를 새로 만들지 않게)
+        sealed class TagParts
+        {
+            public Label Level, Speed;
+            public int? ShownLevel;
+            public bool LevelSet;
+            public string ShownSpeed;
+            public SpeedTrend? ShownTrend;
+            public float NextSpeedAt;
+        }
+
         string openId;
+        bool stale;
+        float nextCardSpeedAt;
         Label ghostTag; // "어제의 나"(계획 0050): 누를 수 없음(카드 없음)
 
         public RunnerTagsView(VisualElement hudRoot, IRunTogether together)
@@ -40,8 +57,10 @@ namespace Scrun.App
             cardSub = hudRoot.Q<Label>("hud-card-sub");
             cardGap = hudRoot.Q<Label>("hud-card-gap");
             cardDist = hudRoot.Q<Label>("hud-card-dist");
+            cardSpeed = hudRoot.Q<Label>("hud-card-speed");
+            cardSpeedRow = hudRoot.Q<VisualElement>("hud-card-speed-row");
             cardDistRow = hudRoot.Q<VisualElement>("hud-card-dist-row");
-            if (layer == null || card == null || cardName == null || cardGap == null || cardDist == null || cardLevel == null)
+            if (layer == null || card == null || cardName == null || cardGap == null || cardDist == null || cardLevel == null || cardSpeed == null || cardSpeedRow == null)
                 throw new InvalidOperationException("RunHud.uxml에 이름표 층·러너 카드가 없음");
             hudRoot.Q<Button>("hud-card-close").clicked += Close;
             card.SetVisible(false);
@@ -52,6 +71,7 @@ namespace Scrun.App
         // 매 프레임(HUD 스케줄). stale: 끊겨서 다른 러너 위치를 못 믿음 → 흐리게(D-16)
         public void Tick(bool stale)
         {
+            this.stale = stale;
             layer.EnableInClassList("hud-dimmed", stale);
             var panel = layer.panel;
             RemoteRunner open = null;
@@ -83,8 +103,7 @@ namespace Scrun.App
             {
                 tags[id].RemoveFromHierarchy();
                 tags.Remove(id);
-                tagLevels.Remove(id);
-                shownLevels.Remove(id);
+                parts.Remove(id);
             }
             if (openId != null)
             {
@@ -147,7 +166,8 @@ namespace Scrun.App
         static void Show(VisualElement e, bool on) =>
             e.style.visibility = on ? Visibility.Visible : Visibility.Hidden;
 
-        // 이름표: 이름 + (레벨을 알면) 작은 Lv 칩(Figma D-12 "하늘보리 · Lv.1"). 레벨은 joined가 겹쳐 늦게 올 수 있어 매번 맞춤
+        // 이름표: 첫 줄 이름 + (레벨을 알면) 작은 Lv 칩(Figma D-12 "하늘보리 · Lv.1"), 둘째 줄 속도 "9.6 km/h ▲"(계획 0100 B안, 사람만).
+        // 레벨은 joined가 겹쳐 늦게 올 수 있어 매번 맞춤. 친구는 밑줄 노랑(미니맵과 같은 색)
         VisualElement TagFor(RemoteRunner r)
         {
             if (!tags.TryGetValue(r.UserId, out var tag))
@@ -156,29 +176,56 @@ namespace Scrun.App
                 tag.AddToClassList("hud-tag");
                 if (r.IsBot) tag.AddToClassList("hud-tag--bot");
                 tag.pickingMode = PickingMode.Position;
+                var row = new VisualElement { pickingMode = PickingMode.Ignore };
+                row.AddToClassList("hud-tag-row");
+                tag.Add(row);
                 var label = new Label(r.DisplayName) { pickingMode = PickingMode.Ignore };
                 label.AddToClassList("hud-tag-name");
-                tag.Add(label);
+                row.Add(label);
                 string id = r.UserId;
                 if (!r.IsBot)
                 {
-                    var lv = new Label { pickingMode = PickingMode.Ignore };
-                    lv.AddToClassList("hud-tag-level");
-                    lv.SetVisible(false);
-                    tag.Add(lv);
-                    tagLevels[id] = lv;
+                    var p = new TagParts
+                    {
+                        Level = new Label { pickingMode = PickingMode.Ignore },
+                        Speed = new Label { pickingMode = PickingMode.Ignore },
+                    };
+                    p.Level.AddToClassList("hud-tag-level");
+                    p.Level.SetVisible(false);
+                    row.Add(p.Level);
+                    p.Speed.AddToClassList("hud-tag-speed");
+                    tag.Add(p.Speed);
+                    parts[id] = p;
                 }
                 tag.RegisterCallback<ClickEvent>(_ => Open(id));
                 layer.Add(tag);
                 tags[id] = tag;
             }
-            if (tagLevels.TryGetValue(r.UserId, out var chip)
-                && (!shownLevels.TryGetValue(r.UserId, out var shown) || shown != r.Level))
+            if (parts.TryGetValue(r.UserId, out var tp))
             {
-                shownLevels[r.UserId] = r.Level;
-                string text = LevelText(r);
-                chip.text = text ?? "";
-                chip.SetVisible(text != null);
+                tag.EnableInClassList("hud-tag--friend", FriendDirectory.Contains(r.UserId));
+                if (!tp.LevelSet || tp.ShownLevel != r.Level)
+                {
+                    tp.LevelSet = true;
+                    tp.ShownLevel = r.Level;
+                    string text = LevelText(r);
+                    tp.Level.text = text ?? "";
+                    tp.Level.SetVisible(text != null);
+                }
+                float t = Time.unscaledTime;
+                if (t >= tp.NextSpeedAt)
+                {
+                    tp.NextSpeedAt = t + SpeedEverySec;
+                    var (text, trend) = SpeedText(r.SpeedKmh, r.Running, RunLink.PlayerSpeedKmh);
+                    if (text != tp.ShownSpeed) tp.Speed.text = tp.ShownSpeed = text;
+                    if (trend != tp.ShownTrend)
+                    {
+                        tp.ShownTrend = trend;
+                        tp.Speed.EnableInClassList("hud-tag-speed--up", trend == SpeedTrend.Faster);
+                        tp.Speed.EnableInClassList("hud-tag-speed--down", trend == SpeedTrend.Slower);
+                        tp.Speed.EnableInClassList("hud-tag-speed--stop", trend == SpeedTrend.Stopped);
+                    }
+                }
             }
             return tag;
         }
@@ -186,9 +233,40 @@ namespace Scrun.App
         // "Lv.2". 봇·레벨 모름(옛 서버)은 null(칩 숨김)
         public static string LevelText(RemoteRunner r) => r.IsBot || r.Level is not int lv ? null : MyText.Level(lv);
 
+        public enum SpeedTrend { Same, Faster, Slower, Stopped }
+
+        // 이름표 둘째 줄(계획 0100): "9.6 km/h ▲"(나보다 SameKmh 넘게 빠름), "8.4 km/h ▼"(느림), "9.1 km/h"(비슷), "멈춤".
+        // 비교는 아바타 속도(달리기 전·멈춤이면 0이라 달리는 사람은 모두 ▲)
+        // ▲▼는 화면에 보이는 0.1 단위 값끼리 비교(9.0일 때 "9.5 ▲"인데 "8.5"는 화살표 없음 같은 어긋남이 없게, 리뷰)
+        public static (string text, SpeedTrend trend) SpeedText(float theirKmh, bool running, float myKmh)
+        {
+            if (IsStopped(theirKmh, running)) return (StoppedText, SpeedTrend.Stopped);
+            double theirs = Tenths(theirKmh), diff = theirs - Tenths(myKmh);
+            string kmh = KmhText(theirs);
+            if (diff > SameKmh + 1e-6) return (kmh + " ▲", SpeedTrend.Faster);
+            if (diff < -SameKmh - 1e-6) return (kmh + " ▼", SpeedTrend.Slower);
+            return (kmh, SpeedTrend.Same);
+        }
+
+        // 카드 "속도" 줄: "9.6 km/h · 6'15"/km", 멈추면 "멈춤"
+        public static string CardSpeedText(float kmh, bool running)
+        {
+            if (IsStopped(kmh, running)) return StoppedText;
+            return KmhText(Tenths(kmh)) + " · " + FriendText.Pace((int)Math.Round(3600.0 / kmh));
+        }
+
+        const string StoppedText = "멈춤";
+
+        static bool IsStopped(float kmh, bool running) => !running || float.IsNaN(kmh) || kmh < StoppedKmh;
+
+        static double Tenths(float kmh) => float.IsNaN(kmh) ? 0 : Math.Round(kmh * 10.0, MidpointRounding.AwayFromZero) / 10.0;
+
+        static string KmhText(double tenths) => tenths.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km/h";
+
         public void Open(string userId)
         {
             openId = userId;
+            nextCardSpeedAt = 0f;
             card.SetVisible(true);
             foreach (var r in together.Runners)
                 if (r.UserId == userId) FillCard(r);
@@ -213,6 +291,14 @@ namespace Scrun.App
             cardSub.text = sub ?? "";
             cardSub.SetVisible(sub != null);
             cardGap.text = gap;
+            // 속도: 봇은 이름이 곧 페이스라 뺌, 끊겨 흐린 동안엔 못 믿어 숨김, 이름표처럼 1초에 한 번만 바꿈
+            cardSpeedRow.SetVisible(!r.IsBot && !stale);
+            float t = Time.unscaledTime;
+            if (!r.IsBot && t >= nextCardSpeedAt)
+            {
+                nextCardSpeedAt = t + SpeedEverySec;
+                cardSpeed.text = CardSpeedText(r.SpeedKmh, r.Running);
+            }
             cardDistRow.SetVisible(dist != null);
             if (dist != null) cardDist.text = dist;
         }

@@ -72,6 +72,10 @@
                 <ui:Label text="나와의 간격" class="hud-card-key" />
                 <ui:Label name="hud-card-gap" class="hud-card-value" />
             </ui:VisualElement>
+            <ui:VisualElement name="hud-card-speed-row" class="hud-card-row">
+                <ui:Label text="속도" class="hud-card-key" />
+                <ui:Label name="hud-card-speed" class="hud-card-value" />
+            </ui:VisualElement>
             <ui:VisualElement name="hud-card-dist-row" class="hud-card-row">
                 <ui:Label text="이번 러닝 거리" class="hud-card-key" />
                 <ui:Label name="hud-card-dist" class="hud-card-value" />

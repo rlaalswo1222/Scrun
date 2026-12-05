@@ -78,7 +78,7 @@
 }
 
 .course .hud-mm-label--friend {
-    color: rgb(255, 201, 61); /* 친구 노랑: LoopMinimap.Friend·.hud-mm-edge--friend와 같은 값 */
+    color: var(--color-friend); /* LoopMinimap.Friend와 같은 값 */
 }
 
 /* 구간 이름·출발·도착 */
@@ -105,7 +105,7 @@
 }
 
 .hud-mm-edge--friend {
-    color: rgb(255, 201, 61);
+    color: var(--color-friend);
 }
 
 .hud-mm-edge-tri {
@@ -120,7 +120,7 @@
 }
 
 .course .hud-mm-edge--friend .hud-mm-edge-text {
-    color: rgb(255, 201, 61);
+    color: var(--color-friend);
 }
 
 /* 이름표 층 */
@@ -134,7 +134,7 @@
 
 .course .hud-tag {
     position: absolute;
-    flex-direction: row; /* 이름 + Lv 칩(계획 0059) */
+    flex-direction: column; /* 첫 줄 이름 + Lv 칩(계획 0059), 둘째 줄 속도(계획 0100) */
     align-items: center;
     translate: -50% -100%;
     font-size: var(--font-size-caption);
@@ -149,6 +149,41 @@
 
 .course .hud-tag--bot {
     border-bottom-color: rgba(255, 255, 255, 0.5);
+}
+
+/* 친구 밑줄은 미니맵 친구 점과 같은 노랑(계획 0100) */
+.course .hud-tag--friend {
+    border-bottom-color: var(--color-friend);
+}
+
+.course .hud-tag-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+/* 둘째 줄 속도(계획 0100): 나보다 빠름 ▲ 주황, 느림 ▼ 회청, 멈춤 회색 */
+.course .hud-tag-speed {
+    padding: 0;
+    margin: 1px 0 0 0;
+    font-size: 10px;
+    color: var(--color-on-color);
+}
+
+.course .hud-tag-speed--up {
+    color: var(--color-warn);
+}
+
+.course .hud-tag-speed--down {
+    color: var(--color-muted);
+}
+
+.course .hud-tag-speed--stop {
+    color: rgba(255, 255, 255, 0.7);
+}
+
+/* 끊겨 흐린 동안엔 속도를 못 믿어 숨김 */
+.course .hud-dimmed .hud-tag-speed {
+    display: none;
 }
 
 /* 러너 정보 카드(D-12) */
