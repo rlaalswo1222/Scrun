@@ -1,6 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <!-- 달리는 중 기본 HUD(가로, D-10 자리, 계획 0027 · BL-12 ②④⑤, BL-21 ⑤).
-         속도·페이스는 보여 주지 않는다(BL-12 ②: 정확한 값은 계기판 인증 결과에서). 미니맵·구간 알림·러너 카드·끊김 흐림은 S6(계획 0041).
+         속도는 1 km/h 어림 "약 9 km/h"만(계획 0101, BL-12 ② 숨김에서 바꿈: 정확한 값은 계기판), 페이스는 안 보임. 미니맵·구간 알림·러너 카드·끊김 흐림은 S6(계획 0041).
          모양은 UI Kit 값으로 먼저 만들고 상준이 Figma D-10·D-11과 맞춰 다듬는다 -->
     <Style src="project://database/Assets/Scrun/App/Resources/UI/Course.uss" />
     <Style src="project://database/Assets/Scrun/App/Resources/UI/RunHud.uss" />
@@ -13,7 +13,7 @@
             <ui:VisualElement name="hud-map" class="hud-map" picking-mode="Ignore" />
         </ui:VisualElement>
 
-        <!-- 오른쪽 아래: 거리·시간·목표 진행(D-10 배치) -->
+        <!-- 오른쪽 아래: 거리·시간·내 속도(계획 0101)·목표 진행(D-10 배치) -->
         <ui:VisualElement class="hud-card hud-stats" picking-mode="Ignore">
             <ui:VisualElement class="hud-row" picking-mode="Ignore">
                 <ui:VisualElement class="hud-stat" picking-mode="Ignore">
@@ -22,6 +22,12 @@
                 </ui:VisualElement>
                 <ui:VisualElement class="hud-stat hud-stat--time" picking-mode="Ignore">
                     <ui:Label name="hud-time" text="00:00" class="hud-big" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <!-- "약"은 작게, 숫자 가운데 높이(바닥선에 두면 작은 한글이 처져 보임), km/h는 바닥선 -->
+                <ui:VisualElement class="hud-stat hud-stat--speed" picking-mode="Ignore">
+                    <ui:Label name="hud-speed-approx" class="hud-approx" picking-mode="Ignore" />
+                    <ui:Label name="hud-speed" text="0" class="hud-big" picking-mode="Ignore" />
+                    <ui:Label text="km/h" class="hud-unit" picking-mode="Ignore" />
                 </ui:VisualElement>
             </ui:VisualElement>
             <ui:VisualElement class="hud-goal-bar" picking-mode="Ignore">

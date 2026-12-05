@@ -7,7 +7,7 @@ namespace Scrun.App
 {
     // 다른 러너 머리 위 이름표와 러너 정보 카드(BL-22, Figma D-12, 계획 0041 정할 것 5·6).
     // 이름표 위치는 섬이 매 프레임 RunLink.Heads에 넣고(화면 픽셀), 여기서 HUD 층에 붙여 누를 수 있게 한다.
-    // 이름표 둘째 줄에 속도 "9.6 km/h ▲"(계획 0100, 사람만).
+    // 이름표 둘째 줄에 속도 "약 9 km/h ▲"(계획 0100, 사람만. 1 km/h 어림은 계획 0101).
     // 카드: 이름·나와의 간격·속도(사람만)·이번 러닝 거리·닫기(Figma "누적 거리"는 전체 누적으로 읽혀서 바꿈, 상준 확인). 봇은 간격만. 친구면 "친구" 배지(계획 0044, FriendDirectory).
     // 레벨: 카드 머리와 이름표에 "Lv.N" 칩(계획 0059, 서버가 입장 때 보낸 값). 인증 마크는 안 보임(Figma D-12 "레벨 배지·간격·누적 거리만")
     public sealed class RunnerTagsView
@@ -26,9 +26,8 @@ namespace Scrun.App
         readonly List<(VisualElement tag, Vector2 at)> pendingTags = new List<(VisualElement, Vector2)>();
         const float StackGap = 2f;
         const int MaxStack = 1; // 겹치면 이만큼만 위로 올리고, 그래도 겹치면 숨김(먼 사람 이름표가 기둥처럼 쌓이지 않게, 12/05)
-        public const float SameKmh = 0.5f;    // 나와 이만큼 넘게 차이 나야 ▲▼(계획 0100)
-        public const float StoppedKmh = RunnerGait.StopKmh; // 이보다 느리면 "멈춤"(아바타가 서 있기로 바뀌는 문턱과 같게)
-        const float SpeedEverySec = 1f;       // 속도 글자는 1초에 한 번만 바꿈(초당 2번 오는 값이 매번 바뀌면 떨려 보임)
+        // 사람마다 보이는 어림 속도(계획 0101). 이름표가 화면 밖이어도 매 프레임 여기서만 갱신하고 이름표·카드는 읽기만(리뷰: 카드가 멈춘 값을 보였음)
+        readonly Dictionary<string, ApproxSpeedTracker> speeds = new Dictionary<string, ApproxSpeedTracker>();
 
         // 사람 이름표 안의 Lv 칩·속도 줄과 지금 쓰여 있는 값(매 프레임 글자를 새로 만들지 않게)
         sealed class TagParts
@@ -36,14 +35,15 @@ namespace Scrun.App
             public Label Level, Speed;
             public int? ShownLevel;
             public bool LevelSet;
-            public string ShownSpeed;
+            public bool SpeedDrawn;           // 속도 줄을 한 번이라도 그렸는지
+            public int? DrawnKmh, DrawnMine;  // 그때 쓴 상대·내 어림 속도(둘 중 하나라도 바뀌면 다시 그림 → ▲▼가 내 카드 숫자와 같은 순간에 바뀜)
             public SpeedTrend? ShownTrend;
-            public float NextSpeedAt;
         }
 
         string openId;
         bool stale;
-        float nextCardSpeedAt;
+        int? myKmh;          // 내 HUD 카드에 보이는 어림 속도(▲▼ 비교 기준, RunHudView가 넘김)
+        string cardSpeedText;
         Label ghostTag; // "어제의 나"(계획 0050): 누를 수 없음(카드 없음)
 
         public RunnerTagsView(VisualElement hudRoot, IRunTogether together)
@@ -68,20 +68,27 @@ namespace Scrun.App
 
         public bool CardOpen => openId != null;
 
-        // 매 프레임(HUD 스케줄). stale: 끊겨서 다른 러너 위치를 못 믿음 → 흐리게(D-16)
-        public void Tick(bool stale)
+        // 매 프레임(HUD 스케줄). stale: 끊겨서 다른 러너 위치를 못 믿음 → 흐리게(D-16). myKmh: 내 카드에 보이는 어림 속도(멈춤 null)
+        public void Tick(bool stale, int? myKmh)
         {
             this.stale = stale;
+            this.myKmh = myKmh;
             layer.EnableInClassList("hud-dimmed", stale);
             var panel = layer.panel;
             RemoteRunner open = null;
             placed.Clear();
             present.Clear();
             pendingTags.Clear();
+            float now = Time.unscaledTime;
             foreach (var r in together?.Runners ?? (IReadOnlyList<RemoteRunner>)Array.Empty<RemoteRunner>())
             {
                 present.Add(r.UserId);
                 if (r.UserId == openId) open = r;
+                if (!r.IsBot)
+                {
+                    if (!speeds.TryGetValue(r.UserId, out var sp)) speeds[r.UserId] = sp = new ApproxSpeedTracker();
+                    sp.Update(r.SpeedKmh, r.Running, now);
+                }
                 if (panel == null || !RunLink.Heads.TryGetValue(r.UserId, out var screen))
                 {
                     if (tags.TryGetValue(r.UserId, out var hidden)) Show(hidden, false);
@@ -105,6 +112,10 @@ namespace Scrun.App
                 tags.Remove(id);
                 parts.Remove(id);
             }
+            gone.Clear();
+            foreach (var id in speeds.Keys)
+                if (!present.Contains(id)) gone.Add(id);
+            foreach (var id in gone) speeds.Remove(id);
             if (openId != null)
             {
                 if (open == null) Close();
@@ -166,7 +177,7 @@ namespace Scrun.App
         static void Show(VisualElement e, bool on) =>
             e.style.visibility = on ? Visibility.Visible : Visibility.Hidden;
 
-        // 이름표: 첫 줄 이름 + (레벨을 알면) 작은 Lv 칩(Figma D-12 "하늘보리 · Lv.1"), 둘째 줄 속도 "9.6 km/h ▲"(계획 0100 B안, 사람만).
+        // 이름표: 첫 줄 이름 + (레벨을 알면) 작은 Lv 칩(Figma D-12 "하늘보리 · Lv.1"), 둘째 줄 속도 "약 9 km/h ▲"(계획 0100 B안·0101, 사람만).
         // 레벨은 joined가 겹쳐 늦게 올 수 있어 매번 맞춤. 친구는 밑줄 노랑(미니맵과 같은 색)
         VisualElement TagFor(RemoteRunner r)
         {
@@ -212,12 +223,14 @@ namespace Scrun.App
                     tp.Level.text = text ?? "";
                     tp.Level.SetVisible(text != null);
                 }
-                float t = Time.unscaledTime;
-                if (t >= tp.NextSpeedAt)
+                int? theirs = speeds.TryGetValue(r.UserId, out var sp) ? sp.Kmh : null;
+                if (!tp.SpeedDrawn || theirs != tp.DrawnKmh || myKmh != tp.DrawnMine)
                 {
-                    tp.NextSpeedAt = t + SpeedEverySec;
-                    var (text, trend) = SpeedText(r.SpeedKmh, r.Running, RunLink.PlayerSpeedKmh);
-                    if (text != tp.ShownSpeed) tp.Speed.text = tp.ShownSpeed = text;
+                    tp.SpeedDrawn = true;
+                    tp.DrawnKmh = theirs;
+                    tp.DrawnMine = myKmh;
+                    var (text, trend) = SpeedText(theirs, myKmh);
+                    tp.Speed.text = text;
                     if (trend != tp.ShownTrend)
                     {
                         tp.ShownTrend = trend;
@@ -235,38 +248,22 @@ namespace Scrun.App
 
         public enum SpeedTrend { Same, Faster, Slower, Stopped }
 
-        // 이름표 둘째 줄(계획 0100): "9.6 km/h ▲"(나보다 SameKmh 넘게 빠름), "8.4 km/h ▼"(느림), "9.1 km/h"(비슷), "멈춤".
-        // 비교는 아바타 속도(달리기 전·멈춤이면 0이라 달리는 사람은 모두 ▲)
-        // ▲▼는 화면에 보이는 0.1 단위 값끼리 비교(9.0일 때 "9.5 ▲"인데 "8.5"는 화살표 없음 같은 어긋남이 없게, 리뷰)
-        public static (string text, SpeedTrend trend) SpeedText(float theirKmh, bool running, float myKmh)
+        // 이름표 둘째 줄(계획 0100·0101): "약 10 km/h ▲"(나보다 빠름), "약 8 km/h ▼"(느림), "약 9 km/h"(같음), "멈춤".
+        // 둘 다 화면에 보이는 정수(ApproxSpeed)끼리 비교: 숫자가 같으면 화살표 없고, 다르면 늘 화살표. 내가 멈췄으면(null) 0으로 보고 달리는 사람은 ▲
+        public static (string text, SpeedTrend trend) SpeedText(int? theirKmh, int? myKmh)
         {
-            if (IsStopped(theirKmh, running)) return (StoppedText, SpeedTrend.Stopped);
-            double theirs = Tenths(theirKmh), diff = theirs - Tenths(myKmh);
-            string kmh = KmhText(theirs);
-            if (diff > SameKmh + 1e-6) return (kmh + " ▲", SpeedTrend.Faster);
-            if (diff < -SameKmh - 1e-6) return (kmh + " ▼", SpeedTrend.Slower);
-            return (kmh, SpeedTrend.Same);
+            if (theirKmh is not int theirs) return (ApproxSpeed.StoppedText, SpeedTrend.Stopped);
+            int mine = myKmh ?? 0;
+            string text = ApproxSpeed.Text(theirs);
+            if (theirs > mine) return (text + " ▲", SpeedTrend.Faster);
+            if (theirs < mine) return (text + " ▼", SpeedTrend.Slower);
+            return (text, SpeedTrend.Same);
         }
-
-        // 카드 "속도" 줄: "9.6 km/h · 6'15"/km", 멈추면 "멈춤"
-        public static string CardSpeedText(float kmh, bool running)
-        {
-            if (IsStopped(kmh, running)) return StoppedText;
-            return KmhText(Tenths(kmh)) + " · " + FriendText.Pace((int)Math.Round(3600.0 / kmh));
-        }
-
-        const string StoppedText = "멈춤";
-
-        static bool IsStopped(float kmh, bool running) => !running || float.IsNaN(kmh) || kmh < StoppedKmh;
-
-        static double Tenths(float kmh) => float.IsNaN(kmh) ? 0 : Math.Round(kmh * 10.0, MidpointRounding.AwayFromZero) / 10.0;
-
-        static string KmhText(double tenths) => tenths.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km/h";
 
         public void Open(string userId)
         {
             openId = userId;
-            nextCardSpeedAt = 0f;
+            cardSpeedText = null;
             card.SetVisible(true);
             foreach (var r in together.Runners)
                 if (r.UserId == userId) FillCard(r);
@@ -291,13 +288,13 @@ namespace Scrun.App
             cardSub.text = sub ?? "";
             cardSub.SetVisible(sub != null);
             cardGap.text = gap;
-            // 속도: 봇은 이름이 곧 페이스라 뺌, 끊겨 흐린 동안엔 못 믿어 숨김, 이름표처럼 1초에 한 번만 바꿈
+            // 속도 "약 9 km/h"(계획 0101, 페이스는 뺌: 어림 속도에서 초 단위 페이스를 내면 다시 정확해 보임).
+            // 봇은 이름이 곧 페이스라 뺌, 끊겨 흐린 동안엔 못 믿어 숨김. 숫자는 이름표와 같은 사람별 값(1초에 한 번 바뀜)
             cardSpeedRow.SetVisible(!r.IsBot && !stale);
-            float t = Time.unscaledTime;
-            if (!r.IsBot && t >= nextCardSpeedAt)
+            if (!r.IsBot)
             {
-                nextCardSpeedAt = t + SpeedEverySec;
-                cardSpeed.text = CardSpeedText(r.SpeedKmh, r.Running);
+                string text = ApproxSpeed.Text(speeds.TryGetValue(r.UserId, out var sp) ? sp.Kmh : null);
+                if (text != cardSpeedText) cardSpeed.text = cardSpeedText = text;
             }
             cardDistRow.SetVisible(dist != null);
             if (dist != null) cardDist.text = dist;

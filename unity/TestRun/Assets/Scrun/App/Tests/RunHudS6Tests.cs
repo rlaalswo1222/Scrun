@@ -123,37 +123,65 @@ namespace Scrun.App.Tests
             Assert.AreEqual("Lv.1", RunnerTagsView.LevelText(room.Runners[1]), "이상한 값은 무시하고 아는 값 유지");
         }
 
-        // 계획 0100: 이름표 둘째 줄 속도. 나보다 0.5 km/h 넘게 빠르면 ▲, 느리면 ▼, 멈추면 "멈춤"
+        // 계획 0101: 보이는 속도는 1 km/h 어림. 지금 숫자에서 0.6 넘게 벗어날 때만 바꿔 경계에서 깜빡이지 않음
         [Test]
-        public void TagSpeedComparesWithMine()
+        public void ApproxSpeedRoundsAndHoldsNearTheEdge()
         {
-            Assert.AreEqual(("9.6 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9.6f, true, 9f));
-            Assert.AreEqual(("8.4 km/h ▼", RunnerTagsView.SpeedTrend.Slower), RunnerTagsView.SpeedText(8.4f, true, 9f));
-            Assert.AreEqual(("9.4 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9.44f, true, 9f), "0.5 이하 차이는 화살표 없음");
-            Assert.AreEqual(("8.5 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(8.5f, true, 9f));
-            Assert.AreEqual(("10.0 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9.96f, true, 9f), "0.1 단위 반올림");
-            Assert.AreEqual(("9.0 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9f, true, 0f), "내가 멈췄으면 달리는 사람은 ▲");
-            // 화살표는 보이는 숫자끼리 비교: 9.54는 "9.5"로 보이고 9.0과 0.5 차이라 화살표 없음(8.5와 같은 대우)
-            Assert.AreEqual(("9.5 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9.54f, true, 9f));
-            Assert.AreEqual(("9.6 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9.56f, true, 9f));
-            Assert.AreEqual(("9.3 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9.25f, true, 9f), "x.x5는 올림");
+            Assert.AreEqual(9, ApproxSpeed.Next(null, 9.4f, true));
+            Assert.AreEqual(10, ApproxSpeed.Next(null, 9.5f, true), "처음엔 반올림(.5 올림)");
+            Assert.AreEqual(9, ApproxSpeed.Next(9, 9.6f, true), "9에서 0.6까지는 9 그대로");
+            Assert.AreEqual(10, ApproxSpeed.Next(9, 9.61f, true));
+            Assert.AreEqual(10, ApproxSpeed.Next(10, 9.4f, true), "내려올 때도 0.6까지는 10");
+            Assert.AreEqual(9, ApproxSpeed.Next(10, 9.39f, true));
+            Assert.AreEqual(12, ApproxSpeed.Next(9, 12.2f, true), "크게 바뀌면 바로 반올림 값");
+            Assert.AreEqual(1, ApproxSpeed.Next(null, 0.4f, true), "움직이는데 0은 아님");
         }
 
         [Test]
-        public void TagSpeedSaysStoppedWhenNotRunningOrCrawling()
+        public void ApproxSpeedIsStoppedBelowTheGaitThreshold()
         {
-            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(9f, false, 9f), "running=false");
-            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(0.2f, true, 9f), "아바타가 서는 문턱(RunnerGait.StopKmh)보다 느림");
-            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(float.NaN, true, 9f));
+            Assert.IsNull(ApproxSpeed.Next(9, 9f, false), "running=false");
+            Assert.IsNull(ApproxSpeed.Next(9, 0.2f, true), "아바타가 서는 문턱(RunnerGait.StopKmh)보다 느림");
+            Assert.IsNull(ApproxSpeed.Next(9, float.NaN, true));
+            Assert.IsNull(ApproxSpeed.Next(9, float.PositiveInfinity, true));
+            Assert.AreEqual("약 9 km/h", ApproxSpeed.Text(9));
+            Assert.AreEqual("멈춤", ApproxSpeed.Text(null));
         }
 
+        // 사람마다 한 곳에서 1초에 한 번만 바꾸고, 바뀐 때만 true(이름표·카드는 이 값을 읽기만)
         [Test]
-        public void CardSpeedShowsKmhAndPace()
+        public void TrackerChangesAtMostOncePerSecond()
         {
-            Assert.AreEqual("9.6 km/h · 6'15\"/km", RunnerTagsView.CardSpeedText(9.6f, true));
-            Assert.AreEqual("12.0 km/h · 5'00\"/km", RunnerTagsView.CardSpeedText(12f, true));
-            Assert.AreEqual("멈춤", RunnerTagsView.CardSpeedText(9f, false));
-            Assert.AreEqual("멈춤", RunnerTagsView.CardSpeedText(0f, true));
+            var t = new ApproxSpeedTracker();
+            Assert.IsNull(t.Kmh);
+            Assert.IsTrue(t.Update(9f, true, 0f));
+            Assert.AreEqual(9, t.Kmh);
+            Assert.IsFalse(t.Update(12f, true, 0.5f), "1초 안엔 안 바뀜");
+            Assert.AreEqual(9, t.Kmh);
+            Assert.IsTrue(t.Update(12f, true, 1f));
+            Assert.AreEqual(12, t.Kmh);
+            Assert.IsFalse(t.Update(12.3f, true, 2f), "숫자가 같으면 false");
+            Assert.IsTrue(t.Update(12f, false, 3f));
+            Assert.IsNull(t.Kmh, "멈춤");
+        }
+
+        // 내 HUD 카드 셋째 칸: "약" + 숫자, 멈추면 "0"만
+        [Test]
+        public void MySpeedCellShowsApproxOrZero()
+        {
+            Assert.AreEqual((true, "9"), RunHudView.SpeedParts(9));
+            Assert.AreEqual((false, "0"), RunHudView.SpeedParts(null));
+        }
+
+        // 계획 0100·0101: 이름표 둘째 줄. 보이는 정수끼리 비교해 다르면 ▲▼, 같으면 없음
+        [Test]
+        public void TagSpeedComparesShownNumbers()
+        {
+            Assert.AreEqual(("약 10 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(10, 9));
+            Assert.AreEqual(("약 8 km/h ▼", RunnerTagsView.SpeedTrend.Slower), RunnerTagsView.SpeedText(8, 9));
+            Assert.AreEqual(("약 9 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9, 9));
+            Assert.AreEqual(("약 9 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9, null), "내가 멈췄으면 달리는 사람은 ▲");
+            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(null, 9));
         }
 
         [Test]

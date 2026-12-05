@@ -15,6 +15,8 @@ namespace Scrun.App
         readonly VisualElement root;
         readonly RunSession session;
         readonly IRunTogether together;
+        readonly Label speed, speedApprox; // 셋째 칸 "약 9 km/h"(계획 0101)
+        readonly ApproxSpeedTracker mySpeed = new ApproxSpeedTracker(); // 보이는 내 어림 속도(멈춤 null). 이름표 ▲▼ 기준
         readonly Label distance, time, goal, aheadName, aheadGap, behindName, behindGap, toast, net, devSpeed, devText, unsteady, ghostBanner;
         readonly VisualElement goalFill, gaps, ahead, behind, dev;
         readonly IVisualElementScheduledItem tick, frameTick;
@@ -46,6 +48,10 @@ namespace Scrun.App
 
             distance = Q<Label>("hud-distance");
             time = Q<Label>("hud-time");
+            speed = Q<Label>("hud-speed");
+            speedApprox = Q<Label>("hud-speed-approx");
+            speedApprox.text = ApproxSpeed.Prefix;
+            speedApprox.style.visibility = Visibility.Hidden; // 처음은 멈춤 "0 km/h"(UXML 값), 달리기 시작하면 RefreshSpeed가 보임
             goal = Q<Label>("hud-goal");
             goalFill = Q<VisualElement>("hud-goal-fill");
             gaps = Q<VisualElement>("hud-gaps");
@@ -189,6 +195,7 @@ namespace Scrun.App
             distance.text = RunSession.DistanceText(session.DistanceM(me));
             time.text = RunSession.TimeText(session.ElapsedSec);
             goalFill.style.width = Length.Percent(session.Progress(me) * 100f);
+            RefreshSpeed();
 
             RunLink.MyRunM = session.Started ? session.DistanceM(me) : (float?)null; // 다른 사람의 러너 카드 "누적 거리"
             RefreshGhost(me);
@@ -213,6 +220,20 @@ namespace Scrun.App
                                .TrimStart('\n', ' ', '·'); // 속도 줄이 따로라 앞의 줄바꿈·구분점은 뺌
             }
         }
+
+        // 셋째 칸 내 속도(계획 0101): 아바타 속도(= 서버·남의 화면과 같은 값)를 1 km/h 어림으로, 1초에 한 번. 멈추면 "0 km/h"("약" 숨김).
+        // 달림 여부는 남의 화면이 받는 running과 같은 RunLink.Moving(일시정지하면 남의 이름표 "멈춤"과 같은 순간에 0)
+        void RefreshSpeed()
+        {
+            if (!mySpeed.Update(RunLink.PlayerSpeedKmh, RunLink.Moving, Time.unscaledTime)) return;
+            var (showPrefix, number) = SpeedParts(mySpeed.Kmh);
+            speed.text = number;
+            // display가 아니라 visibility: 멈췄다 달릴 때 카드 폭이 바뀌어 거리·시간 칸이 좌우로 밀리지 않게
+            speedApprox.style.visibility = showPrefix ? Visibility.Visible : Visibility.Hidden;
+        }
+
+        // (앞에 "약"을 보일지, 숫자). 멈춤은 어림이 아니라 0
+        public static (bool showPrefix, string number) SpeedParts(int? kmh) => kmh is int k ? (true, k.ToString()) : (false, "0");
 
         // 개발 표시: 세 방식 값과 에어팟 공중 시간(계획 0060). 아이폰 센서가 덧붙인 칸을 줄 때만
         internal static string MethodsDev()
@@ -276,7 +297,7 @@ namespace Scrun.App
         void FrameTick()
         {
             bool stale = together != null && OthersStale(together.Status);
-            tagsView.Tick(stale);
+            tagsView.Tick(stale, mySpeed.Kmh);
             RefreshMinimap(stale);
         }
 
