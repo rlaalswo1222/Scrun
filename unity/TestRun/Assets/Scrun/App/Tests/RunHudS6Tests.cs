@@ -123,6 +123,39 @@ namespace Scrun.App.Tests
             Assert.AreEqual("Lv.1", RunnerTagsView.LevelText(room.Runners[1]), "이상한 값은 무시하고 아는 값 유지");
         }
 
+        // 계획 0100: 이름표 둘째 줄 속도. 나보다 0.5 km/h 넘게 빠르면 ▲, 느리면 ▼, 멈추면 "멈춤"
+        [Test]
+        public void TagSpeedComparesWithMine()
+        {
+            Assert.AreEqual(("9.6 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9.6f, true, 9f));
+            Assert.AreEqual(("8.4 km/h ▼", RunnerTagsView.SpeedTrend.Slower), RunnerTagsView.SpeedText(8.4f, true, 9f));
+            Assert.AreEqual(("9.4 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9.44f, true, 9f), "0.5 이하 차이는 화살표 없음");
+            Assert.AreEqual(("8.5 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(8.5f, true, 9f));
+            Assert.AreEqual(("10.0 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9.96f, true, 9f), "0.1 단위 반올림");
+            Assert.AreEqual(("9.0 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9f, true, 0f), "내가 멈췄으면 달리는 사람은 ▲");
+            // 화살표는 보이는 숫자끼리 비교: 9.54는 "9.5"로 보이고 9.0과 0.5 차이라 화살표 없음(8.5와 같은 대우)
+            Assert.AreEqual(("9.5 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9.54f, true, 9f));
+            Assert.AreEqual(("9.6 km/h ▲", RunnerTagsView.SpeedTrend.Faster), RunnerTagsView.SpeedText(9.56f, true, 9f));
+            Assert.AreEqual(("9.3 km/h", RunnerTagsView.SpeedTrend.Same), RunnerTagsView.SpeedText(9.25f, true, 9f), "x.x5는 올림");
+        }
+
+        [Test]
+        public void TagSpeedSaysStoppedWhenNotRunningOrCrawling()
+        {
+            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(9f, false, 9f), "running=false");
+            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(0.2f, true, 9f), "아바타가 서는 문턱(RunnerGait.StopKmh)보다 느림");
+            Assert.AreEqual(("멈춤", RunnerTagsView.SpeedTrend.Stopped), RunnerTagsView.SpeedText(float.NaN, true, 9f));
+        }
+
+        [Test]
+        public void CardSpeedShowsKmhAndPace()
+        {
+            Assert.AreEqual("9.6 km/h · 6'15\"/km", RunnerTagsView.CardSpeedText(9.6f, true));
+            Assert.AreEqual("12.0 km/h · 5'00\"/km", RunnerTagsView.CardSpeedText(12f, true));
+            Assert.AreEqual("멈춤", RunnerTagsView.CardSpeedText(9f, false));
+            Assert.AreEqual("멈춤", RunnerTagsView.CardSpeedText(0f, true));
+        }
+
         [Test]
         public void ReconnectingShowsBannerAndDimsOthers()
         {

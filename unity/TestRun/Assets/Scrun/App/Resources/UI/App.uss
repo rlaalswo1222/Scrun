@@ -111,6 +111,7 @@
     --color-success: rgb(61, 220, 151);
     --color-success-soft: rgb(15, 46, 38);
     --color-warn: rgb(255, 184, 77);
+    --color-friend: rgb(255, 201, 61);             /* 달리기 화면의 친구(미니맵 점·이름표 밑줄, LoopMinimap.Friend와 같은 값) */
     --color-error: rgb(255, 123, 123);
 
     --font-size-title: 28px;        /* t-title */
