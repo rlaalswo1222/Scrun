@@ -1,6 +1,6 @@
 # 계획 0101: 달리기 HUD에 내 속도 "약 9 km/h" + 이름표도 같은 표기
 
-- 상태: **구현(12/06)**, 승인 12/06 민재 "ㄱㄱ 이렇게". 에디터 확인·`/code-review` 반영·EditMode 645 통과. 아이폰 확인은 맥 빌드 때. 상준 HUD v4(프로토 11/30)는 **안 씀**(12/06 민재 "v4 별론데, 지금 디자인에서 속도만") 시안(로컬 HTML `scratchpad/hud_clean/`): 상준 HUD v4 비교 `hud_release.html` → "v4 별론데, 지금 디자인에서 속도만" → 자리 비교 `speed_place.html`에서 A, 표기 비교 `yak_variants.html`에서 3번, "약" 높이 `yak_align.html`에서 가운데 맞춤
+- 상태: **구현·머지(12/06, PR #205)**, 승인 12/06 민재 "ㄱㄱ 이렇게". 에디터 확인·`/code-review` 반영·EditMode 645 통과. 아이폰 확인은 맥 빌드 때. 상준 HUD v4(프로토 11/30)는 **안 씀**(12/06 민재 "v4 별론데, 지금 디자인에서 속도만") 시안(로컬 HTML `scratchpad/hud_clean/`): 상준 HUD v4 비교 `hud_release.html` → "v4 별론데, 지금 디자인에서 속도만" → 자리 비교 `speed_place.html`에서 A, 표기 비교 `yak_variants.html`에서 3번, "약" 높이 `yak_align.html`에서 가운데 맞춤
 - 담당: 민재(Claude). 모양(색·크기·간격)은 상준이 다듬음
 - 근거: 12/11 발표 시연 영상. 핵심 장면이 "러닝머신 속도를 따라간다"라 계기판과 화면 속도가 같이 바뀌는 게 보여야 함
 - 브랜치 `feat/hud-my-speed`, PR 하나
