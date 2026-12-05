@@ -21,7 +21,7 @@ namespace Scrun.App
         const float LabelHalfPx = 8f;    // 이름표 높이 절반(가운데 y → 위 y)
         const float EdgeBandPx = 17f;    // 위·아래 가장자리 줄이 차지하는 높이
         const float LineStepM = 6f;      // 길을 이만큼마다 끊어 그림
-        const float DotGapPx = 14f, DotSpreadPx = 11f; // 가까운 사람을 벌릴 때: 내 화살표에서, 점끼리(px)
+        const float DotPx = 3.3f;        // 다른 사람 점 반지름(친구·사람·봇 같음)
 
         static readonly Color Outline = new Color(0f, 0f, 0f, 0.45f);
         static readonly Color Ring = new Color32(11, 16, 32, 255);
@@ -185,8 +185,6 @@ namespace Scrun.App
             cos = Mathf.Cos(rot);
             sin = Mathf.Sin(rot);
 
-            placer.MinM = DotGapPx / scale;
-            placer.SpreadM = DotSpreadPx / scale;
             placer.Place(me, lap, runners);
 
             pending.Clear();
@@ -196,7 +194,7 @@ namespace Scrun.App
                 {
                     var p = placer.OnMap[i];
                     if (runners[p.Index].Kind != kind) continue;
-                    Vector2 at = MapAt(me + p.Shown);
+                    Vector2 at = MapAt(me + p.Gap);
                     dots.Add((at, kind));
                     if (p.HasLabel) pending.Add((at, p.Index, p.Gap));
                 }
@@ -324,15 +322,8 @@ namespace Scrun.App
             // 출발·도착 선: 길을 가로지르는 흑백 체크
             for (float m = Mathf.Ceil(from / lap) * lap; m <= to; m += lap) StartLine(p, m);
 
-            foreach (var (at, kind) in dots)
-            {
-                float rad = kind == MinimapKind.Bot ? 3.6f : 4.8f;
-                Dot(p, at, rad + 1.5f, Ring);
-                Dot(p, at, rad, KindColor(kind));
-            }
-
-            // 나: 반투명 원 + 위를 향한 화살표
-            Dot(p, meScreen, 11f, MeHalo);
+            // 나: 반투명 원 + 위를 향한 화살표. 다른 사람 점은 그 위에(내 바로 앞뒤 사람이 화살표에 가리지 않게)
+            Dot(p, meScreen, 9f, MeHalo);
             p.BeginPath();
             p.MoveTo(meScreen + new Vector2(0f, -9f));
             p.LineTo(meScreen + new Vector2(6.5f, 5.5f));
@@ -344,6 +335,13 @@ namespace Scrun.App
             p.strokeColor = Color.white;
             p.lineWidth = 1.6f;
             p.Stroke();
+
+            // 다른 사람: 작은 점(진짜 자리, 붙어 뛰면 겹쳐 보임). 크기는 모두 같고 색으로만 구분(12/05 민재)
+            foreach (var (at, kind) in dots)
+            {
+                Dot(p, at, DotPx + 1.1f, Ring);
+                Dot(p, at, DotPx, KindColor(kind));
+            }
         }
 
         void Stroke(Painter2D p, float from, float to, Color color, float width)
@@ -378,7 +376,7 @@ namespace Scrun.App
             }
         }
 
-        // 오른쪽 위 작은 칸: 루프 전체(위에서 본 그대로, +z가 위), 사람(봇 빼고), 나
+        // 오른쪽 위 작은 칸: 루프 전체(위에서 본 그대로, +z가 위)와 내 자리만(12/05 민재: 다른 사람 점은 칸이 작아 어지러움)
         void DrawInset(MeshGenerationContext ctx)
         {
             if (!ready) return;
@@ -411,14 +409,6 @@ namespace Scrun.App
                 p.Stroke();
             }
 
-            for (int i = 0; i < runners.Count; i++)
-            {
-                var who = runners[i];
-                if (who.Kind == MinimapKind.Bot) continue;
-                Vector2 at = Fit(WorldAt(who.LapM));
-                Dot(p, at, 2.4f, Ring);
-                Dot(p, at, 1.7f, KindColor(who.Kind));
-            }
             Vector2 mine = Fit(meWorld);
             Dot(p, mine, 3.2f, Color.white);
             Dot(p, mine, 2.2f, Me);

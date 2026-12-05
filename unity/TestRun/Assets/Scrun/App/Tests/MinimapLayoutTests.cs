@@ -9,7 +9,7 @@ namespace Scrun.App.Tests
     {
         const float Lap = 3000f;
 
-        static MinimapLayout Layout() => new MinimapLayout { BehindM = 70f, AheadM = 230f, Margin = 15f, MinM = 35f, SpreadM = 27f };
+        static MinimapLayout Layout() => new MinimapLayout { BehindM = 70f, AheadM = 230f, Margin = 15f };
 
         static MinimapRunner R(string name, float d, MinimapKind kind = MinimapKind.Person) => new MinimapRunner(name, d, kind);
 
@@ -52,30 +52,6 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void NearPeopleSpreadAlongTrackKeepingOrder()
-        {
-            var l = Layout();
-            var rs = new List<MinimapRunner> { R("a", 5f), R("b", 12f), R("c", 3000f - 4f), R("d", 150f) };
-            l.Place(0f, Lap, rs);
-            Assert.AreEqual(35f, Of(l, 0).Shown, 1e-3, "가장 가까운 앞 사람은 MinM까지 밀림");
-            Assert.AreEqual(62f, Of(l, 1).Shown, 1e-3, "다음 사람은 StepM 더");
-            Assert.AreEqual(-35f, Of(l, 2).Shown, 1e-3, "뒤도 같은 방식");
-            Assert.AreEqual(150f, Of(l, 3).Shown, 1e-3, "멀면 제자리");
-            Assert.AreEqual(5f, Of(l, 0).Gap, 1e-3, "이름표 간격은 진짜 값");
-        }
-
-        [Test]
-        public void SpreadNeverPushesPastTheMapEnd()
-        {
-            var l = Layout();
-            var rs = Enumerable.Range(0, 12).Select(i => R("r" + i, 3000f - 1f - i)).ToList(); // 뒤 1–12 m에 12명
-            l.Place(0f, Lap, rs);
-            Assert.AreEqual(12, l.OnMap.Count);
-            Assert.IsTrue(l.OnMap.All(p => p.Shown >= -70f - 1e-3f), "뒤 범위 끝(70 m)에서 멈춤");
-            Assert.AreEqual(12, l.OnMap.Select(p => p.Index).Distinct().Count());
-        }
-
-        [Test]
         public void LabelsForFriendsAndNearestAheadAndBehind()
         {
             var l = Layout();
@@ -90,12 +66,25 @@ namespace Scrun.App.Tests
         }
 
         [Test]
+        public void EveryoneDrawnAtTheirRealSpot()
+        {
+            var l = Layout();
+            var rs = Enumerable.Range(0, 8).Select(i => R("r" + i, 30f + i * 5f)).ToList(); // 앞 30–65 m에 8명이 몰림
+            rs.Add(R("뒤", 3000f - 80f)); // 뒤 80 m: 범위(70) 밖, 걸침(15) 안
+            l.Place(0f, Lap, rs);
+            Assert.AreEqual(9, l.OnMap.Count);
+            foreach (var p in l.OnMap)
+                Assert.AreEqual(LoopMath.Delta(0f, rs[p.Index].LapM, Lap), p.Gap, 1e-3, "벌리지 않고 제자리");
+            CollectionAssert.AreEqual(Enumerable.Range(0, 9), l.OnMap.Select(p => p.Index), "입력 순서 그대로");
+        }
+
+        [Test]
         public void SameSpotCountsAsAhead()
         {
             var l = Layout();
             l.Place(500f, Lap, new List<MinimapRunner> { R("같이", 500f) });
-            Assert.AreEqual(35f, l.OnMap[0].Shown, 1e-3);
-            Assert.IsTrue(l.OnMap[0].HasLabel);
+            Assert.AreEqual(0f, l.OnMap[0].Gap, 1e-3);
+            Assert.IsTrue(l.OnMap[0].HasLabel, "같은 자리 = 바로 앞");
         }
 
         [Test]
@@ -125,12 +114,5 @@ namespace Scrun.App.Tests
             Assert.AreNotEqual(MinimapLayout.TextKey(33f), MinimapLayout.TextKey(34f));
         }
 
-        [Test]
-        public void FarPersonJustPastRangeIsNotPulledIn()
-        {
-            var l = Layout();
-            l.Place(0f, Lap, new List<MinimapRunner> { R("끝", 3000f - 80f) }); // 뒤 80 m: 범위(70) 밖, 걸침(15) 안
-            Assert.AreEqual(-80f, l.OnMap[0].Shown, 1e-3, "범위 끝으로 당기지 않고 제자리");
-        }
     }
 }

@@ -40,7 +40,7 @@ namespace Scrun.App
     //   - 간격(Gap): 나에서 그 사람까지 코스를 따라 잰 거리, 앞 +, 뒤 −(반 바퀴까지)
     //   - 지도 범위(뒤 BehindM, 앞 AheadM, 끝에 Margin만큼 걸침) 안이면 지도에
     //   - 밖이면 앞·뒤 가장자리에 한 명씩: 가장 가까운 친구, 친구가 없으면 가장 가까운 사람(봇은 안 보임)
-    //   - 내 화살표와 겹치는 가까운 사람은 길을 따라 앞뒤로 벌림(Shown). 앞뒤 순서는 그대로, 범위 끝은 넘기지 않음
+    //   - 모두 진짜 자리에 그림(12/05 민재: 길 따라 벌리기는 위치가 거짓이 되고 점이 줄로 쌓여 뺌, 대신 점을 작게)
     //   - 이름표: 친구, 바로 앞 한 명, 바로 뒤 한 명
     public sealed class MinimapLayout
     {
@@ -49,32 +49,17 @@ namespace Scrun.App
         public struct Placed
         {
             public int Index;     // 입력 목록에서 몇 번째
-            public float Gap;     // 진짜 간격(m)
-            public float Shown;   // 그릴 자리 간격(m, 벌린 뒤)
+            public float Gap;     // 간격(m), 그리는 자리도 이것
             public bool HasLabel;
         }
 
         public float BehindM = BehindRangeM, AheadM = AheadRangeM;
         public float Margin = 10f;    // 범위 밖이어도 이만큼은 지도 끝에 걸쳐 그림
-        public float MinM = 35f;      // 내 화살표에서 적어도 이만큼 떨어뜨려 그림
-        public float SpreadM = 27f;   // 그린 점끼리 적어도 이만큼
 
         public readonly List<Placed> OnMap = new List<Placed>();
         public MinimapEdge EdgeAhead = MinimapEdge.None, EdgeBehind = MinimapEdge.None;
 
-        readonly List<int> side = new List<int>();
         readonly List<float> gaps = new List<float>();
-        readonly Comparison<int> nearerFirst;
-
-        public MinimapLayout()
-        {
-            // 가까운 순, 같으면 입력 순서(프레임마다 순서가 바뀌어 겹친 점이 깜빡이지 않게). 매 프레임 새 델리게이트를 안 만들게 한 번만
-            nearerFirst = (a, b) =>
-            {
-                int c = Math.Abs(gaps[a]).CompareTo(Math.Abs(gaps[b]));
-                return c != 0 ? c : a.CompareTo(b);
-            };
-        }
 
         bool InView(float gap) => gap <= AheadM + Margin && gap >= -(BehindM + Margin);
 
@@ -114,42 +99,22 @@ namespace Scrun.App
             EdgeAhead = friendAhead.Has ? friendAhead : personAhead;
             EdgeBehind = friendBehind.Has ? friendBehind : personBehind;
 
-            Spread(runners, +1, ahead1, behind1);
-            Spread(runners, -1, ahead1, behind1);
+            // 입력 순서 그대로(프레임마다 그리는 순서가 바뀌어 겹친 점이 깜빡이지 않게)
+            for (int i = 0; i < gaps.Count; i++)
+            {
+                if (!InView(gaps[i])) continue;
+                OnMap.Add(new Placed
+                {
+                    Index = i,
+                    Gap = gaps[i],
+                    HasLabel = runners[i].Kind == MinimapKind.Friend || i == ahead1 || i == behind1,
+                });
+            }
         }
 
         static void Nearer(ref MinimapEdge best, int index, float gap)
         {
             if (!best.Has || Math.Abs(gap) < Math.Abs(best.Gap)) best = new MinimapEdge(index, gap);
-        }
-
-        // 한쪽(앞 +1, 뒤 −1)의 지도 안 사람을 가까운 순으로 벌림. 범위 끝까지만 밀고(많이 몰리면 끝에서 겹침), 원래 끝 너머면 제자리
-        void Spread(IReadOnlyList<MinimapRunner> runners, int sign, int ahead1, int behind1)
-        {
-            side.Clear();
-            for (int i = 0; i < gaps.Count; i++)
-            {
-                float g = gaps[i];
-                if (InView(g) && (sign > 0 ? g >= 0f : g < 0f)) side.Add(i);
-            }
-            side.Sort(nearerFirst);
-            float limit = sign > 0 ? AheadM : BehindM;
-            float prev = -1f;
-            for (int k = 0; k < side.Count; k++)
-            {
-                int i = side[k];
-                float gap = Math.Abs(gaps[i]);
-                float want = Math.Max(gap, prev < 0f ? MinM : prev + SpreadM);
-                want = Math.Min(want, Math.Max(gap, limit));
-                prev = want;
-                OnMap.Add(new Placed
-                {
-                    Index = i,
-                    Gap = gaps[i],
-                    Shown = sign * want,
-                    HasLabel = runners[i].Kind == MinimapKind.Friend || i == ahead1 || i == behind1,
-                });
-            }
         }
 
         // 이름표 글자: "지환 33m 앞"
