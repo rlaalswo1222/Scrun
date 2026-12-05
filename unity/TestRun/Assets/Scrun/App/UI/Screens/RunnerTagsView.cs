@@ -23,7 +23,9 @@ namespace Scrun.App
         readonly List<string> gone = new List<string>();
         readonly HashSet<string> present = new HashSet<string>();
         readonly List<Rect> placed = new List<Rect>();
+        readonly List<(VisualElement tag, Vector2 at)> pendingTags = new List<(VisualElement, Vector2)>();
         const float StackGap = 2f;
+        const int MaxStack = 1; // 겹치면 이만큼만 위로 올리고, 그래도 겹치면 숨김(먼 사람 이름표가 기둥처럼 쌓이지 않게, 12/05)
         string openId;
         Label ghostTag; // "어제의 나"(계획 0050): 누를 수 없음(카드 없음)
 
@@ -55,6 +57,7 @@ namespace Scrun.App
             RemoteRunner open = null;
             placed.Clear();
             present.Clear();
+            pendingTags.Clear();
             foreach (var r in together?.Runners ?? (IReadOnlyList<RemoteRunner>)Array.Empty<RemoteRunner>())
             {
                 present.Add(r.UserId);
@@ -64,10 +67,13 @@ namespace Scrun.App
                     if (tags.TryGetValue(r.UserId, out var hidden)) Show(hidden, false);
                     continue;
                 }
-                Place(TagFor(r), screen, panel);
+                pendingTags.Add((TagFor(r), ToLayer(screen, panel)));
             }
+            AddGhost(panel);
 
-            TickGhost(panel);
+            // 화면 아래(= 가까운 사람)부터 놓아, 겹치면 먼 사람 이름표가 밀리거나 숨음
+            pendingTags.Sort((a, b) => b.at.y.CompareTo(a.at.y));
+            foreach (var (tag, at) in pendingTags) Place(tag, at);
 
             // 나간 사람의 이름표는 지움, 카드가 그 사람이면 닫음
             gone.Clear();
@@ -87,7 +93,7 @@ namespace Scrun.App
             }
         }
 
-        void TickGhost(IPanel panel)
+        void AddGhost(IPanel panel)
         {
             if (panel == null || !RunLink.Heads.TryGetValue(RunLink.GhostKey, out var screen))
             {
@@ -101,21 +107,27 @@ namespace Scrun.App
                 ghostTag.AddToClassList("hud-tag--ghost");
                 layer.Add(ghostTag);
             }
-            Place(ghostTag, screen, panel);
+            pendingTags.Add((ghostTag, ToLayer(screen, panel)));
         }
 
-        // 머리 위 화면 자리에 이름표를 놓음
-        void Place(VisualElement tag, Vector2 screen, IPanel panel)
+        // 화면 픽셀(아래에서 위) → 패널 좌표(위에서 아래) → 이름표 층 안 좌표. 층은 화면 위 안전 영역만큼 아래에서 시작해서
+        // 패널 좌표를 그대로 left·top에 넣으면 그만큼(아이폰 약 93pt) 아래로 밀려 이름표가 발 높이에 붙었음(11/27)
+        Vector2 ToLayer(Vector2 screen, IPanel panel) =>
+            layer.WorldToLocal(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(screen.x, Screen.height - screen.y)));
+
+        // 머리 위 자리(층 좌표)에 이름표를 놓음. 다른 이름표와 겹치면 MaxStack칸까지 위로, 그래도 겹치면 숨김. 크기는 지난 프레임 배치 값
+        void Place(VisualElement tag, Vector2 at)
         {
-            // 화면 픽셀(아래에서 위) → 패널 좌표(위에서 아래) → 이름표 층 안 좌표. 층은 화면 위 안전 영역만큼 아래에서 시작해서
-            // 패널 좌표를 그대로 left·top에 넣으면 그만큼(아이폰 약 93pt) 아래로 밀려 이름표가 발 높이에 붙었음(11/27)
-            var at = layer.WorldToLocal(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(screen.x, Screen.height - screen.y)));
-            // 다른 이름표와 겹치면 위로 쌓음(섬 RunnerLabels와 같게, 6칸까지). 크기는 지난 프레임 배치 값
             float w = tag.resolvedStyle.width, h = tag.resolvedStyle.height;
             if (w > 0f && h > 0f)
             {
                 var rect = new Rect(at.x - w / 2f, at.y - h, w, h);
-                for (int k = 0; k < 6 && Overlaps(rect); k++) rect.y -= h + StackGap;
+                for (int k = 0; k < MaxStack && Overlaps(rect); k++) rect.y -= h + StackGap;
+                if (Overlaps(rect))
+                {
+                    Show(tag, false);
+                    return;
+                }
                 placed.Add(rect);
                 at.y = rect.yMax;
             }

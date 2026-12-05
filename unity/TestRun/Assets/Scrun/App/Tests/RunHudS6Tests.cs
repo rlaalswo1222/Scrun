@@ -70,14 +70,6 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void MinimapProgressText()
-        {
-            Assert.AreEqual("2.1 / 3.0km", RunHudView.MapProgressText(new RunGoal(GoalKind.Distance, 30), 2199f, 0));
-            Assert.AreEqual("0.0 / 3.0km", RunHudView.MapProgressText(new RunGoal(GoalKind.Distance, 30), 0f, 0));
-            Assert.AreEqual("12 / 30분", RunHudView.MapProgressText(new RunGoal(GoalKind.Time, 30), 0f, 728));
-        }
-
-        [Test]
         public void RunDistanceGoesOutAndComesBack()
         {
             Assert.AreEqual("{\"type\":\"state\",\"d\":10,\"v\":9,\"running\":true,\"run\":2400.1}",

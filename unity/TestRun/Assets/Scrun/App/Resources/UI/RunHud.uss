@@ -22,26 +22,105 @@
     min-width: 168px;
 }
 
-/* 왼쪽 위 루프 미니맵: 윗줄(코스 이름) 아래 */
+/* 왼쪽 위 미니맵(계획 0099): 윗줄(코스 이름) 아래. 진행 방향이 위인 확대 지도 + 오른쪽 위 전체 루프 */
 .hud-map-card {
     left: var(--space-6);
     top: 40px;
-    width: 160px;
     padding: var(--space-2);
-    align-items: center;
 }
 
 .hud-map {
-    width: 144px;
-    height: 72px;
+    width: 184px;
+    height: 136px;
 }
 
-.course .hud-map-progress {
-    font-size: var(--font-size-caption);
-    color: var(--color-on-color);
-    margin-top: 2px;
+.hud-mm {
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+.hud-mm-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* 오른쪽 위 작은 루프 전체 */
+.hud-mm-inset {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    background-color: rgba(11, 16, 32, 0.55);
+}
+
+/* 지도 위 글자 공통. 자리는 코드가 translate로. 바탕은 카드의 어두운 유리(외곽선·그림자는 글자 둘레가 깨져서 안 씀, 계획 0099) */
+.course .hud-mm-label,
+.course .hud-mm-zone,
+.course .hud-mm-edge-text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    margin: 0;
     padding: 0;
+    color: var(--color-on-color);
+    white-space: nowrap;
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+/* 사람 이름표 "지환 33m 앞": 친구·바로 앞·바로 뒤만 */
+.course .hud-mm-label {
+    font-size: 11px;
+}
+
+.course .hud-mm-label--friend {
+    color: rgb(255, 201, 61); /* 친구 노랑: LoopMinimap.Friend·.hud-mm-edge--friend와 같은 값 */
+}
+
+/* 구간 이름·출발·도착 */
+.course .hud-mm-zone {
+    font-size: 9px;
+    opacity: 0.9;
+}
+
+/* 지도 밖 가장 가까운 앞·뒤 사람: 위·아래 가장자리 */
+.hud-mm-edge {
+    position: absolute;
+    flex-direction: row;
+    align-items: center;
+    translate: -50% 0;
+    color: var(--color-on-color);
+}
+
+.hud-mm-edge--ahead {
+    top: 2px;
+}
+
+.hud-mm-edge--behind {
+    bottom: 1px;
+}
+
+.hud-mm-edge--friend {
+    color: rgb(255, 201, 61);
+}
+
+.hud-mm-edge-tri {
+    width: 7px;
+    height: 6px;
+    margin-right: 3px;
+}
+
+.course .hud-mm-edge-text {
+    position: relative;
+    font-size: 10px;
+}
+
+.course .hud-mm-edge--friend .hud-mm-edge-text {
+    color: rgb(255, 201, 61);
 }
 
 /* 이름표 층 */
@@ -292,7 +371,7 @@
 /* 개발 빌드만: 위 미니맵 오른쪽 ~ 멈춤 버튼 왼쪽(11/27, 달리며 보이게) */
 .course .hud-dev {
     position: absolute;
-    left: 196px;
+    left: 236px; /* 미니맵 카드(24 + 184 + 패딩 16) 오른쪽 */
     right: 76px;
     top: 40px;
     background-color: rgba(0, 0, 0, 0.6);

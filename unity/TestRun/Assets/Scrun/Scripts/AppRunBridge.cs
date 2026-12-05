@@ -124,7 +124,9 @@ namespace Scrun
         const float HeadHeightM = 2.15f;         // 몸 키를 못 잴 때 이름표 높이(섬 RunnerLabels와 같음)
         const float HeadMarginM = 0.12f;         // 머리 끝 위 여백
         float headHeightM = -1f;                 // 이름표 높이 = 처음 본 몸의 키 + 여백(우주 루프 아바타 약 1.7 m, 섬 Y Bot 약 1.8 m)
-        const float LabelMaxM = 80f;             // 이 거리 안의 사람만 이름표(섬 RunnerLabels와 같음)
+        // 이 거리 안의 사람만 머리 위 이름표. 80 m였을 때 앞 50–75 m에 몰린 사람들 이름표가 화면 한 점에 모여 위로 기둥처럼 쌓였음
+        // (12/05 민재). 더 먼 사람은 미니맵 이름표·가장자리 줄로(계획 0099)
+        const float LabelMaxM = 50f;
 
         // 위에서 본 코스 모양(x·z). 앱 미니맵이 줄여 그림
         static Vector2[] SampleRoute(Track track, int n)

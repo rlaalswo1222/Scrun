@@ -18,10 +18,9 @@ namespace Scrun.App
         readonly Label distance, time, goal, aheadName, aheadGap, behindName, behindGap, toast, net, devSpeed, devText, unsteady, ghostBanner;
         readonly VisualElement goalFill, gaps, ahead, behind, dev;
         readonly IVisualElementScheduledItem tick, frameTick;
-        readonly LoopMinimap minimap;  // 왼쪽 위 루프 미니맵(BL-12 ③, 계획 0041)
-        readonly Label mapProgress;
+        readonly LoopMinimap minimap;  // 왼쪽 위 미니맵(BL-12 ③, 계획 0041 → 0099 내 주변 확대)
         readonly RunnerTagsView tagsView; // 이름표·러너 카드(BL-22)
-        readonly List<(float, bool)> dots = new List<(float, bool)>();
+        readonly List<MinimapRunner> mapRunners = new List<MinimapRunner>();
         readonly Queue<string> toasts = new Queue<string>();
         readonly RunMoments moments; // 구간 알림(D-24·D-25, 계획 0041)
         string moment;               // 다음에 띄울 구간 알림(들어옴·나감보다 먼저)
@@ -72,7 +71,6 @@ namespace Scrun.App
             minimap = new LoopMinimap();
             minimap.style.flexGrow = 1;
             Q<VisualElement>("hud-map").Add(minimap);
-            mapProgress = Q<Label>("hud-map-progress");
             tagsView = new RunnerTagsView(root, together);
             dev.SetVisible(Debug.isDebugBuild);
             if (Debug.isDebugBuild) dev.Add(MarkButton(() => MarkTapped?.Invoke()));
@@ -87,7 +85,7 @@ namespace Scrun.App
 
             host.Add(root); // 다 만든 뒤에 붙인다
             tick = root.schedule.Execute(Refresh).Every(RefreshMs);
-            frameTick = root.schedule.Execute(() => tagsView.Tick(together != null && OthersStale(together.Status))).Every(0); // 이름표는 매 프레임
+            frameTick = root.schedule.Execute(FrameTick).Every(0); // 이름표·미니맵은 매 프레임
             Refresh();
         }
 
@@ -195,7 +193,6 @@ namespace Scrun.App
             RunLink.MyRunM = session.Started ? session.DistanceM(me) : (float?)null; // 다른 사람의 러너 카드 "누적 거리"
             RefreshGhost(me);
             RefreshGaps(me);
-            RefreshMinimap(me);
             if (session.Phase == RunPhase.Running)
                 moment = moments.Check(session.DistanceM(me), session.ElapsedSec, NearestPerson()) ?? moment;
             RefreshToast();
@@ -276,28 +273,32 @@ namespace Scrun.App
             }
         }
 
-        void RefreshMinimap(float me)
+        void FrameTick()
+        {
+            bool stale = together != null && OthersStale(together.Status);
+            tagsView.Tick(stale);
+            RefreshMinimap(stale);
+        }
+
+        // 매 프레임(계획 0099): 진행 방향이 위인 지도가 돌 때 0.2초씩 끊겨 보이지 않게. 다른 사람 위치는 이미 매 순간 내다본 값
+        void RefreshMinimap(bool stale)
         {
             float lap = RunLink.LapLengthM;
-            dots.Clear();
+            mapRunners.Clear();
             if (together != null && lap > 0f)
             {
                 double now = RealtimeClock.Now();
-                foreach (var r in together.Runners) dots.Add((r.PositionAt(now), r.IsBot));
+                var list = together.Runners;
+                for (int i = 0; i < list.Count; i++) mapRunners.Add(MapRunner(list[i], list[i].PositionAt(now))); // 매 프레임이라 foreach(열거자 박싱) 대신
             }
-            minimap.Set(RunLink.RouteShape, lap, RunLink.PlayerLapPositionM, dots);
-            minimap.EnableInClassList("hud-dimmed", together != null && OthersStale(together.Status));
-            mapProgress.text = MapProgressText(session.Goal, session.DistanceM(me), session.ElapsedSec);
+            minimap.Set(RunLink.RouteShape, lap, RunLink.PlayerLapPositionM, mapRunners);
+            minimap.EnableInClassList("hud-dimmed", stale);
         }
 
-        // 미니맵 아래 "2.1 / 3.0km"(거리 목표), "12 / 30분"(시간 목표)
-        public static string MapProgressText(RunGoal g, float distanceM, double elapsedSec)
-        {
-            if (g.Kind == GoalKind.Distance)
-                return (Math.Floor(distanceM / 100.0) / 10.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) +
-                       " / " + g.ValueText + g.UnitText;
-            return ((int)(elapsedSec / 60)).ToString(System.Globalization.CultureInfo.InvariantCulture) + " / " + g.ValueText + g.UnitText;
-        }
+        // 미니맵 이름표 이름: 봇은 "BOT"(이름표 "BOT · 페이스 6:40"은 지도 칸에 길어서), 친구는 FriendDirectory(계획 0044)
+        internal static MinimapRunner MapRunner(RemoteRunner r, float lapM) =>
+            new MinimapRunner(r.IsBot ? "BOT" : r.Nickname, lapM,
+                r.IsBot ? MinimapKind.Bot : FriendDirectory.Contains(r.UserId) ? MinimapKind.Friend : MinimapKind.Person);
 
         // 가장 가까운 사람(봇 빼고, 끊긴 동안은 위치를 못 믿어 없음): 이름, 간격(앞 +, 뒤 −)
         (string, float)? NearestPerson()

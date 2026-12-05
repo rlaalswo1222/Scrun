@@ -8,10 +8,9 @@
         <!-- 다른 러너 머리 위 이름표(누르면 러너 카드 D-12, 계획 0041). 위치는 코드가 매 프레임 -->
         <ui:VisualElement name="hud-tags" class="hud-tags" picking-mode="Ignore" />
 
-        <!-- 왼쪽 위: 루프 미니맵(BL-12 3번, D-10). 코스 선은 코드(LoopMinimap)가 그림 -->
+        <!-- 왼쪽 위: 미니맵(BL-12 3번, D-10 → 계획 0099 내 주변 확대 + 전체 루프 작게). 지도·이름표는 코드(LoopMinimap)가 그림, 모양은 hud-mm-* -->
         <ui:VisualElement name="hud-map-card" class="hud-card hud-map-card" picking-mode="Ignore">
             <ui:VisualElement name="hud-map" class="hud-map" picking-mode="Ignore" />
-            <ui:Label name="hud-map-progress" class="hud-map-progress" picking-mode="Ignore" />
         </ui:VisualElement>
 
         <!-- 오른쪽 아래: 거리·시간·목표 진행(D-10 배치) -->
