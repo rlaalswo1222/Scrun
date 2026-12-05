@@ -332,14 +332,8 @@
     top: var(--space-3);
     right: var(--space-6);
     flex-direction: row;
-    justify-content: space-between;
+    justify-content: flex-end; /* 오른쪽 나가기·멈춤 버튼만(코스 이름 줄은 계획 0104에서 뺌) */
     align-items: flex-start;
-}
-
-.course .map-course-label {
-    font-size: var(--font-size-caption);
-    color: var(--color-on-color);
-    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
 }
 
 .map-round-btn {
