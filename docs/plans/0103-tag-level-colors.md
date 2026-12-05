@@ -1,6 +1,6 @@
 # 계획 0103: 이름표 속도 줄 한 가지 색 + 레벨별 칩 색
 
-- 상태: **구현(12/06)**, 승인 12/06 민재 "A ㄱㄱ". EditMode 653 통과(`LevelChipColorFollowsOutfitStage`), `/code-review` 반영(봇 판단 한 곳·Lv.2는 `--color-primary`), 에디터에서 Lv.1–6 가짜 러너 10명과 달리며 칩 색(Lv.4 보라·5 라임·6 금색 테)과 옷(Lv.3 코랄·헤어밴드 등)이 맞는 것 캡처로 확인
+- 상태: **구현·머지(12/06, PR #208)**, 승인 12/06 민재 "A ㄱㄱ". EditMode 653 통과(`LevelChipColorFollowsOutfitStage`), `/code-review` 반영(봇 판단 한 곳·Lv.2는 `--color-primary`), 에디터에서 Lv.1–6 가짜 러너 10명과 달리며 칩 색(Lv.4 보라·5 라임·6 금색 테)과 옷(Lv.3 코랄·헤어밴드 등)이 맞는 것 캡처로 확인
 - 담당: 민재(Claude). 색 다듬기는 상준
 - 근거: 12/06 민재가 에디터에서 10명과 달려 본 뒤 "나보다 느리거나 빠를 때 색 바꾸는 거 별로", "레벨마다 고유의 색이 있는 게 좋을 듯". 시안(로컬 HTML `scratchpad/tag_colors/index.html`)에서 A안
 - 브랜치 `feat/hud-mode-setting`(계획 0102와 같은 PR)
