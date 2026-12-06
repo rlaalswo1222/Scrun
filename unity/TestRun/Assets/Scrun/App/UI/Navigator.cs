@@ -197,6 +197,7 @@ namespace Scrun.App
         void Create(AppScreen s)
         {
             s.Create(this); // 실패하면 여기서 예외 → 지금 화면은 그대로
+            if (!s.ShowsWorld) ScreenTransitions.AddBackdrop(s.Root, s.RootClass); // 넘기는 동안 화면마다 바탕(계획 0106)
             s.Root.style.display = DisplayStyle.None;
             s.NavShown = false;
             host.Add(s.Root);

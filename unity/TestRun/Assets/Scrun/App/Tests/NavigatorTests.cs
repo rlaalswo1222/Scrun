@@ -172,6 +172,47 @@ namespace Scrun.App.Tests
             CollectionAssert.IsEmpty(got);
         }
 
+        sealed class World : AppScreen
+        {
+            protected override string Uxml => "UI/Placeholder";
+            public override bool ShowsWorld => true;
+        }
+
+        static VisualElement Backdrop(AppScreen s) => ScreenTransitions.BackdropOf(s.Root);
+
+        // 계획 0106: 넘기는 동안 두 화면이 겹쳐 비치지 않게 화면마다 바탕(평소엔 숨김), 맵처럼 뒤 3D가 보이는 화면은 없음
+        [Test]
+        public void 화면마다_숨긴_바탕을_맨_아래에_두고_맵_화면엔_안_둔다()
+        {
+            nav.ShowTabs(AppTab.Home);
+            var detail = new Probe("상세", log);
+            nav.Push(detail);
+            var b = Backdrop(detail);
+            Assert.IsNotNull(b, "바탕이 Root 맨 아래");
+            Assert.AreEqual(DisplayStyle.None, b.style.display.value, "움직임이 없으면 안 보임");
+            Assert.AreEqual(PickingMode.Ignore, b.pickingMode);
+            var map = new World();
+            nav.Push(map);
+            Assert.IsNull(Backdrop(map));
+        }
+
+        // 나가는 동안 고정한 높이·보이던 바탕은 다시 보일 때(움직임이 끊기거나 끝나면 같은 정리) 남지 않음
+        [Test]
+        public void 다시_보이면_나갈_때_고정한_높이와_바탕을_푼다()
+        {
+            var el = new VisualElement();
+            ScreenTransitions.AddBackdrop(el, "app-root--celebrate");
+            var b = ScreenTransitions.BackdropOf(el);
+            Assert.IsTrue(b.ClassListContains("app-root--celebrate"), "그 화면의 바탕 클래스");
+            el.style.bottom = StyleKeyword.Auto; // Leave가 움직이는 동안 넣는 값
+            el.style.height = 500f;
+            b.style.display = DisplayStyle.Flex;
+            new ScreenTransitions().Enter(el, NavMotion.None);
+            Assert.AreEqual(StyleKeyword.Null, el.style.height.keyword);
+            Assert.AreEqual(StyleKeyword.Null, el.style.bottom.keyword);
+            Assert.AreEqual(DisplayStyle.None, b.style.display.value);
+        }
+
         [Test]
         public void 숨는_중인_탭_바는_안_보이는_것으로_본다()
         {
