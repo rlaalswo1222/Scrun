@@ -19,6 +19,8 @@ namespace Scrun.App.Tests
         {
             dir = Path.Combine(Path.GetTempPath(), "scrun-recovery-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(dir);
+            // 에디터는 도메인 리로드를 꺼 둬서 Play 때 남은 시트·기다리는 러닝이 그대로 넘어옴(Play 직후 돌리면 시트 테스트가 실패했음) → 시작할 때 비움
+            RecoveryPrompt.ResetForTest();
         }
 
         [TearDown]

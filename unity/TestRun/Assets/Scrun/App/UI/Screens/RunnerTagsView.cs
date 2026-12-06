@@ -24,6 +24,7 @@ namespace Scrun.App
         readonly List<string> gone = new List<string>();
         readonly HashSet<string> present = new HashSet<string>();
         readonly List<Rect> placed = new List<Rect>();
+        readonly List<VisualElement> cards = new List<VisualElement>(); // 이름표가 피할 HUD 카드(미니맵·거리·앞뒤 간격·개발 상자)
         readonly List<(VisualElement tag, Vector2 at)> pendingTags = new List<(VisualElement, Vector2)>();
         const float StackGap = 2f;
         const int MaxStack = 1; // 겹치면 이만큼만 위로 올리고, 그래도 겹치면 숨김(먼 사람 이름표가 기둥처럼 쌓이지 않게, 12/05)
@@ -62,6 +63,8 @@ namespace Scrun.App
             cardDistRow = hudRoot.Q<VisualElement>("hud-card-dist-row");
             if (layer == null || card == null || cardName == null || cardGap == null || cardDist == null || cardLevel == null || cardSpeed == null || cardSpeedRow == null)
                 throw new InvalidOperationException("RunHud.uxml에 이름표 층·러너 카드가 없음");
+            hudRoot.Query<VisualElement>(className: "hud-card").ForEach(cards.Add);
+            if (hudRoot.Q<VisualElement>("hud-dev") is VisualElement dev) cards.Add(dev);
             hudRoot.Q<Button>("hud-card-close").clicked += Close;
             card.SetVisible(false);
         }
@@ -77,6 +80,7 @@ namespace Scrun.App
             var panel = layer.panel;
             RemoteRunner open = null;
             placed.Clear();
+            if (panel != null) AddCardAreas();
             present.Clear();
             pendingTags.Clear();
             float now = Time.unscaledTime;
@@ -145,15 +149,25 @@ namespace Scrun.App
         Vector2 ToLayer(Vector2 screen, IPanel panel) =>
             layer.WorldToLocal(RuntimePanelUtils.ScreenToPanel(panel, new Vector2(screen.x, Screen.height - screen.y)));
 
-        // 머리 위 자리(층 좌표)에 이름표를 놓음. 다른 이름표와 겹치면 MaxStack칸까지 위로, 그래도 겹치면 숨김. 크기는 지난 프레임 배치 값
+        // 보이는 HUD 카드 자리를 먼저 차지해 둠: 이름표 층이 카드들 밑이라 그 자리 이름표는 카드에 깔려 반쯤 가려졌음(12/06 왼쪽 아래 앞뒤 간격 카드).
+        // 이름표끼리처럼 한 칸 위로 피하고, 그래도 겹치면 숨김. 숨긴 카드(SetVisible)·아직 배치 전(크기 0·NaN)은 건너뜀
+        void AddCardAreas()
+        {
+            foreach (var c in cards)
+            {
+                if (!c.IsVisible()) continue;
+                var area = layer.WorldToLocal(c.worldBound);
+                if (area.width > 0f && area.height > 0f) placed.Add(area);
+            }
+        }
+
+        // 머리 위 자리(층 좌표)에 이름표를 놓음. 크기는 지난 프레임 배치 값
         void Place(VisualElement tag, Vector2 at)
         {
             float w = tag.resolvedStyle.width, h = tag.resolvedStyle.height;
             if (w > 0f && h > 0f)
             {
-                var rect = new Rect(at.x - w / 2f, at.y - h, w, h);
-                for (int k = 0; k < MaxStack && Overlaps(rect); k++) rect.y -= h + StackGap;
-                if (Overlaps(rect))
+                if (TagSpot(new Rect(at.x - w / 2f, at.y - h, w, h), placed) is not Rect rect)
                 {
                     Show(tag, false);
                     return;
@@ -166,10 +180,17 @@ namespace Scrun.App
             Show(tag, true);
         }
 
-        bool Overlaps(Rect rect)
+        // 이름표 자리: 이미 차지한 자리(HUD 카드·먼저 놓은 이름표)와 겹치면 MaxStack칸까지 위로, 그래도 겹치면 null(숨김)
+        internal static Rect? TagSpot(Rect rect, IReadOnlyList<Rect> taken)
         {
-            for (int i = 0; i < placed.Count; i++)
-                if (placed[i].Overlaps(rect)) return true;
+            for (int k = 0; k < MaxStack && Overlaps(rect, taken); k++) rect.y -= rect.height + StackGap;
+            return Overlaps(rect, taken) ? null : rect;
+        }
+
+        static bool Overlaps(Rect rect, IReadOnlyList<Rect> taken)
+        {
+            for (int i = 0; i < taken.Count; i++)
+                if (taken[i].Overlaps(rect)) return true;
             return false;
         }
 
