@@ -139,6 +139,15 @@
     -unity-background-scale-mode: scale-and-crop;
 }
 
+/* 화면을 넘기는 동안 화면마다 깔리는 같은 바탕(ScreenTransitions.AddBackdrop, 계획 0106). 자리·크기는 코드가 app-root와 같게.
+   그 화면의 아래 app-root--* 클래스를 같이 붙여 바탕을 고름(아래 규칙이 뒤에 있어 덮어씀) */
+.screen-backdrop {
+    position: absolute;
+    background-color: var(--bg-app);
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgBase.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
 /* 맵처럼 뒤의 3D가 보여야 하는 화면(AppScreen.ShowsWorld): 앱 배경을 투명하게. 맵 위 카드는 어두운 유리(밝은 맵 위 글자 대비) */
 .app-root--world {
     background-color: rgba(0, 0, 0, 0);
