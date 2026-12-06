@@ -34,7 +34,7 @@ unity/backup_*/
 # 섬 지형·도로·식생 메시: 메뉴 Scrun → Build Island Scene으로 다시 만듦
 unity/TestRun/Assets/Scrun/Course/Generated/
 
-# Mixamo 원본(약관상 원본 파일 재배포 금지로 판단): README "처음 받았을 때"대로 각자 mixamo.com에서 받음
+# Mixamo 원본(약관상 원본 파일 재배포 금지로 판단): `docs/setup.md` "처음 받았을 때"대로 각자 mixamo.com에서 받음
 # .meta는 올림(애니메이터 연결 유지). Alpha_* = Y Bot을 단순화한 메시, 섬 만들기 메뉴가 다시 만듦
 unity/mixamo/
 unity/TestRun/Assets/Scrun/Characters/YBot/*.fbx
