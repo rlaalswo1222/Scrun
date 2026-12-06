@@ -98,7 +98,7 @@ flowchart LR
     subgraph Server["서버 (Oracle Cloud, Docker Compose)"]
         Caddy["Caddy<br/>HTTPS"] --> API["api<br/>REST (FastAPI)"]
         Caddy --> RT["realtime<br/>WebSocket 방 · 페이스 봇"]
-        Caddy --> OCR["ocr<br/>계기판 인증 검증"]
+        Caddy --> OCR["ocr<br/>계기판 인증"]
         API --> DB[("PostgreSQL")]
         RT --> DB
         OCR --> DB
