@@ -195,6 +195,25 @@ namespace Scrun.App.Tests
             Assert.IsNull(RunnerTagsView.LevelColor(null));
         }
 
+        // 계획 0105: 머리 위 이름표는 HUD 카드 자리를 피함(카드에 깔려 가려지던 것). 카드 위 끝에 걸치면 한 칸 위로, 카드 안 깊이면 숨김
+        [Test]
+        public void TagAvoidsHudCards()
+        {
+            var gapsCard = new UnityEngine.Rect(20, 300, 160, 60); // 왼쪽 아래 앞뒤 간격 카드(층 좌표, y는 아래로)
+            var taken = new System.Collections.Generic.List<UnityEngine.Rect> { gapsCard };
+
+            var free = new UnityEngine.Rect(400, 200, 80, 30);
+            Assert.AreEqual(free, RunnerTagsView.TagSpot(free, taken), "카드와 안 겹치면 머리 위 그대로");
+
+            var edge = new UnityEngine.Rect(60, 285, 80, 30); // 아래 15px가 카드에 걸침
+            var moved = RunnerTagsView.TagSpot(edge, taken);
+            Assert.IsNotNull(moved, "한 칸 위로 피함");
+            Assert.LessOrEqual(moved.Value.yMax, gapsCard.yMin, "카드 위로 올라감");
+            Assert.AreEqual(edge.x, moved.Value.x);
+
+            Assert.IsNull(RunnerTagsView.TagSpot(new UnityEngine.Rect(60, 320, 80, 30), taken), "카드 안 깊이면 숨김");
+        }
+
         [Test]
         public void ReconnectingShowsBannerAndDimsOthers()
         {
