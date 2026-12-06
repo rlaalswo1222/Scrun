@@ -9,7 +9,7 @@ namespace Scrun.Experiments.EditorTools
     // 경계 터널을 지금 / 터널 + 꾸미기 두 판으로 찍음(11/28 상준 "영상이나 화면으로 비교"). 에디터를 띄우지 않고 배치로:
     // BT_MODE=savehybrid|still|video BT_NAMES=1200,1800 … Unity -batchmode -projectPath … -executeMethod Scrun.Experiments.EditorTools.BoundaryTunnelBatch.Run -quit
     // 재생 대신 장면마다 러너를 옮기고(맵 위 거리), 달리기 동작을 Animator.Update로 진행, 스킨 메쉬를 구워 그림(배치에서는 스킨 메쉬가 안 그려짐).
-    // 카메라는 FollowCamera와 같은 계산(부드럽게 따라가기는 뺌). savehybrid만 장면을 저장하고, still·video는 찍은 뒤 그 경계를 빼고 저장하지 않음
+    // 카메라는 FollowCamera와 같은 계산(부드럽게 따라가기·빨라지면 시야각 넓히기(계획 0107)는 빼고 장면 시야각). savehybrid만 장면을 저장하고, still·video는 찍은 뒤 그 경계를 빼고 저장하지 않음
     public static class BoundaryTunnelBatch
     {
         const float Fps = 24f;
