@@ -15,6 +15,10 @@ namespace Scrun
         [SerializeField] float lookHeight = 1.2f;
         [SerializeField] float smooth = 5f;
         [SerializeField] float lookSmooth = 4f;
+        // 12/06(계획 0083 1-22): 맵 배율이 속도 따라 3–5배까지 올라가면 부드럽게 따라가느라 카메라가 2.8m 더 처져 아바타가 작아졌다.
+        //   처지는 거리를 이만큼으로 막는다. 맵 초속 8m까지는 예전과 같다. 0이면 제한 없음
+        [SerializeField] float maxLag = 1.6f;
+        [SerializeField] float maxLookLag = 2.4f;
 
         Vector3 look;
 
@@ -53,8 +57,11 @@ namespace Scrun
             if (!target) return;
             Want(out var pos, out var at);
             float dt = Time.deltaTime;
-            transform.position = Vector3.Lerp(transform.position, pos, 1f - Mathf.Exp(-smooth * dt));
+            var next = Vector3.Lerp(transform.position, pos, 1f - Mathf.Exp(-smooth * dt));
+            if (maxLag > 0f && (next - pos).sqrMagnitude > maxLag * maxLag) next = pos + (next - pos).normalized * maxLag;
+            transform.position = next;
             look = Vector3.Lerp(look, at, 1f - Mathf.Exp(-lookSmooth * dt));
+            if (maxLookLag > 0f && (look - at).sqrMagnitude > maxLookLag * maxLookLag) look = at + (look - at).normalized * maxLookLag;
             transform.LookAt(look);
         }
     }
