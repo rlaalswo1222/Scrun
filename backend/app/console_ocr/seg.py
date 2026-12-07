@@ -5,6 +5,7 @@ torch 없이 onnxruntime(MIT)·OpenCV·numpy만. 입력은 학습과 같은 전�
 1. 신뢰도 문턱, 분류 상관없이 겹친 상자 정리(같은 자리에 두 숫자를 읽지 않게)
 2. 왼쪽부터 정렬. '.'은 숫자 높이의 아래쪽 40%에 있을 때만(위쪽 점은 표시등)
 3. 숫자 높이가 다른 줄(작은 단위·다른 칸)은 버림: 가장 큰 숫자 높이의 60%보다 작으면 뺌
+그 앞에 `drop_ghosts`(12/08): 꺼진 자리 "8"과 켜진 숫자 안의 가짜 숫자를 버림(아래 설명)
 """
 import cv2
 import numpy as np
@@ -14,6 +15,11 @@ CLASSES = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "-", ".", ":"]   # 
 DOT, COLON, DASH = CLASSES.index("."), CLASSES.index(":"), CLASSES.index("-")
 IN_H, IN_W = 160, 320
 READ_CONF = 0.4   # 글자로 쓰는 상자 점수 문턱
+# 꺼진 자리 거르기(drop_ghosts). 채도 = 픽셀의 가장 밝은 채널 − 가장 어두운 채널, 상자 안 상위 5%(95번째 백분위).
+# 12/08 13 mini 앱 사진(빨간 LED, 꺼진 획이 베이지 "8"로 비침): 꺼진 자리 19–35, 켜진 숫자 94–199
+GHOST_RATIO = 0.4      # 가장 선명한 숫자의 이 비율보다 흐린 글자는 꺼진 자리
+GHOST_MIN_TOP = 60.0   # 가장 선명한 숫자도 이보다 흐리면(흰 LED·LCD처럼 색이 없음) 채도로 못 가림 → 거르지 않음
+OVERLAP_X = 0.5        # 숫자 상자가 점수가 더 높은 숫자와 가로로 자기 폭의 이만큼 넘게 겹치면 가짜(7세그먼트 숫자는 안 겹침)
 
 
 def letterbox(img: np.ndarray, scale_jitter: float = 0.0, rng=None):
@@ -104,4 +110,40 @@ class OnnxReader:
     def read(self, img: np.ndarray) -> str:
         # 글자 문턱(0.4)으로 한 번에 걸러 겹침 정리도 detect의 cv2 한 번만(같은 IoU 0.5·분류 상관없이, #61·#68 리뷰).
         # 낮은 문턱 detect는 채점(eval)에서 상자를 볼 때만
-        return read_text(self.detect(img, conf=READ_CONF), conf=READ_CONF, nms=False)
+        return read_text(drop_ghosts(self.detect(img, conf=READ_CONF), img), conf=READ_CONF, nms=False)
+
+
+def _chroma95(img: np.ndarray, d) -> float:
+    """상자 안 채도(가장 밝은 채널 − 가장 어두운 채널)의 95번째 백분위. 상자는 반올림해 그림 안으로 자름."""
+    x0, y0, x1, y1 = (int(round(float(v))) for v in d[:4])
+    x0, y0 = max(0, x0), max(0, y0)
+    x1, y1 = min(img.shape[1], x1), min(img.shape[0], y1)
+    if x1 <= x0 or y1 <= y0:
+        return 0.0
+    p = img[y0:y1, x0:x1].astype(np.int16)
+    return float(np.percentile(p.max(axis=2) - p.min(axis=2), 95))
+
+
+def drop_ghosts(dets: np.ndarray, img: np.ndarray) -> np.ndarray:
+    """detect 결과([N, 6])에서 가짜 글자를 버림(12/08, 앱 사진에서 0.07 km를 "910.07"로 읽던 것).
+
+    1. 겹친 숫자: 점수 높은 순으로 보며, 숫자 상자가 이미 남긴 숫자와 가로로 자기 폭의 OVERLAP_X 넘게 겹치면 버림.
+       켜진 "0"의 왼쪽 세로 획을 "1"로 한 번 더 읽는 일(IoU는 0.5 아래라 NMS를 지나감)
+    2. 꺼진 자리: 글자(숫자·점·콜론·대시)마다 채도를 재 가장 선명한 숫자의 GHOST_RATIO보다 흐리면 버림.
+       계기판은 꺼진 획도 비쳐서 빈 자리가 흐린 "8"로 읽힘. 가장 선명한 숫자가 GHOST_MIN_TOP보다 흐리면 그대로
+    앱(com.scrun.consoleocr SegReader.DropGhosts)과 같은 계산이어야 서버 뒤 검증이 앱 값과 맞음."""
+    if not len(dets):
+        return dets
+    is_digit = [CLASSES[int(d[5])] not in ".:-" for d in dets]
+    keep = []
+    for i in np.argsort(-dets[:, 4], kind="stable"):
+        d = dets[i]
+        if is_digit[i] and any(is_digit[k] and (min(d[2], dets[k][2]) - max(d[0], dets[k][0])) > OVERLAP_X * (d[2] - d[0])
+                               for k in keep):
+            continue
+        keep.append(i)
+    chroma = {i: _chroma95(img, dets[i]) for i in keep}
+    top = max((chroma[i] for i in keep if is_digit[i]), default=0.0)
+    if top >= GHOST_MIN_TOP:
+        keep = [i for i in keep if chroma[i] >= GHOST_RATIO * top]
+    return dets[sorted(keep)]
