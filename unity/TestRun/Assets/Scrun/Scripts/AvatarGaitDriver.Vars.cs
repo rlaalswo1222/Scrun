@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Scrun
 {
     // 12/08 달리기 변주(상준 "그냥 달리는 것도 좋은데 일정 속도에서는 덤블링을 하거나 재밌는 요소를" → 제안 1·2 "다 반영해줘", 계획 0083 1-28).
-    //  1) 속도 구간별: 걷기(두리번·기지개·손 흔들기), 조깅 6.2–9(깡충 스킵·팔 돌리기), 달리기 9–12(점프 한 바퀴·치고 나가기),
+    //  1) 속도 구간별: 걷기(두리번·기지개·손 흔들기), 조깅 6.2–9(깡충 스킵. 팔 돌리기는 12/08 뺌), 달리기 9–12(점프 한 바퀴·치고 나가기),
     //     질주 12–16(덤블링·옆돌기·허들 넘기). 16 이상은 자동차 그대로
     //  2) 맵 구간별(600m 테마마다 들어선 뒤 한 번): 구름 깡충·화성 멀리뛰기·숲 버섯 트램펄린·얼음 스케이트·달 점프
     //  언제: 속도를 1 km/h 이상 올린 순간(그 속도 구간 동작), 맵 구간에 들어설 때(그 구간 동작), 꾸준히 달릴 때 22–40초마다 한 번.
@@ -23,7 +23,7 @@ namespace Scrun
         [System.NonSerialized] public string varPlaying;      // 지금 재생 중인 변주(없으면 null). 저장하면 장면에 ""로 남아 시작 6초 동안 서 있었음(12/08) → 저장 안 함
 
         static readonly string[] WalkVars = { "WalkLook", "WalkStretch", "WalkWave" };
-        static readonly string[] JogVars = { "JogSkip", "JogArmCircle" };
+        static readonly string[] JogVars = { "JogSkip" };   // 12/08 상준 "달리면서 팔 돌리는 거는 빼줘, 너무 부자연스럽다" → 팔 돌리기 뺌
         static readonly string[] RunVars = { "RunSpin", "RunDash" };
         static readonly string[] SprintVars = { "SprintFlip", "SprintCartwheel", "SprintHurdle" };
         static readonly string[] ZoneVars = { "ZoneSkyHops", "ZoneLongJump", "ZoneMushroomBounce", "ZoneIceSkate", "ZoneMoonJump" };   // 0 구름 … 4 달
