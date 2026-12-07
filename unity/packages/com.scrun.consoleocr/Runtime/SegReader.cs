@@ -12,6 +12,10 @@ namespace Scrun.ConsoleOcr
         internal const int InH = 160, InW = 320;
         const float ReadConf = 0.4f;   // READ_CONF(파이썬 0.4를 float32 배열과 비교 → 0.4f)
         const float NmsIou = 0.5f;
+        // seg.drop_ghosts(12/08): 꺼진 자리 "8"·켜진 숫자 안의 가짜 숫자 거르기. 값은 seg.py와 같게
+        internal const double GhostRatio = 0.4;     // GHOST_RATIO
+        internal const double GhostMinTop = 60.0;   // GHOST_MIN_TOP
+        const float OverlapX = 0.5f;                // OVERLAP_X(넘파이 2는 파이썬 float × float32 = float32)
 
         readonly ModelRunner model;
 
@@ -178,7 +182,88 @@ namespace Scrun.ConsoleOcr
             return n % 2 == 1 ? s[n / 2] : (float)((float)(s[n / 2 - 1] + s[n / 2]) / 2f);
         }
 
+        // seg._chroma95: 상자(반올림해 그림 안으로 자름) 안 채도(가장 밝은 채널 − 가장 어두운 채널)의 95번째 백분위
+        internal static double Chroma95(Mat8 img, float x0f, float y0f, float x1f, float y1f)
+        {
+            int x0 = Math.Max(0, (int)Math.Round((double)x0f, MidpointRounding.ToEven));
+            int y0 = Math.Max(0, (int)Math.Round((double)y0f, MidpointRounding.ToEven));
+            int x1 = Math.Min(img.W, (int)Math.Round((double)x1f, MidpointRounding.ToEven));
+            int y1 = Math.Min(img.H, (int)Math.Round((double)y1f, MidpointRounding.ToEven));
+            if (x1 <= x0 || y1 <= y0) return 0.0;
+            var v = new int[(x1 - x0) * (y1 - y0)];
+            int n = 0;
+            for (int y = y0; y < y1; y++)
+                for (int x = x0; x < x1; x++)
+                {
+                    int o = (y * img.W + x) * img.C;
+                    int b = img.D[o], g = img.D[o + 1], r = img.D[o + 2];
+                    v[n++] = Math.Max(b, Math.Max(g, r)) - Math.Min(b, Math.Min(g, r));
+                }
+            return Percentile(v, 95);
+        }
+
+        // np.percentile(정수 배열, q) 기본(linear): 자리 = (n − 1) × q/100, 두 값 사이를 numpy _lerp와 같은 식으로
+        internal static double Percentile(int[] v, double q)
+        {
+            Array.Sort(v);
+            double idx = (v.Length - 1) * (q / 100.0);
+            int lo = (int)Math.Floor(idx);
+            int hi = Math.Min(lo + 1, v.Length - 1);
+            double t = idx - lo;
+            double a = v[lo], diff = v[hi] - v[lo];
+            return t >= 0.5 ? v[hi] - diff * (1 - t) : a + diff * t;
+        }
+
+        // seg.drop_ghosts: 1) 점수 높은 순으로, 숫자 상자가 남긴 숫자와 가로로 자기 폭의 절반 넘게 겹치면 버림(켜진 "0"의
+        // 세로 획을 "1"로 한 번 더 읽음) 2) 글자마다 채도를 재 가장 선명한 숫자의 GhostRatio보다 흐리면 버림(꺼진 획이 비친 "8").
+        // 가장 선명한 숫자가 GhostMinTop보다 흐리면(흰 LED·LCD) 2는 안 함. 남은 상자는 원래 순서대로
+        static List<Det> DropGhosts(List<Det> dets, Mat8 img)
+        {
+            if (dets.Count == 0) return dets;
+            var isDigit = new bool[dets.Count];
+            for (int i = 0; i < dets.Count; i++) isDigit[i] = dets[i].Cls != Dot && dets[i].Cls != Colon && dets[i].Cls != Dash;
+            var order = new int[dets.Count];
+            for (int i = 0; i < order.Length; i++) order[i] = i;
+            StableSortDesc(order, i => dets[i].Score);   // np.argsort(-점수, kind="stable")
+            var keep = new List<int>();
+            foreach (int i in order)
+            {
+                var d = dets[i];
+                bool fake = false;
+                if (isDigit[i])
+                    foreach (int k in keep)
+                    {
+                        if (!isDigit[k]) continue;
+                        float over = (float)(Math.Min(d.X1, dets[k].X1) - Math.Max(d.X0, dets[k].X0));
+                        if (over > (float)(OverlapX * (float)(d.X1 - d.X0))) { fake = true; break; }
+                    }
+                if (!fake) keep.Add(i);
+            }
+            var chroma = new Dictionary<int, double>();
+            double top = 0.0;
+            foreach (int i in keep)
+            {
+                chroma[i] = Chroma95(img, dets[i].X0, dets[i].Y0, dets[i].X1, dets[i].Y1);
+                if (isDigit[i]) top = Math.Max(top, chroma[i]);
+            }
+            if (top >= GhostMinTop) keep = keep.FindAll(i => chroma[i] >= GhostRatio * top);
+            keep.Sort();
+            var res = new List<Det>(keep.Count);
+            foreach (int i in keep) res.Add(dets[i]);
+            return res;
+        }
+
         // OnnxReader.read
-        public string Read(Mat8 img) => ReadText(Detect(img));
+        public string Read(Mat8 img) => ReadText(DropGhosts(Detect(img), img));
+
+        // 시험용: 상자(x0, y0, x1, y1, 점수, 분류 번호)로 read_text(drop_ghosts(…)) — 서버 tests/test_console_seg.py와 같은 경우
+        internal static string ReadBoxes(float[][] boxes, Mat8 img, bool dropGhosts = true)
+        {
+            var dets = new List<Det>(boxes.Length);
+            foreach (var b in boxes) dets.Add(new Det { X0 = b[0], Y0 = b[1], X1 = b[2], Y1 = b[3], Score = b[4], Cls = (int)b[5] });
+            return ReadText(dropGhosts ? DropGhosts(dets, img) : dets);
+        }
+
+        internal static int ClassOf(string c) => Array.IndexOf(Classes, c);
     }
 }

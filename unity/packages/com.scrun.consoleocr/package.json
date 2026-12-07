@@ -1,6 +1,6 @@
 {
   "name": "com.scrun.consoleocr",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "displayName": "Scrun Console OCR",
   "description": "러닝머신 계기판 사진 → 거리·시간 읽기. 서버(backend/app/console_ocr, RapidOCR 3.10.0) 앞뒤 처리·규칙을 C#으로 옮긴 것(계획 0089, ADR-0016).",
   "unity": "6000.6",

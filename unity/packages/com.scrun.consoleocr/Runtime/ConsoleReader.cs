@@ -15,7 +15,7 @@ namespace Scrun.ConsoleOcr
     // 한 객체는 한 번에 한 읽기만(Read·ReadAsync·Warmup을 겹쳐 부르지 않음).
     public sealed class ConsoleReader : IDisposable
     {
-        public const string PackageVersion = "0.2.0";   // package.json version과 같게(서버로 보내는 modelVersion에 들어감)
+        public const string PackageVersion = "0.2.1";   // package.json version과 같게(서버로 보내는 modelVersion에 들어감)
         const int AgreeStop = 2;   // pool.AGREE_STOP: 같은 값으로 읽힌 사진이 이만큼이면 나머지는 안 읽음
 
         readonly ModelRunner det, rec, seg;
