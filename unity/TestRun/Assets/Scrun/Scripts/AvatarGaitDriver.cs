@@ -10,7 +10,7 @@ namespace Scrun
     //  - 발 미끄러짐을 줄이려고 재생 속도 = 속도 / 그 블렌드의 발 속도
     // 이동은 이 스크립트가 직접(앞으로 속도만큼). 루트 모션은 쓰지 않는다.
     [RequireComponent(typeof(Animator))]
-    public partial class AvatarGaitDriver : MonoBehaviour
+    public partial class AvatarGaitDriver : MonoBehaviour   // 변주(12/08)는 AvatarGaitDriver.Vars.cs
     {
         public enum Mode { Sweep, Keys, Fixed, External }
 
@@ -144,7 +144,7 @@ namespace Scrun
             }
 
             int next = state;
-            if (flipping) next = state;   // 덤블링은 끝까지(중간에 걷기·날기로 안 바꿈)
+            if (flipping || varPlaying != null) next = state;   // 덤블링·변주는 끝까지(중간에 걷기·날기로 안 바꿈)
             else if (state == 0 && speedKmh >= startAboveKmh) next = speedKmh >= runAboveKmh ? 2 : 1;
             else if (state == 1 && speedKmh >= runAboveKmh) next = 2;
             else if (state == 1 && speedKmh <= stopBelowKmh) next = 0;
@@ -164,6 +164,7 @@ namespace Scrun
                 an.CrossFadeInFixedTime(state == 4 ? DriveState : state == 3 ? FlyState : state == 2 ? RunState : state == 1 ? WalkState : IdleState, fade);
             }
             Tricks();
+            Vars();
 
             float blend, play = 1f;
             if (state == 1) blend = Mathf.Clamp(speedKmh, walkMinKmh, walkMaxKmh);
@@ -173,6 +174,7 @@ namespace Scrun
             an.SetFloat(SpeedParam, blend);
             an.speed = play;
             gaitLabel = state == 4 ? "자동차" : state == 3 ? "날기" : flipping ? "덤블링" : state == 2 ? (wingRun ? "날개 달리기" : "달리기") : state == 1 ? "걷기" : "서 있기";
+            if (VarLabel != null) gaitLabel = (state == 1 ? "걷기 · " : "달리기 · ") + VarLabel;
 
             // 날 때 떠오름(동작에는 높이를 넣지 않음: 달리기 ↔ 날기 섞는 동안 부드럽게)
             FlyWeight = Mathf.MoveTowards(FlyWeight, state == 3 ? 1f : 0f, Time.deltaTime / Mathf.Max(state == 3 ? liftSeconds : landSeconds, 0.01f));
