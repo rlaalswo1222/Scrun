@@ -76,8 +76,6 @@ namespace Scrun
         public bool moveForward = true;
         [Tooltip("Mode = External일 때 속도를 읽을 러너(맵의 Runner). 이동은 러너가 하므로 moveForward는 끈다")]
         public RunnerController runner;
-        [Tooltip("달리기 v25(12/08)와 짝: 컨트롤러에 RunV25 동작이 있으면 러너 맵 배율을 속도 따라 곡선으로(3 km/h 이하 2.5배 → 13 이상 5배, SmoothScale). 끄면 러너·트랙 배율 그대로")]
-        public bool runnerScaleBySpeed = true;
         public string gaitLabel = "서 있기";
 
         Animator an;
@@ -94,27 +92,6 @@ namespace Scrun
             spine = an.GetBoneTransform(HumanBodyBones.Spine);
             head = an.GetBoneTransform(HumanBodyBones.Head);
             baseY = transform.localPosition.y;
-            // v25 동작은 이 배율로 디딘 발이 밀리게 만들어졌다(gait_v20_run.py STYLE=tier5 MAPSCALE). 다른 컨트롤러면 배율을 건드리지 않음
-            // [팀 확인] 켜면 내 맵 위치가 실제 거리 × 배율보다 앞서 간다(RunnerController.trackExtra). 같은 맵의 다른 러너·고스트·서버 자리 계산이 같이 바뀌어야 함
-            if (runner && runnerScaleBySpeed && HasClip("RunV25")) { runner.ScaleKnots = SmoothScaleKnots(); runner.ScaleBySpeed = true; }
-        }
-
-        // 맵 배율 곡선(v25): S(v) = 2.5 + 2.5·smoothstep((v − 3)/10). 3 km/h 이하 2.5배, 5 2.76, 6 3.04, 7 3.38, 9 4.12, 11 4.74, 13 이상 5배.
-        //   화면 속도(v·S)가 1 km/h마다 3–8 km/h씩 고르게 늘어 꺾이는 곳이 없음. 0.5 km/h마다 점을 찍어 RunnerController가 직선으로 이음.
-        //   gait_v20_run.py STYLE=tier5의 MAPSCALE과 같은 점(달리기 디딘 발이 이 속도로 밂). [팀 확인] 같은 맵의 다른 러너도 같은 곡선을 써야 함
-        public static float SmoothScale(float kmh) { float x = Mathf.Clamp01((kmh - 3f) / 10f); return 2.5f + 2.5f * x * x * (3f - 2f * x); }
-        static Vector2[] SmoothScaleKnots()
-        {
-            var k = new Vector2[41];
-            for (int i = 0; i <= 40; i++) k[i] = new Vector2(i * 0.5f, SmoothScale(i * 0.5f));
-            return k;
-        }
-
-        bool HasClip(string prefix)
-        {
-            var rc = an ? an.runtimeAnimatorController : null; if (!rc) return false;
-            foreach (var c in rc.animationClips) if (c && c.name.StartsWith(prefix)) return true;
-            return false;
         }
 
         // 꺼졌다 켜지면 Animator는 처음 상태(서 있기)로 돌아가는데 state는 그대로라 전환이 안 일어나

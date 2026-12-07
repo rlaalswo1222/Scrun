@@ -113,6 +113,8 @@
     → develop 경로·.meta를 두고 본문만 바꾼다(namespace Scrun, 기본값 6.2/5.4, develop 머리 주석 살림). Vars는 `Scripts/AvatarGaitDriver.Vars.cs`로. cameraSpeedFov·roadSeams·roadRings와 Start()의 그 부분은 지운다(안 씀, 줄 문제 원인)
   - `RunnerController`: develop은 WorldScale = track.WorldScale(고정), TrackDistance = Distance × WorldScale, Driven·SetSpeedSource. 우리 판은 속도 따라 배율(trackExtra 누적)
     → 끄고 켤 수 있게(scaleBySpeed 기본 false) 더하고 Driven·SetSpeedSource는 그대로. 켜는 것은 민재 확인 뒤(다른 러너·고스트·서버 맵 위치) [팀 확인]
+- (12/08 4배 고정, 민재 PR #225 리뷰 + 상준 "4배로") 위 속도 배율은 쓰지 않는다. 달리기 FBX는 `avatar_lowpoly_run_v27x4_k06–k20`(11개, 클립 RunV27x4_kNN)로 바꾸고 run_v25는 뺀다.
+  변주 FBX 12개(Jog·Run·Sprint·Zone)는 4배 바탕으로 다시 뽑음(파일 이름·.meta 같음). 드라이버·러너의 곡선 코드는 빼고 배율은 `Track.WorldScale` = 4 하나(민재가 장면 값·서버 코스 길이 750 m를 바꿈)
   - `FollowCamera`: develop에는 maxLag가 없다(맵 5배에서 카메라 처짐 막기). speedFov는 안 옮김
   - 컨트롤러(같은 경로·GUID 1ed515ec…): develop은 run·walk v15를 가리킴. 우리 판은 run_v25·walk_v25·var_v26 + flip_v19_k17·fly_v16·drive_v16을 가리키니 그 FBX(.meta)도 같이 옮긴다. 빌더 AvatarRunFixV5.cs는 develop에 없다
 

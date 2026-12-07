@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: ced203b6a94f43e0a3815be0cfe23eb4
+guid: 40a7209bd7c44b50be3ba99718af7920
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -37,7 +37,7 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: RunV25_k09
+      name: RunV27x4_k09
       takeName: Scene
       internalID: -623603649343465320
       firstFrame: 1

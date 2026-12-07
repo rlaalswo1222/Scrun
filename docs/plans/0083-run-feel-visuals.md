@@ -141,6 +141,17 @@
      큰 머리 때문에 팔을 똑바로 세우면 뒤에서 머리에 가려 안 보여서, 팔은 V자(45°)로 바깥으로 든다(기지개·버섯·구름). 스케이트 팔은 T자로 굳어 보여 아래·앞뒤로
    - Unity(공유 폴더, 장면 저장·커밋 없음): FBX `avatar_lowpoly_var_v26_<이름>` 15개 + .meta(덤블링 v19 설정 복사), 컨트롤러에 상태 `Var_<이름>`(AvatarRunFixV5),
      `AvatarGaitDriver.Vars.cs`(새 파일, 변주 고르기·때 맞추기), `SpeedRampRecorder.cues`(영상용 "초|명령|값")
+1-29. **맵 배율을 고정값 하나로**(12/08 민재 PR #225 리뷰 + 상준 "배율이 다르니까 실제로 14와 7이면 두 배 차이가 나야 하는데 반영이 안 돼서 신뢰성이 떨어져, 고정 배율 어떤지 봐줘").
+   - 이유(민재): 같이 달리기·서버는 실제 거리만 주고받고 각 폰이 거리 × 배율로 놓는다. 곡선이면 같은 거리를 달려도 맵 위치가 달라져 친구·봇·고스트·미니맵·이름표가 틀어지고, 14 km/h와 7 km/h가 맵에서 약 3배 차이가 난다
+   - 고정 배율 후보(화면 속도 = 실제 × 배율): 3배 걷기 4 → 12, 조깅 7 → 21, 질주 14 → 42 / 4배 16·28·56 / 5배 20·35·70 (곡선 v25는 10.3·23.7·70).
+     실제 한 바퀴 = 3 km ÷ 배율(3배 1 km, 4배 750 m, 5배 600 m). 디딘 발 미끄러짐(달리기, 동작을 그 배율에 맞춰도): 3배 거의 0, 4배 1.5–2.3 m/s(한 걸음 7–17cm), 5배 3.6–6 m/s(20–30cm).
+     걷기는 보폭 1.6배라 배율과의 차이만큼 미끄러짐(3배 47%, 4배 60%, 5배 68%)
+   - 동작: `gait_v20_run.py STYLE=tier5 MAPSCALE="0:k,20:k"`로 3·4·5배 세 벌 → Unity `avatar_lowpoly_run_v27x{3,4,5}_kNN`(클립 RunV27x{배}_kNN).
+     `AvatarRunFixV5` 메뉴 Scrun → Experiments → Speed Feel → 고정 배율 3배·4배·5배(·곡선 v25 되돌리기), `AvatarGaitDriver`가 RunV27x{배}면 러너 배율을 그 숫자로 고정.
+     공유 폴더 컨트롤러는 지금 4배(배치로 채움). 비교 시안 `art/review_1206/v27_fixed_scale_3_4_5.mp4`
+   - 정하면: 그 배율 동작만 남기고, 브랜치에서는 곡선 코드(runnerScaleBySpeed·SmoothScale·RunnerController 속도 배율·trackExtra)를 빼고 `Track.WorldScale` 하나만 씀(민재가 Track.WorldScale·서버 코스 길이를 같이 바꿈)
+   - **4배로 확정**(12/08 상준 "4배로"): 공유 폴더 컨트롤러 = 달리기 v27x4 + 걷기 v25 + 변주(조깅·달리기·질주·맵 구간 12개를 4배 바탕으로 다시 뽑음, 걷기 변주 3개는 그대로).
+     `AvatarRunFixV5` 기본 RunVer 27·FixedScale 4. 재생하면 러너 배율 4·7·14 km/h 모두 4배 확인. 실제 한 바퀴 750 m(구간 하나 150 m)
 2. ✕ 착지 먼지·바람 줄 시안(Unity 재생 중)은 상준이 빼기로 함
 3. 2번 후보 중 고른 것 시안 → 상준 확인
 4. 앱 반영 PR: ✅ v15 동작·Foot IK·촘촘한 단서·세계 속도 장치(1-15). 남은 것: 착지 눌림 스크립트, 아이폰 실측(30fps·그리기 호출), 세계 속도 켜기 결정
@@ -157,7 +168,7 @@
   - `AvatarGaitDriver`는 develop 자리(`Scripts/`, namespace `Scrun`, GUID 그대로)에 합침. 걷기·달리기 경계는 develop 값(6.2/5.4) 그대로
   - 16 km/h 묘기(`tricks`)는 기본 끔: 공유 폴더는 자동차를 타는데, 자동차·날개 모형과 `AvatarKart`·`AvatarWings`는 옮기지 않음. 컨트롤러의 Flip·Fly·Drive 상태와 FBX 3개는 연결이 끊기지 않게만 넣음
   - 카메라 시야 넓힘(`FollowCamera.speedFov`)·길 눈금 줄(`RoadSpeedCues`)은 12/06에 뺀 시안이라 옮기지 않음. 카메라는 `maxLag`만
-  - `RunnerController`는 develop 구조(트랙 배율 `Track.WorldScale`, `Driven`) 위에 속도 배율(`scaleBySpeed`·`scaleKnots`·`trackExtra`)을 더함. 기본 꺼짐, `AvatarGaitDriver`가 컨트롤러에 RunV25가 있을 때만 켬
+  - (12/08 고정 4배로 바꿈, 1-29) 처음엔 `RunnerController`에 속도 배율(`scaleBySpeed`·`scaleKnots`·`trackExtra`)을 더했으나 민재 리뷰로 뺌. 맵 배율은 develop 그대로 `Track.WorldScale` 하나. 달리기 동작은 v27x4(4배에 맞춤), `AvatarGaitDriver`는 러너 배율을 건드리지 않음
   - 컨트롤러는 공유 폴더 `AvatarRunFixV5`로 채운 파일을 그대로 옮김. 빌더는 실험 파일(Y Bot·옛 컨트롤러·묘기)에 기대어 옮기지 않음
   - `AvatarGaitDriver.Vars.cs` 102줄에서 닫는 괄호가 주석 안에 들어가 있던 것을 고침
-- [팀 확인] 속도 배율을 켜면 내 맵 위치(실제 거리 × 트랙 배율 + 더 간 몫)와 다른 러너·고스트 자리(실제 거리 × 트랙 배율)가 어긋난다. 서버가 맵 위치도 주고받거나, 같이 달리기에서는 배율을 끄는 결정이 필요
+- [팀 확인] 우주 루프 장면 `Track.WorldScale` = 4와 서버 코스 길이(실제 한 바퀴 750 m)는 민재가 바꿈. 1배로 두면 달리기 발이 크게 미끄러짐. 걷기는 4배에서 발이 미끄러져 보여 발표 뒤 다듬기

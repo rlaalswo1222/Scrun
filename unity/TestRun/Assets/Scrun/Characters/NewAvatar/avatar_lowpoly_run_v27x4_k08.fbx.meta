@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 33a941f32c5f4a779b0422caf9ad2dad
+guid: eaadece66df44bdabdda28b94053aafb
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
@@ -37,11 +37,11 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: RunV25_k07
+      name: RunV27x4_k08
       takeName: Scene
       internalID: -623603649343465320
       firstFrame: 1
-      lastFrame: 40
+      lastFrame: 38
       wrapMode: 0
       orientationOffsetY: 0
       level: 0
@@ -300,23 +300,23 @@ ModelImporter:
         length: 0
         modified: 0
     skeleton:
-    - name: avatar_lowpoly_run_v19_k07(Clone)
+    - name: avatar_lowpoly_run_v19_k08(Clone)
       parentName: 
       position: {x: 0, y: 0, z: 0}
       rotation: {x: 0, y: 0, z: 0, w: 1}
       scale: {x: 1, y: 1, z: 1}
     - name: Avatar_Body
-      parentName: avatar_lowpoly_run_v19_k07(Clone)
+      parentName: avatar_lowpoly_run_v19_k08(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: Outfit_L1
-      parentName: avatar_lowpoly_run_v19_k07(Clone)
+      parentName: avatar_lowpoly_run_v19_k08(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: -0.7071068, y: 0, z: -0, w: 0.7071067}
       scale: {x: 1, y: 1, z: 1}
     - name: SmartRigArmature
-      parentName: avatar_lowpoly_run_v19_k07(Clone)
+      parentName: avatar_lowpoly_run_v19_k08(Clone)
       position: {x: -0, y: 0, z: 0}
       rotation: {x: 0.00000008146034, y: 0, z: -0, w: 1}
       scale: {x: 1, y: 1, z: 1}
