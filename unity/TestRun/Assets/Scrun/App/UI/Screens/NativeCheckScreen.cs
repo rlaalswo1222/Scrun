@@ -240,7 +240,7 @@ namespace Scrun.App
 
         void OnFlow() => Log($"이벤트 흐름 폰 {sensor?.Phone} · 에어팟 {sensor?.AirPods}");
 
-        // 단계 하나 재기: 보정 흐름과 같은 순서(BeginCalibrationStage → 15초 → EndCalibrationStage). 지금 보정은 바꾸지 않는다
+        // 단계 하나 재기: 보정 흐름과 같은 순서(BeginCalibrationStage → StageSec(20초) → EndCalibrationStage). 지금 보정은 바꾸지 않는다
         void MeasureStage()
         {
             if (sensor == null)

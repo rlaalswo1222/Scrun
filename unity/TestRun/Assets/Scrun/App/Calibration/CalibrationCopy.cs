@@ -1,7 +1,7 @@
 namespace Scrun.App
 {
     // 보정 화면 문구(계획 0023). 상준이 문구를 다듬을 때 이 파일만 고친다.
-    // Figma A-11–A-15를 바탕으로, 사다리 2–14 km/h·단계 15초(ADR-0005 추가 결정)와 다시·도움·멈춤 카드(Figma에 없음)를 더했다.
+    // Figma A-11–A-15를 바탕으로, 사다리 3–11 km/h·단계 20초(ADR-0005 추가 결정, 계획 0114)와 다시·도움·멈춤 카드(Figma에 없음)를 더했다.
     public static class CalibrationCopy
     {
         // 사다리에서 걷기·달리기 문구를 가르는 속도(사람마다 다르지만 문구만의 기준. 센서 판정과 상관없음)
@@ -12,7 +12,7 @@ namespace Scrun.App
 
         // A-11 안내
         public const string IntroTitle = "속도를 내 몸에 맞춰요";
-        // 우주 시안(계획 0061): 사다리 숫자(2–14 km/h·7단계·15초)는 아래 속도 칩(IntroRange·IntroStages·IntroTimes)이 보여 줌
+        // 우주 시안(계획 0061): 사다리 숫자(3–11 km/h·5단계·20초)는 아래 속도 칩(IntroRange·IntroStages·IntroTimes)이 보여 줌
         public const string IntroLead = "러닝머신 속도를 차례로 올리며 걷고 달리면,\n폰이 내 발걸음과 속도를 맞춰 기억해요";
         public static readonly string[] IntroSteps =
         {
@@ -41,9 +41,10 @@ namespace Scrun.App
         public const string BadgeWalking = "걷는 중";
         public const string BadgeRunning = "달리는 중";
 
-        // A-14 단계 전환(버리는 5초 동안)
-        public static string StageDoneTitle(float kmh) => $"{Kmh(kmh)} 완료!";
-        public static string StageDoneBody(float next) => $"이제 러닝머신을 {Kmh(next)}로 올려 주세요";
+        // A-14 단계 전환(버리는 10초 동안). 할 일(속도 올리기)을 큰 제목으로, 끝난 단계는 아래 작게(계획 0114: "완료!"가 먼저 보여 안내를 못 봤음)
+        public const string StageUpIcon = "▲";
+        public static string StageUpTitle(float next) => $"러닝머신을\n{Kmh(next)}로 올려 주세요";
+        public static string StageDoneNote(float kmh) => $"{Kmh(kmh)} 완료";
         public static string StartsIn(int sec, int index, int count) => $"{sec}초 뒤 {index + 1} / {count} 단계 재기 시작";
 
         // 다시(Figma에 없음): 한 번 실패하면 바로 그 단계를 다시

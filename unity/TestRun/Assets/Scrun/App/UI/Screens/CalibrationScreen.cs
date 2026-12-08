@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Scrun.App
 {
     // A-12–A-15 보정(가로). 순서는 CalibrationFlow가 정하고, 이 화면은 그 상태를 그린다.
-    // A-12 거치 → (걸음을 기다림) → A-13 단계 재기 ⇄ A-14 단계 전환(버리는 5초 동안) → A-15 완료.
+    // A-12 거치 → (걸음을 기다림) → A-13 단계 재기 ⇄ A-14 단계 전환(버리는 10초 동안) → A-15 완료.
     // Figma에 없는 다시·도움·멈춤·그만두기 확인·저장 중은 같은 카드로 보여 준다(문구 CalibrationCopy).
     public sealed class CalibrationScreen : AppScreen
     {
@@ -274,14 +274,15 @@ namespace Scrun.App
             var reason = flow.LastResult ?? CalStageResult.NoSteps;
             primaryAction = secondaryAction = null;
             string icon = "!", title = "", body = "", chip = null, primary = null, secondary = null;
-            bool ok = false;
+            bool warn = true; // 주황 경고 원(다시·도움·멈춤 등). 넘어가는 카드·저장은 투명 원
 
             switch (card)
             {
                 case Card.Transition:
-                    icon = "✓"; ok = true;
-                    title = CalibrationCopy.StageDoneTitle(ladder[Math.Max(0, index - 1)]);
-                    body = CalibrationCopy.StageDoneBody(kmh);
+                    icon = CalibrationCopy.StageUpIcon; // 큰 초록 체크(완료)는 안 씀: 눈이 먼저 "완료"로 감(계획 0114)
+                    warn = false;
+                    title = CalibrationCopy.StageUpTitle(kmh);
+                    body = CalibrationCopy.StageDoneNote(ladder[Math.Max(0, index - 1)]);
                     chip = CalibrationCopy.StartsIn(countdown, index, ladder.Length);
                     break;
                 case Card.Retry:
@@ -332,12 +333,12 @@ namespace Scrun.App
                 case Card.Saving:
                     icon = "…";
                     title = CalibrationCopy.Saving;
+                    warn = false;
                     break;
             }
 
             cardIcon.text = icon;
-            cardIcon.EnableInClassList("calib-card-icon--ok", ok);
-            cardIcon.EnableInClassList("calib-card-icon--warn", !ok && card != Card.Saving);
+            cardIcon.EnableInClassList("calib-card-icon--warn", warn);
             cardTitle.text = title;
             cardBody.text = body;
             cardBody.SetVisible(!string.IsNullOrEmpty(body));

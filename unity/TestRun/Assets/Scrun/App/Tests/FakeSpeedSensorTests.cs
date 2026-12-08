@@ -248,7 +248,7 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void 사다리를_안내대로_뛰면_7점이_모이고_확정된다()
+        public void 사다리를_안내대로_뛰면_단계마다_점이_모이고_확정된다()
         {
             cfg.hasCalibration = false;
             s = new FakeSpeedSensor(cfg, native, native, () => now);
@@ -257,7 +257,7 @@ namespace Scrun.App.Tests
             s.BeginCalibration();
             foreach (var v in CalibrationLadder.SpeedsKmh)
                 Assert.AreEqual(CalStageResult.Ok, Stage(v, v), $"{v} km/h");
-            Assert.AreEqual(7, s.CalibrationPointCount);
+            Assert.AreEqual(CalibrationLadder.SpeedsKmh.Length, s.CalibrationPointCount);
 
             var json = s.CommitCalibration();
             Assert.IsFalse(s.Calibrating);
@@ -265,7 +265,7 @@ namespace Scrun.App.Tests
             Assert.AreEqual(json, s.ExportCalibration());
             var pts = CalibrationModel.Parse(json).Points;
             CollectionAssert.AreEqual(CalibrationLadder.SpeedsKmh.Select(v => (double)v), pts.Select(p => p.V));
-            CollectionAssert.AreEqual(new[] { false, false, false, true, true, true, true }, pts.Select(p => p.Running));
+            CollectionAssert.AreEqual(new[] { false, false, true, true, true }, pts.Select(p => p.Running));
             Assert.IsTrue(pts.All(p => p.AirAmp.HasValue)); // 에어팟 끼고 뜀
         }
 
@@ -283,26 +283,26 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void 앞_5초_안에_속도를_맞추면_괜찮고_재는_중에_바꾸면_고르지_않음()
+        public void 앞_10초_안에_속도를_맞추면_괜찮고_재는_중에_바꾸면_고르지_않음()
         {
             s.Start();
             Run(1);
             s.BeginCalibration();
-            // 4로 걷다가 단계가 시작되고 3초 뒤 6으로 올림 → 버리는 5초 안이라 성공, 점은 6의 특징
+            // 4로 걷다가 단계가 시작되고 8초 뒤 6으로 올림 → 버리는 10초 안이라 성공, 점은 6의 특징(계획 0114: 5초는 짧다는 의견)
             s.SetTargetKmh(4f);
             s.BeginCalibrationStage(6f);
-            Run(3);
+            Run(8);
             s.SetTargetKmh(6f);
-            Run(17);
+            Run(12);
             Assert.AreEqual(CalStageResult.Ok, s.EndCalibrationStage());
             Assert.AreEqual(FakeSpeedSensor.CadenceFor(6f), s.DraftPoints[0].Cadence, 1e-4);
 
-            // 8로 재는 중 8초째에 10으로 바꿈
+            // 8로 재는 중 14초째(재기 시작 4초 뒤)에 10으로 바꿈
             s.SetTargetKmh(8f);
             s.BeginCalibrationStage(8f);
-            Run(8);
+            Run(14);
             s.SetTargetKmh(10f);
-            Run(12);
+            Run(6);
             Assert.AreEqual(CalStageResult.Irregular, s.EndCalibrationStage());
         }
 
@@ -333,9 +333,9 @@ namespace Scrun.App.Tests
             s.Start();
             Run(1);
             s.BeginCalibrationStage(4f);
-            Run(8);
+            Run(13); // 재기 시작(앞 StageSkipSec 뒤) 3초째에 끊김
             cfg.phoneData = false;
-            Run(12);
+            Run(7);
             Assert.AreEqual(CalStageResult.SensorLost, s.EndCalibrationStage());
             Assert.AreEqual(0, s.CalibrationPointCount);
         }

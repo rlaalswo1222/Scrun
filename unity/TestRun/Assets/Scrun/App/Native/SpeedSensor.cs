@@ -56,7 +56,7 @@ namespace Scrun.App
 
         // ---- 보정(계획 0023). 순서는 보정 흐름(CalibrationFlow)이 정하고, 센서는 단계 하나를 잰다 ----
         //   BeginCalibration();                          // 새 보정. 지금 보정은 확정될 때까지 그대로 씀
-        //   BeginCalibrationStage(8f); ...20초...        // 센서가 켜져 있어야 함. 앞 5초는 버림
+        //   BeginCalibrationStage(7f); ...20초...        // 센서가 켜져 있어야 함. 앞 StageSkipSec(10초)는 버림
         //   var r = EndCalibrationStage();               // Ok면 점이 쌓임, 아니면 그 단계 다시
         //   string model = CommitCalibration();          // 다 모이면 확정 → 서버 PUT의 model
         // 그만두면 AbortCalibration(). 서버에서 받은 보정은 LoadCalibration(model).
@@ -96,8 +96,9 @@ namespace Scrun.App
         public event Action FlowChanged;
         public event Action CalibrationChanged;
 
-        // 단계에서 앞을 버리는 시간(SpeedEstimator.swift calSkipS, 벨트가 바뀐 속도에 닿는 시간)
-        public const float StageSkipSec = 5f;
+        // 단계에서 앞을 버리는 시간(SpeedEstimator.swift calSkipS와 같게, 사람이 속도 버튼을 누르고 벨트가 그 속도에 닿는 시간).
+        // 5초는 짧다는 의견으로 10초(계획 0114)
+        public const float StageSkipSec = 10f;
         // 앞 점보다 ln(충격)도 걸음 수도 이만큼 넘게 늘지 않으면 속도를 안 올린 것(가설, 아이폰에서 고침).
         // 2 km/h 간격에서 걷기·달리기 모두 ln(충격)이 0.3 넘게 늘었음(우리 10/29 기록, calibration_design.md)
         public const double NotFasterLnImpact = 0.05;
