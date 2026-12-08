@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 
 namespace Scrun.App
 {
-    // 달리는 중 왼쪽 위 미니맵(BL-12 ③, 계획 0041 → 0099 "내 주변 확대 + 전체 루프 작게").
+    // 달리는 중 왼쪽 아래 미니맵(계획 0114에서 위에서 아래로, BL-12 ③, 계획 0041 → 0099 "내 주변 확대 + 전체 루프 작게").
     // 진행 방향이 늘 위인 확대 지도: 내 뒤 70 m부터 앞 230 m까지 코스를 구간 색으로 그리고, 사람마다 점·이름표(친구·바로 앞·바로 뒤),
     // 지도 밖 앞·뒤 한 명씩(친구 먼저)은 위·아래 가장자리에. 오른쪽 위 작은 칸에 루프 전체.
     // 코스 모양은 섬이 넘긴 RunLink.RouteShape(위에서 본 x·z, i번째 = i/개수 × 한 바퀴). 누구를 어디에 그릴지는 MinimapLayout.
@@ -22,6 +22,11 @@ namespace Scrun.App
         const float EdgeBandPx = 17f;    // 위·아래 가장자리 줄이 차지하는 높이
         const float LineStepM = 6f;      // 길을 이만큼마다 끊어 그림
         const float DotPx = 3.3f;        // 다른 사람 점 반지름(친구·사람·봇 같음)
+        // 길 폭(px): 색 길 + 둘레 어두운 테. 7·12는 점보다 조금 넓어 길로 안 보였음(계획 0114)
+        internal const float RoadPx = 16f, RoadOutlinePx = 22f;
+        const float RoadHalfPx = RoadOutlinePx * 0.5f;     // 길 가운데에서 테 바깥까지
+        const float BesideRoadPx = RoadHalfPx + 3f;        // 이름표·구간 이름이 길 가장자리 밖에서 시작하는 거리(길 가운데에서)
+        const float TickDotPx = 1.6f;                      // 100 m 눈금 점 반지름(길이 넓어져 1.3에서 키움)
 
         static readonly Color Outline = new Color(0f, 0f, 0f, 0.45f);
         static readonly Color Ring = new Color32(11, 16, 32, 255);
@@ -48,6 +53,7 @@ namespace Scrun.App
         readonly Label[] zoneLabels = new Label[3];
         readonly EdgeRow edgeAhead, edgeBehind;
         readonly List<(Vector2 at, MinimapKind kind)> dots = new List<(Vector2, MinimapKind)>();
+        readonly List<float> ribbonM = new List<float>(); // Ribbon이 매 프레임 다시 씀(새로 만들지 않게)
         readonly List<(Vector2 at, int index, float gap)> pending = new List<(Vector2, int, float)>();
         readonly List<float> tagYs = new List<float>();
 
@@ -246,8 +252,8 @@ namespace Scrun.App
                     tag.Label.EnableInClassList("hud-mm-label--friend", friend);
                 }
                 // 점 오른쪽. 오른쪽 위 작은 루프 칸에 가리면 점 왼쪽(너비는 지난 배치 값)
-                float top = tagYs[i] - shift - LabelHalfPx, w = tag.Label.resolvedStyle.width, x = at.x + 9f;
-                if (!float.IsNaN(w) && top < inset.layout.yMax && x + w > inset.layout.xMin) x = at.x - 9f - w;
+                float top = tagYs[i] - shift - LabelHalfPx, w = tag.Label.resolvedStyle.width, x = at.x + BesideRoadPx;
+                if (!float.IsNaN(w) && top < inset.layout.yMax && x + w > inset.layout.xMin) x = at.x - BesideRoadPx - w;
                 Show(tag.Label, x, top);
             }
             tagsUsed = pending.Count;
@@ -280,7 +286,7 @@ namespace Scrun.App
                 if (l.text != name) l.text = name;
                 // 너비는 지난 배치 값(글자가 바뀐 첫 프레임만 조금 어긋남)
                 float w = l.resolvedStyle.width;
-                Show(l, at.x - 10f - (float.IsNaN(w) ? 0f : w), at.y - 7f);
+                Show(l, at.x - BesideRoadPx - (float.IsNaN(w) ? 0f : w), at.y - 7f);
             }
         }
 
@@ -302,22 +308,21 @@ namespace Scrun.App
         {
             if (!ready) return;
             var p = ctx.painter2D;
-            p.lineJoin = LineJoin.Round;
             float from = me - BehindM - 40f, to = me + AheadM + 60f;
 
-            p.lineCap = LineCap.Round;
-            Stroke(p, from, to, Outline, 12f);
-            p.lineCap = LineCap.Butt;
+            // 길: 둘레 테(끝 둥글게) 위에 구간 색 띠
+            Ribbon(p, from, to, Outline, RoadOutlinePx, true);
             float zl = ZoneLength;
             for (float m = Mathf.Floor(from / zl) * zl; m < to; m += zl)
-                Stroke(p, Mathf.Max(m, from), Mathf.Min(m + zl, to), ZoneColor(ZoneOf(m + 1f)), 7f);
+                Ribbon(p, Mathf.Max(m, from), Mathf.Min(m + zl, to), ZoneColor(ZoneOf(m + 1f)), RoadPx, false);
+            p.lineJoin = LineJoin.Round;
 
             // 100 m 눈금(구간 경계는 빼고)
             for (float m = Mathf.Ceil(from / 100f) * 100f; m < to; m += 100f)
             {
                 float inZone = LoopMath.Wrap(m, zl);
                 if (inZone < 5f || zl - inZone < 5f) continue;
-                Dot(p, MapAt(m), 1.3f, Tick);
+                Dot(p, MapAt(m), TickDotPx, Tick);
             }
             // 출발·도착 선: 길을 가로지르는 흑백 체크
             for (float m = Mathf.Ceil(from / lap) * lap; m <= to; m += lap) StartLine(p, m);
@@ -344,16 +349,54 @@ namespace Scrun.App
             }
         }
 
-        void Stroke(Painter2D p, float from, float to, Color color, float width)
+        // 길 한 토막을 띠 모양 다각형 하나로 채움(계획 0114). 선(Stroke)으로 그리면 꺾는 곳마다 조각 끝의 흐린 가장자리(안티에일리어싱)가
+        // 길을 가로지르는 실금으로 보였음(넓은 길·반투명 테에서 잘 보임). 꺾는 곳 안쪽 반지름이 길 폭 절반(11px)보다 작으면 안쪽이 접히지만,
+        // 코스 굽이는 그보다 완만함. 끝 둥글게는 반원을 다각형에 넣음(따로 원을 채우면 반투명 테가 겹친 곳만 진해짐)
+        void Ribbon(Painter2D p, float from, float to, Color color, float width, bool roundEnds)
         {
             if (to <= from) return;
-            p.strokeColor = color;
-            p.lineWidth = width;
+            ribbonM.Clear();
+            for (float m = from; m < to; m += LineStepM) ribbonM.Add(m);
+            ribbonM.Add(to);
+            int n = ribbonM.Count;
+            float h = width * 0.5f;
+            p.fillColor = color;
             p.BeginPath();
-            p.MoveTo(MapAt(from));
-            for (float m = from + LineStepM; m < to; m += LineStepM) p.LineTo(MapAt(m));
-            p.LineTo(MapAt(to));
-            p.Stroke();
+            Vector2 c0 = MapAt(from), l0 = LeftAt(from);
+            p.MoveTo(c0 - l0 * h);
+            if (roundEnds) Cap(p, c0, -l0, -TangentAt(from), h);
+            p.LineTo(c0 + l0 * h);
+            for (int i = 1; i < n; i++) p.LineTo(MapAt(ribbonM[i]) + LeftAt(ribbonM[i]) * h);
+            Vector2 c1 = MapAt(to), l1 = LeftAt(to);
+            if (roundEnds) Cap(p, c1, l1, TangentAt(to), h);
+            p.LineTo(c1 - l1 * h);
+            for (int i = n - 2; i >= 1; i--) p.LineTo(MapAt(ribbonM[i]) - LeftAt(ribbonM[i]) * h);
+            p.ClosePath();
+            p.Fill();
+        }
+
+        // 길 방향(화면). 이웃 점이 아니라 그 자리 앞뒤 0.5 m로 재서, 두 구간 띠가 만나는 끝의 방향이 같게(틈·겹침 없음)
+        Vector2 TangentAt(float m)
+        {
+            var d = MapAt(m + 0.5f) - MapAt(m - 0.5f);
+            return d.sqrMagnitude > 1e-8f ? d.normalized : Vector2.up;
+        }
+
+        Vector2 LeftAt(float m)
+        {
+            var t = TangentAt(m);
+            return new Vector2(-t.y, t.x);
+        }
+
+        // 반원 끝: c + side·h에서 바깥(outward)을 지나 c − side·h 바로 앞까지의 점(양 끝 점은 부르는 쪽이 넣음)
+        static void Cap(Painter2D p, Vector2 c, Vector2 side, Vector2 outward, float h)
+        {
+            const int Steps = 8;
+            for (int k = 1; k < Steps; k++)
+            {
+                float a = Mathf.PI * k / Steps;
+                p.LineTo(c + (side * Mathf.Cos(a) + outward * Mathf.Sin(a)) * h);
+            }
         }
 
         void StartLine(Painter2D p, float m)
@@ -364,7 +407,7 @@ namespace Scrun.App
             p.lineCap = LineCap.Butt;
             p.lineWidth = 3f;
             const int Cells = 4;
-            const float Half = 7f;
+            const float Half = RoadHalfPx; // 길 폭 끝까지
             for (int i = 0; i < Cells; i++)
             {
                 float s0 = -Half + 2f * Half * i / Cells, s1 = -Half + 2f * Half * (i + 1) / Cells;
