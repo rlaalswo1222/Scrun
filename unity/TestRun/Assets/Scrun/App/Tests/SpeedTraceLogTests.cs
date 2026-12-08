@@ -146,6 +146,64 @@ namespace Scrun.App.Tests
             StringAssert.StartsWith("3.50,3.00,1,,,None,", SpeedTraceLog.Line(s, 0));
         }
 
+        // 계획 0111: 1시간 달리기 배터리·발열·fps·밝기
+        static string Cell(string row, string name) => row.Split(',')[Array.IndexOf(SpeedTraceLog.Header.Split(','), name)];
+
+        [Test]
+        public void 폰_상태_칸을_머리줄_끝에_쓴다()
+        {
+            var log = SpeedTraceLog.Begin("r", T0, root, enabled: true);
+            var s = At(0);
+            s.Battery = 0.734f;
+            s.Charging = false;
+            s.Thermal = ThermalLevel.Serious;
+            s.Brightness = 0.5f;
+            s.Frame = 100;
+            log.Tick(s);
+            var rows = Rows(log);
+            StringAssert.EndsWith(",avatar_kmh,battery,charging,thermal,fps,brightness", rows[0], "옛 분석 스크립트가 안 깨지게 맨 끝에");
+            Assert.AreEqual("0.73", Cell(rows[1], "battery"));
+            Assert.AreEqual("0", Cell(rows[1], "charging"));
+            Assert.AreEqual("2", Cell(rows[1], "thermal"), "iOS thermalState와 같은 0–3");
+            Assert.AreEqual("0.50", Cell(rows[1], "brightness"));
+            Assert.AreEqual("", Cell(rows[1], "fps"), "첫 줄은 앞 줄이 없어 비움");
+        }
+
+        [Test]
+        public void 폰_상태를_모르면_0이_아니라_빈칸()
+        {
+            var line = SpeedTraceLog.Line(At(0), 0);
+            foreach (var name in new[] { "battery", "charging", "thermal", "fps", "brightness" })
+                Assert.AreEqual("", Cell(line, name), name);
+            var fromNull = SpeedTraceSample.From(null, 0, 0, false, 0f);
+            Assert.IsNull(fromNull.Battery);
+            Assert.IsNull(fromNull.Thermal);
+        }
+
+        [Test]
+        public void fps는_앞_반초_줄과의_프레임_차로_구하고_표시_줄은_비운다()
+        {
+            var log = SpeedTraceLog.Begin("r", T0, root, enabled: true);
+            var a = At(0); a.Frame = 1000; log.Tick(a);
+            var m = At(0.2); m.Frame = 1006; log.Mark(m);
+            var b = At(0.5); b.Frame = 1015; log.Tick(b);       // 15프레임 / 0.5초
+            var c = At(5.5); c.Frame = 1045; log.Tick(c);       // 5초 멈칫(백그라운드 등): 30 / 5 = 6
+            var rows = Rows(log);
+            Assert.AreEqual("", Cell(rows[2], "fps"), "표시 줄");
+            Assert.AreEqual("30.0", Cell(rows[3], "fps"));
+            Assert.AreEqual("6.0", Cell(rows[4], "fps"), "멈춘 동안도 평균에 남음");
+        }
+
+        [Test]
+        public void fps_못_구하는_경우는_NaN()
+        {
+            Assert.IsNaN(SpeedTraceLog.Fps(0, 0, 30, 1), "첫 줄");
+            Assert.IsNaN(SpeedTraceLog.Fps(30, 1, 0, 2), "프레임 번호 없음");
+            Assert.IsNaN(SpeedTraceLog.Fps(30, 1, 60, 1), "시간이 안 흐름");
+            Assert.IsNaN(SpeedTraceLog.Fps(60, 1, 30, 2), "번호가 줄어듦");
+            Assert.AreEqual(30f, SpeedTraceLog.Fps(30, 1, 45, 1.5), 1e-4);
+        }
+
         [Test]
         public void 닫은_뒤_불러도_아무_일_없음()
         {

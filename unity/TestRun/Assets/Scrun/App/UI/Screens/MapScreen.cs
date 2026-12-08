@@ -83,6 +83,7 @@ namespace Scrun.App
         ThermalLevel thermal = ThermalLevel.Nominal;
         float battery = -1f;
         bool charging, deviceWarned;
+        bool thermalOk;              // 이번 달리기에서 발열을 읽었음(못 읽으면 속도 기록 칸을 비움, 계획 0111. 배터리는 battery < 0으로 앎)
         const double DeviceReadSec = 5;
         bool goalPending;            // 다른 패널이 떠 있는 동안 목표에 닿음 → 닫히면 D-19
         IVisualElementScheduledItem runTick;
@@ -700,8 +701,15 @@ namespace Scrun.App
             ISpeedSensor sensor = null;
             try { sensor = Native.Speed; }
             catch (Exception e) { WarnSpeedTrace(e); }
-            return SpeedTraceSample.From(sensor, RealtimeClock.Now() - speedTraceAt, session?.ElapsedSec ?? 0,
-                                         session == null || session.Phase != RunPhase.Running, RunLink.PlayerSpeedKmh, WarnSpeedTrace);
+            var s = SpeedTraceSample.From(sensor, RealtimeClock.Now() - speedTraceAt, session?.ElapsedSec ?? 0,
+                                          session == null || session.Phase != RunPhase.Running, RunLink.PlayerSpeedKmh, WarnSpeedTrace);
+            // 폰 상태(계획 0111): 5초마다 읽은 값 그대로. 센서를 못 읽으면 WatchMeasure가 ReadDevice 전에 돌아가므로 여기서도 부름(5초 안이면 바로 돌아감)
+            ReadDevice();
+            if (battery >= 0) { s.Battery = battery; s.Charging = charging; }
+            if (thermalOk) s.Thermal = thermal;
+            s.Brightness = Screen.brightness;
+            s.Frame = Time.frameCount;
+            return s;
         }
 
         void WarnSpeedTrace(Exception e)
@@ -734,19 +742,34 @@ namespace Scrun.App
             double now = RealtimeClock.Now();
             if (now - deviceReadAt < DeviceReadSec) return;
             deviceReadAt = now;
+            // 발열(Swift)과 배터리(Unity)는 읽는 곳이 달라 따로: 한쪽이 실패해도 다른 쪽은 씀(계획 0111 리뷰)
+            string failed = null;
+            try
+            {
+                thermal = Native.Device.Thermal;
+                thermalOk = true;
+            }
+            catch (Exception e)
+            {
+                thermal = ThermalLevel.Nominal; // I-12 판단은 "안 물음" 쪽으로
+                thermalOk = false;
+                failed = "발열: " + e.Message;
+            }
             try
             {
                 var dev = Native.Device;
-                thermal = dev.Thermal;
                 battery = dev.BatteryLevel;
                 charging = dev.Charging;
             }
             catch (Exception e)
             {
-                if (!deviceWarned) Debug.LogWarning("[측정] 발열·배터리를 못 읽음(이번 달리기엔 안 물음): " + e.Message);
-                deviceWarned = true;
-                thermal = ThermalLevel.Nominal;
                 battery = -1f;
+                failed = (failed == null ? "" : failed + " / ") + "배터리: " + e.Message;
+            }
+            if (failed != null && !deviceWarned)
+            {
+                Debug.LogWarning("[측정] 폰 상태를 못 읽음(그 값으로는 이번 달리기엔 안 물음): " + failed);
+                deviceWarned = true;
             }
         }
 
@@ -894,6 +917,7 @@ namespace Scrun.App
             lastUnsteady = false;
             deviceReadAt = double.NegativeInfinity;
             deviceWarned = false;
+            thermalOk = false;
             RunEventLog.Begin(session.ClientRunId);
             StopSpeedTrace();
             speedTrace = SpeedTraceLog.Begin(session.ClientRunId, DateTime.UtcNow);
