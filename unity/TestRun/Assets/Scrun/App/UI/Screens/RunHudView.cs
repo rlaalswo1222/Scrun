@@ -20,7 +20,7 @@ namespace Scrun.App
         readonly Label distance, time, goal, aheadName, aheadGap, behindName, behindGap, toast, net, devSpeed, devText, unsteady, ghostBanner;
         readonly VisualElement goalFill, gaps, ahead, behind, dev;
         readonly IVisualElementScheduledItem tick, frameTick;
-        readonly LoopMinimap minimap;  // 왼쪽 위 미니맵(BL-12 ③, 계획 0041 → 0099 내 주변 확대)
+        readonly LoopMinimap minimap;  // 왼쪽 아래 미니맵(계획 0114, BL-12 ③, 계획 0041 → 0099 내 주변 확대)
         readonly RunnerTagsView tagsView; // 이름표·러너 카드(BL-22)
         readonly List<MinimapRunner> mapRunners = new List<MinimapRunner>();
         readonly Queue<string> toasts = new Queue<string>();
