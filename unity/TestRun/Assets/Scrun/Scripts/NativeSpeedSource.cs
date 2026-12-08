@@ -23,7 +23,8 @@ namespace Scrun
             get
             {
                 Tick();
-                return sensor == null ? 0f : avatar.SpeedKmh;
+                if (sensor == null) return 0f;
+                return BatteryTestRun.On ? BatteryTestRun.Kmh : avatar.SpeedKmh; // 배터리 측정(계획 0111): 센서는 위에서 그대로 따라감
             }
         }
 

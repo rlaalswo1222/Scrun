@@ -17,6 +17,12 @@ namespace Scrun.App
         public int PhoneHz, AirPodsHz;
         public SensorFlow Phone, AirPods;
         public float AvatarKmh;
+        // 폰 상태(계획 0111, 1시간 달리기 배터리·발열). 부른 쪽이 From 뒤에 채움. 모르면 null(빈 칸, 0으로 잘못 남지 않게)
+        public float? Battery;          // 0에서 1
+        public bool Charging;
+        public ThermalLevel? Thermal;
+        public float? Brightness;       // 화면 밝기 0에서 1(측정 중 밝기가 바뀌었는지 확인용)
+        public int Frame;               // Time.frameCount. 앞 반초 줄과의 차로 fps(0 이하면 fps 빈 칸)
 
         // 센서에서 한 줄 재료를 모음. 센서를 못 읽으면 그 칸만 비우고 warn에 한 번 알림(부른 쪽이 한 번만 찍음)
         public static SpeedTraceSample From(ISpeedSensor sensor, double wallSec, double runSec, bool paused, float avatarKmh,
@@ -59,13 +65,17 @@ namespace Scrun.App
         public const string Header =
             "wall_sec,run_sec,paused,mark,shown_kmh,gait,cadence_spm,steps,airpods_used," +
             "base_kmh,blend_kmh,fix_kmh,phone_kmh,stride_kmh,impact,airpods_amp,lowg_ms,flight_ms,bias,method," +
-            "phone_hz,airpods_hz,phone_flow,airpods_flow,avatar_kmh";
+            "phone_hz,airpods_hz,phone_flow,airpods_flow,avatar_kmh," +
+            "battery,charging,thermal,fps,brightness";   // 계획 0111(분석 speedlab/exp/device_trace.py)
 
         public string FilePath { get; }
         public int Marks { get; private set; }
 
         TextWriter writer;
         double nextAt;
+        // fps: 앞 반초 줄(표시 줄 말고)의 프레임 번호·시각. 표시 줄은 간격이 들쭉날쭉해 fps를 안 씀
+        int lastFrame;
+        double lastFrameAt;
 
         SpeedTraceLog(string path, TextWriter writer)
         {
@@ -111,7 +121,18 @@ namespace Scrun.App
             if (writer == null || s.WallSec < nextAt) return;
             nextAt += IntervalSec;
             if (nextAt <= s.WallSec) nextAt = s.WallSec + IntervalSec;   // 오래 안 불렸으면 지금부터 다시 반초
-            Write(s, 0);
+            float fps = Fps(lastFrame, lastFrameAt, s.Frame, s.WallSec);
+            lastFrame = s.Frame;
+            lastFrameAt = s.WallSec;
+            Write(s, 0, fps);
+        }
+
+        // 앞 줄부터 지금까지 평균 fps. 첫 줄·프레임 번호 없음·시간이 안 흐름·번호가 줄어듦은 NaN(빈 칸).
+        // 오래 안 불렸다 와도(백그라운드 등) 그 사이 평균이라 그대로 씀: 화면이 멈췄던 것도 기록에 남아야 함
+        internal static float Fps(int prevFrame, double prevAt, int frame, double at)
+        {
+            if (prevFrame <= 0 || frame <= 0 || frame < prevFrame || at <= prevAt) return float.NaN;
+            return (float)((frame - prevFrame) / (at - prevAt));
         }
 
         // "표시"(옆 사람이 러닝머신 속도를 바꾼 순간). 그 순간 값으로 바로 한 줄, mark = 1부터 번호
@@ -119,7 +140,7 @@ namespace Scrun.App
         {
             if (writer == null) return 0;
             Marks++;
-            Write(s, Marks);
+            Write(s, Marks, float.NaN);
             return Marks;
         }
 
@@ -130,11 +151,11 @@ namespace Scrun.App
             writer = null;
         }
 
-        void Write(in SpeedTraceSample s, int mark)
+        void Write(in SpeedTraceSample s, int mark, float fps)
         {
             try
             {
-                writer.WriteLine(Line(s, mark));
+                writer.WriteLine(Line(s, mark, fps));
             }
             catch (Exception e)
             {
@@ -143,7 +164,7 @@ namespace Scrun.App
             }
         }
 
-        internal static string Line(in SpeedTraceSample s, int mark)
+        internal static string Line(in SpeedTraceSample s, int mark, float fps = float.NaN)
         {
             var r = s.Reading;
             var m = s.Methods;
@@ -159,6 +180,9 @@ namespace Scrun.App
                 trace ? F(m.Bias, "0.000") : "", m.Has ? m.InUse.ToString() : "",
                 s.PhoneHz.ToString(CultureInfo.InvariantCulture), s.AirPodsHz.ToString(CultureInfo.InvariantCulture),
                 s.Phone.ToString(), s.AirPods.ToString(), F(s.AvatarKmh, "0.00"),
+                s.Battery.HasValue ? F(s.Battery.Value, "0.00") : "", s.Battery.HasValue ? (s.Charging ? "1" : "0") : "",
+                s.Thermal.HasValue ? ((int)s.Thermal.Value).ToString(CultureInfo.InvariantCulture) : "",
+                F(fps, "0.0"), s.Brightness.HasValue ? F(s.Brightness.Value, "0.00") : "",
             };
             return string.Join(",", c);
         }
