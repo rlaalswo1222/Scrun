@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Scrun.App
 {
     // 주간 목표 현황(H-07)·변경 시트(H-08) 글자와 계산(계획 0054, BL-30). 화면 없이 EditMode로 확인한다.
-    // 집계(설정한 날부터 7일, 인증 완료 + 5분 이상)는 서버가 하고 앱은 받은 값을 그린다
+    // 집계(설정한 날부터 7일, 인증 완료 + 3분 이상)는 서버가 하고 앱은 받은 값을 그린다
     public static class WeeklyGoalText
     {
         public const int Min = 1, Max = 7, Default = 3; // A-16과 같음(확정 11/06)

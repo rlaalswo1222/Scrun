@@ -182,7 +182,7 @@ def get_now() -> datetime:
 @router.get(
     "/users/me/weekly-goal",
     summary="주간 목표 진행",
-    description="화면 B-01, B-02, B-03, H-07 · BL-30. 주기는 설정일부터 7일(사용자 시간대), 1회 = 인증 완료 + 5분 이상(서버 집계). "
+    description="화면 B-01, B-02, B-03, H-07 · BL-30. 주기는 설정일부터 7일(사용자 시간대), 1회 = 인증 완료 + 3분 이상(서버 집계). "
     "목표를 안 정했으면 targetCount=null. cycleEnd는 주기 마지막 날(포함), daysLeft는 오늘 포함, "
     "nextTargetCount는 다음 주기부터 적용될 바꾼 목표(없으면 null), history는 이번 주기 앞 최대 7주기(옛 것부터). "
     "설정한 뒤 시간대를 서쪽으로 바꿔 오늘이 설정일 전이면 첫 주기로 봄(daysLeft는 최대 7)",

@@ -137,7 +137,7 @@ namespace Scrun.App
 
     public sealed class WeeklyGoalReflect
     {
-        public bool Counted { get; set; }      // 이번 운동이 1회로 인정됐는지(인증 완료 + 5분 이상)
+        public bool Counted { get; set; }      // 이번 운동이 1회로 인정됐는지(인증 완료 + 3분 이상)
         public int DoneCount { get; set; }
         public int? TargetCount { get; set; }  // 주간 목표가 없으면 null
     }
@@ -190,14 +190,14 @@ namespace Scrun.App
         public string Token { get; set; }
     }
 
-    // 주간 목표 진행(GET /v1/users/me/weekly-goal). 1회 = 인증 완료 + 5분 이상(서버 집계)
+    // 주간 목표 진행(GET /v1/users/me/weekly-goal). 1회 = 인증 완료 + 3분 이상(서버 집계)
     // PUT /v1/users/me/weekly-goal 본문. 1–7회(서버 WeeklyGoalUpdate)
     public sealed class WeeklyGoalUpdate
     {
         public int TargetCount { get; set; }
     }
 
-    // GET·PUT /v1/users/me/weekly-goal(계획 0054). 주기 = 설정한 날부터 7일(사용자 시간대), 1회 = 인증 완료 + 5분 이상
+    // GET·PUT /v1/users/me/weekly-goal(계획 0054). 주기 = 설정한 날부터 7일(사용자 시간대), 1회 = 인증 완료 + 3분 이상
     public sealed class WeeklyGoal
     {
         public int? TargetCount { get; set; }     // 목표를 안 정했으면 null. 이번 주기 목표

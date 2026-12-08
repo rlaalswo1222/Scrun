@@ -13,15 +13,16 @@ namespace Scrun.App
         Irregular,  // 걸음이 들쭉날쭉(손잡이를 잡음, 비틀거림, 폰이 미끄러짐, 단계 중에 속도를 바꿈)
         NotFaster,  // 앞 단계보다 빨라지지 않음(속도 버튼을 깜빡함)
         SensorLost, // 폰 가속도가 끊김(앱이 백그라운드로 감, 화면 꺼짐, 센서를 끔)
-        TooShort,   // 버리는 5초 뒤 잴 시간이 3초도 안 됨(단계를 너무 빨리 끝냄)
+        TooShort,   // 버리는 앞 10초(StageSkipSec) 뒤 잴 시간이 3초도 안 됨(단계를 너무 빨리 끝냄)
     }
 
-    // 모두에게 같은 보정 사다리(ADR-0005 추가 결정 11/10, 계획 0023). 헬스장 실험 뒤 숫자만 바꾼다.
+    // 모두에게 같은 보정 사다리(ADR-0005 추가 결정 11/10·12/08, 계획 0023 → 0114). 헬스장 실험 뒤 숫자만 바꾼다.
+    // 12/08(계획 0114): 처음 쓴 5명 의견 "2 km/h는 걸음이 안 잡힘·14는 너무 힘듦" → 3–11, 넘어가는 시간 5 → 10초
     public static class CalibrationLadder
     {
-        public static readonly float[] SpeedsKmh = { 2f, 4f, 6f, 8f, 10f, 12f, 14f };
-        // 앞 SpeedSensorBase.StageSkipSec(5)초는 속도 바꾸는 시간이라 버리고 10초를 잰다. 우리 기록에서 3–17초가 오차 차이 없음(calibration_design.md)
-        public const float StageSec = 15f;
+        public static readonly float[] SpeedsKmh = { 3f, 5f, 7f, 9f, 11f };
+        // 앞 SpeedSensorBase.StageSkipSec(10)초는 속도 바꾸는 시간이라 버리고 10초를 잰다. 우리 기록에서 3–17초가 오차 차이 없음(calibration_design.md)
+        public const float StageSec = 20f;
     }
 
     // 보정점 하나: "안내 속도 v일 때 이 사람의 ln(충격)·걸음 수·에어팟 흔들림 폭".

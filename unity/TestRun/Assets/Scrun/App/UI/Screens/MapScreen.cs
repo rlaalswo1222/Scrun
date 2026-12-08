@@ -506,7 +506,12 @@ namespace Scrun.App
             else Nav.Pop();
         }
 
-        void SetTopButtonPause(bool pause) => topButton.EnableInClassList("map-round-btn--pause", pause);
+        // 달리는 동안엔 멈춤 버튼이 오른쪽 아래(계획 0114: HUD 위아래 바꿈), 달리기 전 나가기(X)는 오른쪽 위
+        void SetTopButtonPause(bool pause)
+        {
+            topButton.EnableInClassList("map-round-btn--pause", pause);
+            mapTop.EnableInClassList("map-top--run", pause);
+        }
 
         RunEndView EndView()
         {

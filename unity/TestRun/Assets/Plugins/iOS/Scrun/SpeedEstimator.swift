@@ -46,7 +46,7 @@ final class SpeedEstimator {
         var fl: Double? = nil   // 이 단계 에어팟 공중 시간(ms, 계획 0060). 옛 보정엔 없음
     }
 
-    static let fs = 100.0, winS = 6.0, calSkipS = 5.0
+    static let fs = 100.0, winS = 6.0, calSkipS = 10.0  // calSkipS = C# SpeedSensorBase.StageSkipSec(계획 0114에서 5 → 10)
     static let lowG = 0.5, runLowgMs = 70.0, runCad = 150.0, qMin = 0.3
     static let airMaxAge = 0.5, airMinCover = 0.7, holdS = 2.5, smoothS = 2.0, updateS = 0.5
     static let airD = 2.598                    // km/h per g (10/29 B 달리기 11구간 전체 맞춤)

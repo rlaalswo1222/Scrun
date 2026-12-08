@@ -7,7 +7,7 @@ using NUnit.Framework;
 
 namespace Scrun.App.Tests
 {
-    // 보정 순서(계획 0023): 사다리 7단계, 실패하면 그 단계 다시, 연달아 실패하면 도움, 멈추면 기다림, 그만두기, 저장.
+    // 보정 순서(계획 0023, 0114): 사다리 5단계(3–11 km/h), 실패하면 그 단계 다시, 연달아 실패하면 도움, 멈추면 기다림, 그만두기, 저장.
     // 가짜 사람이 안내(Cue)를 듣고 ReactSec초 뒤 러닝머신 속도를 바꾼다. 시계는 손으로 0.1초씩.
     public class CalibrationFlowTests
     {
@@ -80,7 +80,7 @@ namespace Scrun.App.Tests
         }
 
         [Test]
-        public void 안내대로_뛰면_7단계를_재고_저장하며_3분_안에_끝난다()
+        public void 안내대로_뛰면_사다리_단계를_모두_재고_저장하며_3분_안에_끝난다()
         {
             flow.Start(now);
             Assert.AreEqual(CalState.WaitingSteps, flow.State);
@@ -105,14 +105,14 @@ namespace Scrun.App.Tests
             bool ignoredOnce = false;
             obey = (c, k) =>
             {
-                if (c == CalCue.Go && k == 8f && !ignoredOnce) { ignoredOnce = true; return false; } // 8로 올리라는 걸 한 번 놓침
+                if (c == CalCue.Go && k == 7f && !ignoredOnce) { ignoredOnce = true; return false; } // 7로 올리라는 걸 한 번 놓침
                 return true;
             };
             flow.Start(now);
             RunUntil(CalState.Done);
 
-            Assert.IsTrue(cues.Any(c => c.cue == CalCue.Retry && c.kmh == 8f));
-            Assert.AreEqual(7, CalibrationModel.Parse(saved[0]).Points.Count);
+            Assert.IsTrue(cues.Any(c => c.cue == CalCue.Retry && c.kmh == 7f));
+            Assert.AreEqual(CalibrationLadder.SpeedsKmh.Length, CalibrationModel.Parse(saved[0]).Points.Count);
             Assert.IsFalse(cues.Any(c => c.cue == CalCue.Help));
         }
 
@@ -135,14 +135,14 @@ namespace Scrun.App.Tests
             flow.RetryAfterHelp();
             Assert.AreEqual(CalState.WaitingSteps, flow.State);
             RunUntil(CalState.Done);
-            Assert.AreEqual(7, CalibrationModel.Parse(saved[0]).Points.Count);
+            Assert.AreEqual(CalibrationLadder.SpeedsKmh.Length, CalibrationModel.Parse(saved[0]).Points.Count);
         }
 
         [Test]
         public void 속도_안_올림이_연달아면_앞_단계부터_다시_잴_수_있고_그_점은_버린다()
         {
             bool ignore = true;
-            obey = (c, k) => !(ignore && c != CalCue.Prepare && k == 4f); // 4 km/h로 올리라는 안내를 무시
+            obey = (c, k) => !(ignore && c != CalCue.Prepare && k == 5f); // 5 km/h로 올리라는 안내를 무시
             flow.Start(now);
             RunUntil(CalState.Help);
             Assert.AreEqual(1, flow.StageIndex);
@@ -155,10 +155,10 @@ namespace Scrun.App.Tests
             Assert.AreEqual(0, flow.StageIndex);
             Assert.AreEqual(0, s.CalibrationPointCount); // 앞 단계 점을 버림
             Assert.AreEqual(CalState.WaitingSteps, flow.State);
-            Assert.AreEqual((CalCue.Prepare, 2f), cues.Last());
+            Assert.AreEqual((CalCue.Prepare, 3f), cues.Last());
             RunUntil(CalState.Done);
             var points = CalibrationModel.Parse(saved[0]).Points;
-            Assert.AreEqual(7, points.Count);
+            Assert.AreEqual(CalibrationLadder.SpeedsKmh.Length, points.Count);
             CollectionAssert.AreEqual(CalibrationLadder.SpeedsKmh.Select(v => (double)v), points.Select(p => p.V));
         }
 
@@ -219,7 +219,7 @@ namespace Scrun.App.Tests
         {
             flow.Start(now);
             RunUntil(CalState.Measuring);
-            Run(CalibrationLadder.StageSec + 3); // 2 km/h 단계 성공, 4 km/h 단계 3초째(멈춤을 알아채기까지 감지 지연 + StoppedSec이 남은 시간 안에 들어옴)
+            Run(CalibrationLadder.StageSec + 3); // 3 km/h 단계 성공, 5 km/h 단계 3초째(멈춤을 알아채기까지 감지 지연 + StoppedSec이 남은 시간 안에 들어옴)
             Assert.AreEqual(1, flow.StageIndex);
             changeAt = -1;
             s.SetTargetKmh(0f); // 벨트에서 내려옴
@@ -231,7 +231,7 @@ namespace Scrun.App.Tests
 
             Run(60); // 오래 쉬어도 그대로 기다림
             Assert.AreEqual(CalState.WaitingSteps, flow.State);
-            s.SetTargetKmh(4f);
+            s.SetTargetKmh(5f);
             RunUntil(CalState.Measuring, 10);
             Assert.AreEqual(CalCue.Resume, cues.Last().cue);
             RunUntil(CalState.Done);

@@ -199,19 +199,26 @@ namespace Scrun.App.Tests
         [Test]
         public void TagAvoidsHudCards()
         {
-            var gapsCard = new UnityEngine.Rect(20, 300, 160, 60); // 왼쪽 아래 앞뒤 간격 카드(층 좌표, y는 아래로)
-            var taken = new System.Collections.Generic.List<UnityEngine.Rect> { gapsCard };
+            var mapCard = new UnityEngine.Rect(16, 208, 224, 152); // 왼쪽 아래 미니맵 카드(층 좌표, y는 아래로)
+            var taken = new System.Collections.Generic.List<UnityEngine.Rect> { mapCard };
 
             var free = new UnityEngine.Rect(400, 200, 80, 30);
             Assert.AreEqual(free, RunnerTagsView.TagSpot(free, taken), "카드와 안 겹치면 머리 위 그대로");
 
-            var edge = new UnityEngine.Rect(60, 285, 80, 30); // 아래 15px가 카드에 걸침
+            var edge = new UnityEngine.Rect(60, 193, 80, 30); // 아래 15px가 카드에 걸침
             var moved = RunnerTagsView.TagSpot(edge, taken);
             Assert.IsNotNull(moved, "한 칸 위로 피함");
-            Assert.LessOrEqual(moved.Value.yMax, gapsCard.yMin, "카드 위로 올라감");
+            Assert.LessOrEqual(moved.Value.yMax, mapCard.yMin, "카드 위로 올라감");
             Assert.AreEqual(edge.x, moved.Value.x);
 
-            Assert.IsNull(RunnerTagsView.TagSpot(new UnityEngine.Rect(60, 320, 80, 30), taken), "카드 안 깊이면 숨김");
+            Assert.IsNull(RunnerTagsView.TagSpot(new UnityEngine.Rect(60, 240, 80, 30), taken), "카드 안 깊이면 숨김");
+
+            // 위 카드(계획 0114: 앞뒤 간격·거리 카드가 위로): 아래 끝에 걸치면 위로 비켜도 계속 겹쳐 숨김(머리를 가리게 아래로는 안 내림)
+            var statsCard = new UnityEngine.Rect(500, 16, 200, 70);
+            taken.Add(statsCard);
+            Assert.IsNull(RunnerTagsView.TagSpot(new UnityEngine.Rect(560, 75, 80, 30), taken), "위 카드 아래 끝에 걸치면 숨김");
+            var below = new UnityEngine.Rect(560, 100, 80, 30);
+            Assert.AreEqual(below, RunnerTagsView.TagSpot(below, taken), "위 카드 밑이면 그대로");
         }
 
         [Test]

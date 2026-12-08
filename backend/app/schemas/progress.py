@@ -42,7 +42,7 @@ class ImpactSelect(CamelModel):
 
 
 class WeeklyGoalReflect(CamelModel):
-    counted: bool = Field(description="이번 운동이 주간 목표 1회로 인정됐는지(인증 완료 + 5분 이상)")
+    counted: bool = Field(description="이번 운동이 주간 목표 1회로 인정됐는지(인증 완료 + 3분 이상)")
     done_count: int
     target_count: Optional[int] = None
 

@@ -336,6 +336,16 @@
     align-items: flex-start;
 }
 
+/* 달리는 동안 멈춤 버튼은 오른쪽 아래, 아래 끝을 왼쪽 아래 미니맵 카드 아래 끝에 맞춤(계획 0114) */
+.map-top--run {
+    top: auto;
+    bottom: var(--space-4);
+}
+
+.map-top--run > .map-round-btn {
+    margin: 0;
+}
+
 .map-round-btn {
     width: 44px;
     height: 44px;
