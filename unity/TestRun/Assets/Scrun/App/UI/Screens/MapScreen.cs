@@ -84,6 +84,7 @@ namespace Scrun.App
         float battery = -1f;
         bool charging, deviceWarned;
         bool thermalOk;              // 이번 달리기에서 발열을 읽었음(못 읽으면 속도 기록 칸을 비움, 계획 0111. 배터리는 battery < 0으로 앎)
+        bool batteryTest;            // 이번 달리기가 배터리 측정용 가짜 9 km/h(계획 0111): 서버에 안 올리고 폰에도 안 남김. 시작할 때 정함
         const double DeviceReadSec = 5;
         bool goalPending;            // 다른 패널이 떠 있는 동안 목표에 닿음 → 닫히면 D-19
         IVisualElementScheduledItem runTick;
@@ -617,7 +618,7 @@ namespace Scrun.App
         {
             journalAt = RealtimeClock.Now();
             var s = session;
-            if (s == null || !s.Started) return;
+            if (s == null || !s.Started || batteryTest) return; // 가짜 달리기는 꺼져도 다음에 묻지 않음(올리면 계정 기록이 됨)
             var start = s.StartBody(mapInstanceId);
             var finish = s.FinishBody;
             ActiveRunStore.Default.Save(new ActiveRunRecord
@@ -807,6 +808,12 @@ namespace Scrun.App
             FinishedRunId = null;
             FinishedDeadline = null;
             var s = session;
+            if (batteryTest)
+            {
+                ActiveRunStore.Default.Clear(s.ClientRunId);
+                endView?.SetSaving(RunSaveState.TestOnly);
+                return;
+            }
             RunSaveState state;
             try
             {
@@ -906,7 +913,8 @@ namespace Scrun.App
             if (session == null || session.Started) return;
             session.Start(RunLink.PlayerDistanceM);
             RunLink.Moving = true;
-            SendRunStart(session);
+            batteryTest = BatteryTestRun.On;
+            if (!batteryTest) SendRunStart(session); // 가짜 달리기는 runId가 없어 1분 묶음 올리기도 안 함
             runUpload?.Cancel();
             runUpload?.Dispose();
             runUpload = new CancellationTokenSource();
@@ -934,6 +942,7 @@ namespace Scrun.App
             Application.focusChanged -= OnFocusChanged;
             Application.focusChanged += OnFocusChanged;
             SaveJournal();
+            if (batteryTest) hud?.Notice($"배터리 측정: 걸음 없이 {BatteryTestRun.Kmh:0} km/h · 기록 안 올림");
         }
 
         async void SendRunStart(RunSession s)

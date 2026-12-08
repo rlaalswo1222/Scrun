@@ -158,6 +158,7 @@ namespace Scrun.App
         Saved,     // 서버에 기록됨(인증할 수 있음)
         KeptLocal, // 못 보내 기기에 남김(다음에 홈에서 보냄) → 인증은 못 함
         Failed,    // 서버가 받지 않음
+        TestOnly,  // 배터리 측정용 가짜 속도 달리기라 안 올림(계획 0111, 개발 빌드)
     }
 
     // 글자(Figma 문구 그대로, 없는 상태 문구는 임시 → 상준 확인)
@@ -186,6 +187,7 @@ namespace Scrun.App
             RunSaveState.Saving => "기록을 저장하는 중이에요",
             RunSaveState.KeptLocal => "인터넷이 안 돼 기록을 폰에 저장했어요. 연결되면 올라가요(이번엔 인증할 수 없어요)",
             RunSaveState.Failed => "기록을 저장하지 못했어요",
+            RunSaveState.TestOnly => $"배터리 측정(걸음 없이 {BatteryTestRun.Kmh:0} km/h)이라 기록을 올리지 않았어요",
             _ => "",
         };
     }

@@ -237,7 +237,8 @@ namespace Scrun.App
                     i.Phone = s.Phone;
                     i.AirPods = s.AirPods;
                     walking.Update(s.Current, s.Phone == SensorFlow.Ok);
-                    i.Stepping = walking.Stepping;
+                    // 배터리 측정(계획 0111, 개발 빌드): 책상 위라 걸음이 없어도 카운트다운으로 넘어감
+                    i.Stepping = walking.Stepping || BatteryTestRun.On;
                 }
                 catch (Exception e)
                 {

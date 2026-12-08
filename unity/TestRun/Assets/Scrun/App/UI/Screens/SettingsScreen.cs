@@ -12,10 +12,12 @@ namespace Scrun.App
     // 데이터 묶음 끝 "앱 버전", 그 아래 "개발자" 묶음(달리기 화면 시연용·개발용, 계획 0102. 출시 빌드는 버전 줄 7번 뒤에 보임)
     public sealed class SettingsScreen : AppScreen
     {
-        VisualElement content, feedSwitch, reminderSwitch, devSection, hudSwitch;
+        VisualElement content, feedSwitch, reminderSwitch, devSection, hudSwitch, batteryTestSwitch;
         readonly TapUnlock versionTaps = new TapUnlock();
         internal const string HudDevTitle = "개발용 달리기 화면";
         internal const string HudDevSub = "달릴 때 위에 정확한 속도·연결 상태를 보여요";
+        internal static readonly string BatteryTestTitle = $"걸음 없이 {BatteryTestRun.Kmh:0} km/h (배터리 측정)";
+        internal const string BatteryTestSub = "폰을 책상에 두고 아바타가 루프를 돌아요. 기록은 안 올리고, 앱을 다시 켜면 꺼져요";
         Label headphones;
         UserSettings settings;
         List<Agreement> agreements;
@@ -72,6 +74,14 @@ namespace Scrun.App
             hud.name = "hud-dev";
             hudSwitch = hud.Q<VisualElement>("switch");
             devGroup.Add(hud);
+            // 배터리 측정(계획 0111): 개발 빌드만(출시 빌드는 버전 7번 뒤에도 안 보임)
+            if (BatteryTestRun.Available)
+            {
+                var battery = MyParts.SwitchRow(BatteryTestTitle, BatteryTestSub, BatteryTestRun.On, SetBatteryTest);
+                battery.name = "battery-test";
+                batteryTestSwitch = battery.Q<VisualElement>("switch");
+                devGroup.Add(battery);
+            }
             MyParts.MarkLast(devGroup);
             devSection.SetVisible(HudMode.GroupShown);
 
@@ -102,6 +112,12 @@ namespace Scrun.App
         {
             HudMode.SetDev(on);
             MyParts.SetSwitch(hudSwitch, on);
+        }
+
+        internal void SetBatteryTest(bool on)
+        {
+            BatteryTestRun.Set(on);
+            MyParts.SetSwitch(batteryTestSwitch, BatteryTestRun.On);
         }
 
         // 출시 빌드: 7번째 누름에서 개발자 묶음을 보이고 기억(개발 빌드는 이미 보여서 세지 않음)
