@@ -202,7 +202,7 @@ def test_level_follows_xp_even_if_thresholds_change(db_client, me, db, monkeypat
 
 # ---------- 주간 목표 ----------
 def test_weekly_cycle_from_the_day_the_goal_was_set(db_client, me, db):
-    """BL-30 ③④: 설정한 날부터 7일 주기(사용자 시간대), 인증 완료 + 5분 이상만 1회."""
+    """BL-30 ③④: 설정한 날부터 7일 주기(사용자 시간대), 인증 완료 + 3분 이상만 1회."""
     uid = my_id(db_client, me)
     user = db.get(User, uid)
     today = growth.local_date(datetime.now(timezone.utc), user)
@@ -214,9 +214,9 @@ def test_weekly_cycle_from_the_day_the_goal_was_set(db_client, me, db):
     assert growth.cycle_at(db, user, today - timedelta(days=2)).target == 2
     assert growth.cycle_at(db, user, today - timedelta(days=9)) is None, "설정 전"
 
-    short = finished(db_client, me, distance=1000, duration=250)
-    assert data(device(db_client, me, short, d=1000, t=250))["rewards"]["weeklyGoal"] == \
-        {"counted": False, "doneCount": 0, "targetCount": 3}, "5분 안 됨"
+    short = finished(db_client, me, distance=500, duration=170)
+    assert data(device(db_client, me, short, d=500, t=170))["rewards"]["weeklyGoal"] == \
+        {"counted": False, "doneCount": 0, "targetCount": 3}, "3분 안 됨(계획 0114, 처음엔 5분)"
     long_ = finished(db_client, me, cid="c2")
     assert data(device(db_client, me, long_, d=3000, t=1000))["rewards"]["weeklyGoal"] == \
         {"counted": True, "doneCount": 1, "targetCount": 3}

@@ -1,6 +1,6 @@
 """주간 목표(계획 0054, BL-30): GET·PUT /users/me/weekly-goal을 DB와 연결. 실행 전 DB가 떠 있어야 함.
 
-주기 = 설정한 날부터 7일(사용자 시간대), 1회 = 인증 완료 + 5분 이상(계획 0048 growth.cycle_at·counted_in을 그대로 씀).
+주기 = 설정한 날부터 7일(사용자 시간대), 1회 = 인증 완료 + 3분 이상(계획 0114에서 5분 → 3분, 계획 0048 growth.cycle_at·counted_in을 그대로 씀).
 변경은 다음 주기부터: 지난 주기·이번 주기 목표는 weekly_goal_cycles에 굳힘.
 """
 from datetime import date, datetime, timedelta, timezone
@@ -60,12 +60,12 @@ def ended_at(db, uid, local: datetime, status="VERIFIED", duration=1000):
     return add_run(db, uid, local.astimezone(timezone.utc) - timedelta(seconds=duration), status=status, duration=duration)
 
 
-def test_only_verified_runs_of_five_minutes_count(db_client, me, db):
-    """BL-30 ④: 인증 완료 중 5분 이상만 1회. 미인증·대기·4분 59초·설정 전 기록은 빼고."""
+def test_only_verified_runs_of_three_minutes_count(db_client, me, db):
+    """BL-30 ④: 인증 완료 중 3분 이상만 1회. 미인증·대기·2분 59초·설정 전 기록은 빼고."""
     uid = my_id(db_client, me)
     set_anchor(db, uid, date(2026, 11, 10))
-    ended_at(db, uid, datetime(2026, 11, 12, 19, tzinfo=KST), duration=300)              # 딱 5분
-    ended_at(db, uid, datetime(2026, 11, 12, 18, tzinfo=KST), duration=299)              # 4분 59초
+    ended_at(db, uid, datetime(2026, 11, 12, 19, tzinfo=KST), duration=180)              # 딱 3분
+    ended_at(db, uid, datetime(2026, 11, 12, 18, tzinfo=KST), duration=179)              # 2분 59초
     ended_at(db, uid, datetime(2026, 11, 12, 17, tzinfo=KST), status="UNVERIFIED")
     ended_at(db, uid, datetime(2026, 11, 12, 16, tzinfo=KST), status="PENDING")
     ended_at(db, uid, datetime(2026, 11, 9, 23, 59, tzinfo=KST))                          # 설정 전날
@@ -81,7 +81,7 @@ def test_ran_today_is_a_counted_run_ending_today(db_client, me, db):
     set_anchor(db, uid, date(2026, 11, 10))
     now = datetime(2026, 11, 12, 21, tzinfo=KST)
     ended_at(db, uid, datetime(2026, 11, 11, 23, 59, tzinfo=KST))                         # 어제 밤
-    ended_at(db, uid, datetime(2026, 11, 12, 8, tzinfo=KST), duration=299)                # 오늘, 5분 미만
+    ended_at(db, uid, datetime(2026, 11, 12, 8, tzinfo=KST), duration=179)                # 오늘, 3분 미만
     assert growth.weekly_payload(db, user, now=now)["ranToday"] is False
     ended_at(db, uid, datetime(2026, 11, 12, 9, tzinfo=KST))                              # 오늘 인정
     for h in (10, 11, 12, 13):

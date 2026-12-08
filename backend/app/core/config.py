@@ -167,12 +167,12 @@ def load_friends(env: Mapping[str, str]) -> FriendPolicy:
 @dataclass(frozen=True)
 class GrowthPolicy:
     """성장(계획 0048, BL-32·34·30). 값은 상준 백로그 확정값: 레벨 임계값 Lv.2 3km·Lv.3 10km·Lv.4 25km·Lv.5 50km·Lv.6 100km
-    (11/06), 러닝복 6세트(기본 → 엘리트), 주간 목표 1회 = 인증 완료 + 5분 이상, 한 주 = 설정한 날부터 7일.
+    (11/06), 러닝복 6세트(기본 → 엘리트), 주간 목표 1회 = 인증 완료 + 3분 이상, 한 주 = 설정한 날부터 7일.
     Lv.6 뒤 임계값은 Q-25 열린 질문이라 없음(정할 것 1 가): 정해지면 GROWTH_LEVEL_M에 늘리기만 하면 됨."""
 
     level_m: tuple[int, ...] = (3000, 10000, 25000, 50000, 100000)  # 이 경험치(누적 거리 m)를 넘을 때마다 레벨 +1
     outfit_stages: int = 6
-    weekly_min_s: int = 300
+    weekly_min_s: int = 180  # 12/08 5분 → 3분(계획 0114, 처음 쓴 사람들 의견)
     cycle_days: int = 7
 
 
