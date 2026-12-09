@@ -113,6 +113,10 @@ class Calibration(_Created, Base):
     points: Mapped[Any] = mapped_column(JSONB)
     model: Mapped[Any] = mapped_column(JSONB)  # 폰 SpeedEstimator 계수. OCR 값 칸 없음(독립성 원칙)
     device: Mapped[str] = mapped_column(Text)
+    # 폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 어디인지 모름. null = 장소 없이 올린 보정(옛 빌드·위치 모름)
+    place_id: Mapped[Optional[str]] = mapped_column(Text)
+
+    __table_args__ = (Index("ix_calibrations_user_id_place_id_created_at", "user_id", "place_id", "created_at"),)
 
 
 class WeeklyGoal(_Created, Base):

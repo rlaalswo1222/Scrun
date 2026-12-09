@@ -35,7 +35,8 @@
           }
         ]
       },
-      "device": "iPhone15,4"
+      "device": "iPhone15,4",
+      "placeId": "pl_3f9c2a71d04e8b65"
     }
   },
   "status": 200,
@@ -75,6 +76,7 @@
           "version": 1
         },
         "device": "iPhone15,4",
+        "placeId": "pl_3f9c2a71d04e8b65",
         "createdAt": "2026-11-06T00:00:00Z"
       }
     },
