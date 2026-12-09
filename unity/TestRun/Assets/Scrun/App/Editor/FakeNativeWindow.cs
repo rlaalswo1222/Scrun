@@ -158,6 +158,33 @@ namespace Scrun.App.Editor
             if (!playing) cfg.startKmh = EditorGUILayout.Slider("켤 때 속도(km/h)", cfg.startKmh, 0f, 20f);
 
             EditorGUILayout.Space();
+            EditorGUILayout.LabelField("위치 (헬스장 구분, 계획 0115)", EditorStyles.boldLabel);
+            if (playing)
+            {
+                int now = (int)fake.Access;
+                int picked = EditorGUILayout.Popup("지금 권한", now, LocationLabels);
+                if (picked != now) Later(() => fake.SimulateLocationAccess((LocationAccess)picked));
+            }
+            else
+            {
+                cfg.locationStart = (LocationAccess)EditorGUILayout.Popup("처음 권한", (int)cfg.locationStart, LocationLabels);
+            }
+            cfg.locationAnswer = (LocationAccess)EditorGUILayout.Popup("팝업에서", (int)cfg.locationAnswer, LocationLabels);
+            cfg.latitude = EditorGUILayout.DoubleField("위도", cfg.latitude);
+            cfg.longitude = EditorGUILayout.DoubleField("경도", cfg.longitude);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (GUILayout.Button("헬스장 A")) { cfg.latitude = 37.5665; cfg.longitude = 126.9780; GUI.changed = true; }
+                if (GUILayout.Button("헬스장 B (약 1 km)")) { cfg.latitude = 37.5755; cfg.longitude = 126.9780; GUI.changed = true; }
+                if (GUILayout.Button("A에서 50 m")) { cfg.latitude = 37.56695; cfg.longitude = 126.9780; GUI.changed = true; }
+            }
+            cfg.locationAccuracyM = EditorGUILayout.Slider("오차(m)", cfg.locationAccuracyM, 5f, 500f);
+            cfg.locationDelaySec = EditorGUILayout.Slider("찾는 시간(초)", cfg.locationDelaySec, 0f, 8f);
+            cfg.locationFails = EditorGUILayout.Toggle("못 얻음(실내)", cfg.locationFails);
+            EditorGUILayout.HelpBox("위치는 처음 맵에 들어갈 때 묻습니다. 장소 목록은 폰(PlayerPrefs)에만 저장되고 로그아웃하면 지워집니다. " +
+                "200 m 넘게 떨어지면 '처음 보는 곳이에요' 시트, 오차 150 m 넘음·찾는 시간 4초 넘음·대략적 위치면 장소 모름(최근 보정).", MessageType.None);
+
+            EditorGUILayout.Space();
             EditorGUILayout.LabelField("폰 상태 (I-12)", EditorStyles.boldLabel);
             cfg.thermal = (ThermalLevel)EditorGUILayout.EnumPopup("발열", cfg.thermal);
             cfg.batteryLevel = EditorGUILayout.Slider("배터리", cfg.batteryLevel, 0f, 1f);
@@ -192,6 +219,7 @@ namespace Scrun.App.Editor
             }
         }
 
+        static readonly string[] LocationLabels = { "안 물어봄", "허용(정확한 위치)", "허용(대략적 위치)", "거부" };
         static readonly string[] FlowLabels = { "꺼짐", "기다림", "정상", "끊김" };
         static readonly string[] GaitLabels = { "걸음 없음", "걷기", "달리기" };
 

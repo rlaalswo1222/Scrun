@@ -9,7 +9,7 @@ namespace Scrun.App
     // 아이폰 진짜 구현. 실제 일은 Swift(Assets/Plugins/iOS/Scrun*.swift)가 하고, 여기서는 이름·JSON만 오간다.
     // 통로(INativeChannel)만 바꿔 끼우면 에디터 테스트에서도 같은 코드가 돈다(IosNativeTests).
     // 이름·값 문자열은 Swift ScrunBridge.swift와 짝이다. 바꾸면 양쪽을 같이 고친다.
-    internal sealed class IosNative : IPermissions, IHeadphones, ISecureStore, IKakaoLogin, ICamera, IDeviceStatus, IShare, INotifications
+    internal sealed class IosNative : IPermissions, IHeadphones, ISecureStore, IKakaoLogin, ICamera, IDeviceStatus, IShare, INotifications, ILocation
     {
         readonly NativeBridge bridge;
 
@@ -144,6 +144,34 @@ namespace Scrun.App
                     year = n.At.Year, month = n.At.Month, day = n.At.Day, hour = n.At.Hour, minute = n.At.Minute,
                 }).ToArray(),
             });
+        }
+
+        // ---- ILocation (헬스장 구분, 계획 0115). 좌표는 C#에서 폰에만 저장(GymPlaces) ----
+
+        public LocationAccess Access => ParseAccess((string)bridge.Query("location.access"));
+
+        public async Awaitable<LocationAccess> RequestAsync() =>
+            ParseAccess((string)await bridge.CallAsync("location.request"));
+
+        // {"lat": 37.5, "lon": 127.0, "acc": 35.0} 또는 null(못 얻음)
+        public async Awaitable<LocationFix> FixAsync(float timeoutSec) =>
+            ParseFix(await bridge.CallAsync("location.fix", new { timeoutSec }));
+
+        internal static LocationAccess ParseAccess(string s) => s switch
+        {
+            "notDetermined" => LocationAccess.NotDetermined,
+            "granted" => LocationAccess.Granted,
+            "approximate" => LocationAccess.Approximate,
+            "denied" => LocationAccess.Denied,
+            _ => throw new NativeException("모르는 위치 권한: " + s),
+        };
+
+        internal static LocationFix ParseFix(JToken v)
+        {
+            if (v == null || v.Type == JTokenType.Null) return null;
+            if (v is not JObject o || o["lat"] == null || o["lon"] == null || o["acc"] == null)
+                throw new NativeException("위치 답 모양이 다릅니다: " + v);
+            return new LocationFix((double)o["lat"], (double)o["lon"], (float)o["acc"]);
         }
 
         // ---- 이벤트 ----

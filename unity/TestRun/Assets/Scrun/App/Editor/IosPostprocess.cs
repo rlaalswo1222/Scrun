@@ -18,6 +18,8 @@ namespace Scrun.App.Editor
         // 권한 팝업에 그대로 보이는 문구. 앱 심사는 "무엇에 쓰는지"가 구체적이어야 통과한다.
         const string MotionText = "러닝머신에서 달리는 속도를 폰과 에어팟의 움직임으로 계산하는 데 사용합니다.";
         const string CameraText = "달리기를 마친 뒤 러닝머신 계기판을 촬영해 기록을 인증하는 데 사용합니다.";
+        // 계획 0115: 좌표는 폰에만 두고 서버로 보내지 않음(GymPlaces.cs)
+        const string LocationText = "헬스장이 바뀌면 속도 보정을 다시 안내하려고 위치를 사용합니다. 위치는 이 폰에만 저장되고 서버로 보내지 않습니다.";
 
         // 카카오 iOS SDK(SPM). 2.23.0부터 SPM만 지원. 버전을 고정해 빌드마다 같은 SDK가 들어가게 한다
         const string KakaoSdkUrl = "https://github.com/kakao/kakao-ios-sdk";
@@ -48,6 +50,7 @@ namespace Scrun.App.Editor
             var d = plist.root;
             d.SetString("NSMotionUsageDescription", MotionText); // 헤드폰 모션도 이 문구를 씀
             d.SetString("NSCameraUsageDescription", CameraText);
+            d.SetString("NSLocationWhenInUseUsageDescription", LocationText); // 앱을 사용하는 동안만(백그라운드 위치 안 씀)
             d.SetString("CFBundleDevelopmentRegion", "ko");
             d.SetBoolean("ITSAppUsesNonExemptEncryption", false); // HTTPS(운영체제 제공 암호화)만 씀
 
@@ -83,7 +86,7 @@ namespace Scrun.App.Editor
             string app = proj.GetUnityMainTargetGuid();
 
             proj.SetBuildProperty(fw, "SWIFT_VERSION", "5.0");
-            foreach (var f in new[] { "CoreMotion.framework", "AVFoundation.framework", "UserNotifications.framework", "Security.framework" })
+            foreach (var f in new[] { "CoreMotion.framework", "AVFoundation.framework", "UserNotifications.framework", "Security.framework", "CoreLocation.framework" })
                 proj.AddFrameworkToProject(fw, f, false);
 
             if (kakaoKey.Length > 0)
