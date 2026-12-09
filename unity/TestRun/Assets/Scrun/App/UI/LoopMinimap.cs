@@ -26,11 +26,9 @@ namespace Scrun.App
         internal const float RoadPx = 16f, RoadOutlinePx = 22f;
         const float RoadHalfPx = RoadOutlinePx * 0.5f;     // 길 가운데에서 테 바깥까지
         const float BesideRoadPx = RoadHalfPx + 3f;        // 이름표·구간 이름이 길 가장자리 밖에서 시작하는 거리(길 가운데에서)
-        const float TickDotPx = 1.6f;                      // 100 m 눈금 점 반지름(길이 넓어져 1.3에서 키움)
 
         static readonly Color Outline = new Color(0f, 0f, 0f, 0.45f);
         static readonly Color Ring = new Color32(11, 16, 32, 255);
-        static readonly Color Tick = new Color32(11, 16, 32, 190);
         // 친구 노랑: USS .hud-mm-label--friend·.hud-mm-edge--friend와 같은 값(바꿀 때 셋 다)
         static readonly Color Friend = new Color32(255, 201, 61, 255);
         static readonly Color Person = Color.white;
@@ -317,13 +315,7 @@ namespace Scrun.App
                 Ribbon(p, Mathf.Max(m, from), Mathf.Min(m + zl, to), ZoneColor(ZoneOf(m + 1f)), RoadPx, false);
             p.lineJoin = LineJoin.Round;
 
-            // 100 m 눈금(구간 경계는 빼고)
-            for (float m = Mathf.Ceil(from / 100f) * 100f; m < to; m += 100f)
-            {
-                float inZone = LoopMath.Wrap(m, zl);
-                if (inZone < 5f || zl - inZone < 5f) continue;
-                Dot(p, MapAt(m), TickDotPx, Tick);
-            }
+            // 100 m 눈금은 없음: 길이 넓어진 뒤(계획 0114) 회색 점이 다른 사람 점으로 보였음(12/09 민재, 계획 0117)
             // 출발·도착 선: 길을 가로지르는 흑백 체크
             for (float m = Mathf.Ceil(from / lap) * lap; m <= to; m += lap) StartLine(p, m);
 
