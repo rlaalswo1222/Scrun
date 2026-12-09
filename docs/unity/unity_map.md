@@ -174,6 +174,7 @@
   - **Swift = Python 확인**: 맥 `ios/SpeedReplay/run.sh`로 `speedlab/golden/`의 정답 CSV 세 개와 비교(모든 열 차 0이어야). 정답은 Windows `speedlab/exp/replay_live.py`가 만든다. 계산을 고치면 Python → 정답 다시 → Swift 순서
   - **아이폰 점검**: 개발 빌드의 마이 탭(또는 로그인 화면) 네이티브 점검 → "속도 센서" 칸(흐름·초당 샘플·걸음 상태·속도·누적 걸음, 걸음이 잡히기까지 초, 단계 하나 재기). 센서가 켜져 있으면 10초마다 콘솔에 상태 줄, 단계 실패 이유도 콘솔에
   - 보정은 맵 입장 때 센서에 없으면 서버에서 불러오고(`CalibrationStore.EnsureLoadedAsync`), 로그아웃하면 센서에서도 지움
+  - **헬스장마다 보정**(12/09, 계획 0115): 코스 상세 "맵 입장"이 모션 권한·망 뒤에 장소를 판단(`PlaceCheck.ResolveAsync`, 처음이면 위치 팝업, `Native.Location` = Swift `ScrunLocation.swift`). 장소 목록은 폰 `PlayerPrefs`에만(`GymPlaceStore`, 로그아웃하면 지움), 서버엔 장소 ID(`pl_…`)만 보정에 붙여 올림. 아는 곳(기준점 200 m 안)이면 그곳 보정(센서에 다른 곳 보정이 있으면 비우고 받음), 새 곳이면 "처음 보는 곳이에요" 시트(여기서 보정하기 / 전에 보정한 곳이에요), 위치를 못 쓰면 가장 최근 보정. 에디터는 Fake Native 창 "위치" 칸(헬스장 A·B 버튼)
 - **아이폰 빌드**(11/10, 맥): 메뉴 **Scrun → iOS → Xcode 만들기**(아이폰 개발 / 시뮬레이터 개발 / 아이폰 출시) → `unity/Builds/iOS-*`. 빌드 대상이 iOS가 아니면 먼저 전환(끝나면 메뉴 한 번 더)
   - 빌드 직후 `IosPostprocess`가 Info.plist 권한 문구(모션·카메라)·`CFBundleDevelopmentRegion ko`·암호화 신고 면제, UnityFramework에 Swift 5·CoreMotion 등 프레임워크, 서명 팀을 채운다
   - 사람마다 다른 값은 git 밖 `unity/TestRun/ScrunLocal.json`(예시 `ScrunLocal.example.json`, 메뉴 Scrun → iOS → 로컬 설정 파일 열기): `appleTeamId`(비우면 Xcode Signing에서 고름), `kakaoNativeAppKey`(6번)
