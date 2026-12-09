@@ -49,6 +49,7 @@ Shader "Scrun/GhostGlass"
         CBUFFER_END
         float _GhostTime;
         float GhostT() { return _GhostTime > 0.0 ? _GhostTime : _Time.y; }
+        // 앱 C# App/Run/GhostFade.cs의 GhostFade.Keep과 같은 식(발자국·"어제의 나" 이름표가 몸과 같이 사라짐). 바꾸면 둘 다
         half NearKeep(float3 positionWS)
         {
             float dist = length(GetCameraPositionWS() - positionWS);

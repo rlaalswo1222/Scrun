@@ -69,26 +69,22 @@
 - **앞 7–12m**: 몸은 작아지지만 이름표로 찾는다.
 - **지금 앱 줄 1.2m**: 굽은 구간에서 앞 4m쯤 고스트가 내 머리 뒤에 가려졌다(12/02 첫 시험).
 
-## 앱(브랜치)에 넣는 법 [팀 확인: 고스트 담당]
+## 앱에 들어간 모습 (12/10, PR #241)
 
-1. 파일을 옮긴다.
-   - `Shaders/ScrunGhostGlass.shader`
-   - `Experiments/GhostLook/GhostLook.cs`
-   - `Shaders/ScrunGhostPrint.shader`, 발자국 재질 `SL_GhostPrint.mat`(Resources)
-   - `Experiments/AvatarGait/AvatarGaitDriver.cs`의 `OnEnable` 한 줄: 껐다 켜면 선 채로 미끄러지던 것
-2. `App/Resources/RunnerGhost.mat`의 셰이더를 `Scrun/GhostGlass`로 바꾼다.
-   - 값은 셰이더 기본값이 G다.
-   - 공유 폴더 `Experiments/GhostLook/Resources/SL_RunnerGhost.mat`과 같다.
-   - .meta GUID는 그대로 둔다.
-3. `SpaceLoopAppSetup.Prepare`에서 고스트 몸을 만든 뒤 한 줄을 넣는다.
-   - `GhostLook.Attach(setup.Ghost.gameObject, Resources.Load<Material>("SL_GhostPrint"));`
+1. 파일
+   - 몸: `Shaders/ScrunGhostGlass.shader`, 재질 `App/Resources/RunnerGhost.mat`(셰이더만 `Scrun/GhostGlass`로 바꾸고 값은 G, .meta GUID 그대로)
+   - 발자국: `Scripts/GhostLook.cs`, `Shaders/ScrunGhostPrint.shader`, 재질 `App/Resources/RunnerGhostPrint.mat`
+   - 가까우면 사라지는 식(C#): `App/Run/GhostFade.cs`(셰이더 `NearKeep`과 같은 식, 바꾸면 둘 다)
+   - `Scripts/AvatarGaitDriver.cs`의 `OnEnable`: 껐다 켜면 서 있기부터(선 채로 미끄러지던 것)
+2. `SpaceLoopAppSetup.Prepare`가 고스트 몸을 만든 뒤 `GhostLook.Attach(setup.Ghost.gameObject, Resources.Load<Material>("RunnerGhostPrint"))`.
    - 꺼진 몸에 붙여도 된다. 처음 켜질 때 Start에서 만들고, 다시 켜질 때는 발자국을 비운다.
-4. 고스트가 켜진 채 순간이동(되감기 등)하면 `ResetTrail()`을 부른다.
+   - 한 프레임에 3m 넘게 뛰면(되감기·구간 이동 같은 순간이동) 스스로 비운다.
+3. `AppRunBridge`: 몸 가운데(머리 높이의 반)가 반쯤 사라지는 거리(약 4m)부터 "어제의 나" 이름표를 숨긴다.
 
-같이 정할 것 [팀 확인]
-- 고스트 옆 줄: `SpaceLoopAppSetup.GhostLane` 1.2를 1.8로 바꿀지. 다른 사람 줄은 −2.4–+2.4, 0.6 간격이다.
-- 고스트가 사라지는 거리(카메라 3.5m 안)에서 이름표도 숨길지. 지금 `AppRunBridge`는 80m 안이면 늘 보인다.
-- 섬 코스 고스트(`Materials/Runner_Ghost.mat`)도 같은 모양으로 바꿀지.
+정한 것 (12/10 민재)
+- 이름표: 몸과 같이 숨긴다(위 3).
+- 고스트 옆 줄 `SpaceLoopAppSetup.GhostLane`: 1.2 그대로. 1.8로 넓힐지는 굽은 곳에서 다시 보고 정한다(다른 사람 줄은 −2.4–+2.4, 0.6 간격).
+- 섬 코스 고스트(`Materials/Runner_Ghost.mat`): 섬은 빌드에서 빠져(계획 0097) 그대로 둔다.
 
 ## 확인 방법·기록
 
@@ -125,8 +121,8 @@
 
 - (12/10) 위 "앱에 넣는 법" 1–3을 브랜치 `feat/ghost-look`에 반영함: 셰이더 2개·GhostLook·재질 2개, `RunnerGhost.mat`은 `SL_RunnerGhost.mat`과 같은 값(이름·GUID 그대로), `SpaceLoopAppSetup.Prepare`에 `GhostLook.Attach` 한 줄. Unity 배치 컴파일 오류 0, 재생·아이폰 확인은 안 함
 - (12/10 민재 리뷰 반영, PR #241)
-  - `GhostLook`은 발자국만 남겨 `Scripts/GhostLook.cs`로, 발자국 재질은 `App/Resources/SL_GhostPrint.mat`으로 옮겼다(GUID 그대로). 빛 번짐·발밑 원·잔상·반짝임 코드와 쓰지 않는 `SL_RunnerGhost.mat`(Resources라 빌드에 들어감)은 뺐다.
-  - 발자국: 몸 재질의 가까우면 사라지기 값을 읽어 같은 거리에서 옅어진다.
-  - 이름표: 몸 가운데(머리 높이의 반)가 반쯤 사라지는 거리(약 4m)부터 "어제의 나" 이름표도 숨긴다(`AppRunBridge`, 계산은 `App/Run/GhostRun.cs`의 `GhostFade`, EditMode 테스트 있음).
-  - `AvatarGaitDriver.OnEnable`: 위 "앱에 넣는 법" 1의 한 줄(껐다 켜면 서 있기부터)을 넣었다. 원래 PR에는 빠져 있었다.
+  - `GhostLook`은 발자국만 남겨 `Scripts/GhostLook.cs`로, 발자국 재질은 `App/Resources/RunnerGhostPrint.mat`으로 옮겼다(GUID 그대로, 이름만 바꿈). 빛 번짐·발밑 원·잔상·반짝임 코드와 쓰지 않는 `SL_RunnerGhost.mat`(Resources라 빌드에 들어감)은 뺐다.
+  - 발자국: 몸 재질의 가까우면 사라지기 값을 읽어 같은 거리에서 옅어진다. 한 프레임에 3m 넘게 뛰면 스스로 비운다(`/code-review` 반영).
+  - 이름표: 몸 가운데(머리 높이의 반)가 반쯤 사라지는 거리(약 4m)부터 "어제의 나" 이름표도 숨긴다(`AppRunBridge`, 계산은 `App/Run/GhostFade.cs`, EditMode 테스트 있음).
+  - `AvatarGaitDriver.OnEnable`: 상준 공유 폴더 안내에 있던 한 줄(껐다 켜면 서 있기부터)을 넣었다. 원래 PR에는 빠져 있었다.
   - 고스트 옆 줄 `GhostLane`은 1.2 그대로 두었다(바꾸려면 굽은 곳에서 다시 보고 정함). 섬 코스 고스트는 빌드에서 빠져 그대로.

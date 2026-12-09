@@ -12,7 +12,7 @@ namespace Scrun
     //  - 몸이 카메라 가까이에서 사라지는 거리(몸 재질 _NearStart·_NearEnd)에서는 발자국도 같이 옅어짐(12/10 민재 리뷰: 몸 없이 발자국만 보이지 않게)
     //  - 바닥 높이는 몸 루트(달리는 길은 평지)
     // 앱: SpaceLoopAppSetup.Prepare가 고스트 몸을 만든 뒤 GhostLook.Attach(몸, 발자국 재질). 꺼진 몸에 붙여도 됨(처음 켜질 때 Start에서 만듦).
-    // 순간이동(고스트를 처음 켤 때·되감기) 뒤에는 ResetTrail(), 다시 켜질 때는 스스로 비움.
+    // 다시 켜질 때와 한 프레임에 jumpResetM 넘게 뛸 때(되감기·구간 이동 같은 순간이동)는 스스로 비움 → 옛 자리에 발자국이 남지 않음.
     // 시험했다가 뺀 연출(빛 번짐·발밑 원·잔상·반짝임)은 상준 첫 커밋 13c4df3의 Experiments/GhostLook/GhostLook.cs에 있음
     public class GhostLook : MonoBehaviour
     {
@@ -23,8 +23,9 @@ namespace Scrun
         public float footRefToe = 0.103f;                       // 그때 발목→발가락 뼈 수평 거리(m). 아바타가 다르면 이 비율로 크기를 맞춤
         public float footCenterAhead = -0.011f;                 // 밑창 가운데가 발목·발가락 가운데보다 앞으로(m, 기준 아바타)
         public float footLife = 1.6f;                           // 발자국이 사라지는 데 걸리는 시간(초)
-        public float footIntensity = 1.0f;
+        public float footIntensity = 1.0f;                      // 갓 찍힌 자국 세기. 매 프레임 재질의 _Intensity를 이 값 × 사라지기로 덮어씀(12/02 확정 화면이 이 값)
         public int footPool = 12;
+        public float jumpResetM = 3f;                           // 한 프레임에 이보다 멀리 움직이면 순간이동으로 보고 발자국을 비움(20 km/h × 맵 배율 4도 한 프레임 0.8 m 아래)
 
         static readonly int IntensityId = Shader.PropertyToID("_Intensity");
         static readonly int SideId = Shader.PropertyToID("_Side");
@@ -42,10 +43,9 @@ namespace Scrun
         Mesh quad;
         int nextPrint;
         bool built;
-        // 몸 재질의 가까우면 사라지기(없으면 늘 보임)
-        float nearStart = 5f, nearEnd = 3f, nearFade;
-
-        public int Prints { get; private set; }   // 지금까지 찍은 발자국 수(확인용)
+        Vector3 lastPos;
+        // 몸 재질의 가까우면 사라지기. 재질을 읽기 전(켜진 첫 프레임)은 셰이더 기본값, 재질에 그 값이 없으면 늘 보임(nearFade 0)
+        float nearStart = GhostFade.DefaultStartM, nearEnd = GhostFade.DefaultEndM, nearFade = 1f;
 
         public static GhostLook Attach(GameObject body, Material footprint)
         {
@@ -76,6 +76,7 @@ namespace Scrun
         void Build()
         {
             built = true;
+            nearFade = 0f;
             foreach (var r in GetComponentsInChildren<Renderer>(true))
             {
                 var m = r.sharedMaterial;
@@ -94,7 +95,11 @@ namespace Scrun
                 {
                     var t = an.GetBoneTransform(b); if (t) feet.Add(new Foot { t = t, toes = an.GetBoneTransform(toe), side = side });
                 }
-            if (!footprintMaterial || feet.Count == 0) return;
+            if (!footprintMaterial || feet.Count == 0)
+            {
+                Debug.LogWarning($"[고스트] 발자국을 못 만듦({name}): " + (!footprintMaterial ? "발자국 재질 없음(Resources/RunnerGhostPrint)" : "켜진 휴머노이드 발 뼈 없음"));
+                return;
+            }
 
             quad = Quad();
             trailRoot = new GameObject(name + "_GhostTrail");   // 땅에 남는 발자국: 몸을 따라가지 않게 따로
@@ -120,9 +125,15 @@ namespace Scrun
         {
             foreach (var p in prints) { p.age = 999f; p.go.SetActive(false); }
             foreach (var f in feet) { f.down = true; f.low = 999f; }
+            lastPos = transform.position;
         }
 
-        void LateUpdate() => TickFeet(Time.deltaTime);
+        void LateUpdate()
+        {
+            if ((transform.position - lastPos).sqrMagnitude > jumpResetM * jumpResetM) ResetTrail();
+            lastPos = transform.position;
+            TickFeet(Time.deltaTime);
+        }
 
         // 발이 땅에 닿는 순간: 발 높이(몸 원점 기준)가 최근 가장 낮은 높이 + 3cm 아래로 내려올 때. 7cm 위로 올라가야 다음 걸음으로 침
         void TickFeet(float dt)
@@ -166,7 +177,6 @@ namespace Scrun
             p.go.transform.localScale = new Vector3(footSize.x * k, footSize.y * k, 1f);
             p.mat.SetFloat(SideId, f.side);
             p.age = 0f; p.mat.SetFloat(IntensityId, 0f); p.go.SetActive(true);   // 세기는 이번 LateUpdate의 사라지기 계산에서 넣음
-            Prints++;
         }
 
         static Mesh Quad()
