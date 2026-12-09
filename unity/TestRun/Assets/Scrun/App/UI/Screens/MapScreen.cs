@@ -65,6 +65,8 @@ namespace Scrun.App
         MapBackdrop backdrop;
         MapBackdrop endBackdrop; // 끝 창 뒤 흐림. 안내 흐림과 칸을 나눔: 센서 준비가 출발 뒤 늦게 닫히며 보내는 Blur(false)가 이걸 숨기지 않게
         Task<CalibrationState> calibrationLoad; // 입장 뒤 서버 보정 불러오기 결과(센서 준비 D-07의 보정값 줄)
+        // 이 맵에서 쓸 보정의 헬스장(계획 0115). 코스 상세가 입장 직전에 정한 장소(모르면 null = 가장 최근 보정)
+        readonly string placeId = PlaceCheck.Current.QueryPlaceId;
         HeadphoneWatch headphones;   // 입장부터 나갈 때까지 에어팟 모션 연결을 지켜보게 함(D-07 이어폰 줄)
         string mapInstanceId;        // 입장 응답(POST /runs)
         CancellationTokenSource runStart; // 맵을 나가면 POST /runs 다시 보내기를 그만둠
@@ -220,14 +222,14 @@ namespace Scrun.App
             }
         }
 
-        // 입장이 됐다 = 서버에 보정이 있음. 센서에 아직 없으면(앱을 다시 켬) 불러온다(계획 0023 4번).
+        // 입장이 됐다 = 서버에 보정이 있음. 센서에 이 헬스장 보정이 아직 없으면(앱을 다시 켬·다른 헬스장 보정이 듦) 불러온다(계획 0023 4번, 0115).
         // 실패해도 입장은 계속하고, 이유를 센서 준비(D-07) 보정값 줄에 넘긴다(ReadyCalibration, 계획 0035 리뷰):
         // 일시 실패면 다시 시도, 서버에도 없거나 못 읽으면 보정 안내, 4xx면 넘어갈 수 없음, 로그인 만료면 로그인 화면(맵 입장과 같음)
         async Task<CalibrationState> LoadCalibrationAsync()
         {
             try
             {
-                return ReadyCalibration.From(await CalibrationStore.EnsureLoadedAsync(Native.Speed));
+                return ReadyCalibration.From(await CalibrationStore.EnsureLoadedAsync(Native.Speed, placeId));
             }
             catch (ApiException e)
             {
@@ -884,7 +886,7 @@ namespace Scrun.App
         {
             try
             {
-                if (Native.Speed.HasCalibration) return CalibrationState.Ready;
+                if (CalibrationStore.SensorHasFor(Native.Speed, placeId)) return CalibrationState.Ready;
             }
             catch (Exception)
             {

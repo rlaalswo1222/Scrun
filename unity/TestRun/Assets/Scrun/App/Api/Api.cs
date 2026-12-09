@@ -166,9 +166,11 @@ namespace Scrun.App
         public async Task<Progress> ProgressAsync() =>
             await c.GetAsync<Progress>("/v1/users/me/progress", AuthMode.User) ?? throw new ApiException(ApiFailure.BadResponse, "레벨 응답이 비었습니다.");
 
-        // 내 보정(계획 0023). 없으면 null. 저장은 덮어쓰기(서버는 이력으로 쌓고 가장 최근 것이 지금 보정)
-        public Task<CalibrationRecord> GetCalibrationAsync() =>
-            c.GetAsync<CalibrationRecord>("/v1/users/me/calibration", AuthMode.User);
+        // 내 보정(계획 0023). 없으면 null. 저장은 덮어쓰기(서버는 이력으로 쌓고 가장 최근 것이 지금 보정).
+        // placeId를 주면 그 헬스장의 가장 최근 보정만(계획 0115, 그곳 것이 없으면 null). 안 주면 장소와 상관없이 가장 최근 것
+        public Task<CalibrationRecord> GetCalibrationAsync(string placeId = null) =>
+            c.GetAsync<CalibrationRecord>(placeId == null ? "/v1/users/me/calibration"
+                                          : "/v1/users/me/calibration?placeId=" + Uri.EscapeDataString(placeId), AuthMode.User);
 
         public Task<CalibrationRecord> PutCalibrationAsync(CalibrationUpload body) =>
             c.SendAsync<CalibrationRecord>("PUT", "/v1/users/me/calibration", body, AuthMode.User);

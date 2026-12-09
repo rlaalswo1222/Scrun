@@ -54,6 +54,7 @@ namespace Scrun.App
         public List<CalibrationSummaryPoint> Points { get; set; } = new List<CalibrationSummaryPoint>();
         public Newtonsoft.Json.Linq.JToken Model { get; set; }
         public string Device { get; set; } // 폰 기종(예: iPhone15,4). 바뀌면 재보정 안내(ADR-0005 3번)
+        public string PlaceId { get; set; } // 폰이 만든 헬스장 ID(계획 0115, 좌표는 안 보냄). null = 장소 모름
     }
 
     public sealed class CalibrationRecord
@@ -61,6 +62,7 @@ namespace Scrun.App
         public List<CalibrationSummaryPoint> Points { get; set; }
         public Newtonsoft.Json.Linq.JToken Model { get; set; }
         public string Device { get; set; }
+        public string PlaceId { get; set; } // 계획 0115. 장소 없이 올린 보정은 null
         public DateTime? CreatedAt { get; set; }
     }
 

@@ -54,7 +54,7 @@ namespace Scrun.App
             ill.Add(art);
             content.Add(ill);
 
-            var start = new Button(() => { if (Nav.Current == this) Nav.Push(new CalibrationIntroScreen()); }) { text = "다시 보정하기", name = "start" };
+            var start = new Button(StartCalibration) { text = "다시 보정하기", name = "start" };
             start.AddToClassList("btn");
             start.AddToClassList("btn-primary");
             Q<VisualElement>("foot").Add(start);
@@ -62,6 +62,14 @@ namespace Scrun.App
         }
 
         protected internal override void OnShow() => Load();
+
+        // 계획 0115: 마지막으로 쓴 헬스장으로 저장(여기선 위치를 묻지 않음, 없으면 장소 없는 보정)
+        void StartCalibration()
+        {
+            if (Nav.Current != this) return;
+            PlaceCheck.UseLastPlace(GymPlaceStore.Load());
+            Nav.Push(new CalibrationIntroScreen());
+        }
 
         async void Load()
         {

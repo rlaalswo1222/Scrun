@@ -63,6 +63,25 @@ namespace Scrun.App
             return sheet;
         }
 
+        // "처음 보는 곳이에요" 시트(계획 0115): 제목 · 안내 · 보정 시간 칩 · 위치 한 줄 · 여기서 보정하기 / 전에 보정한 곳이에요. 바깥을 누르면 닫힘
+        public static FriendParts.Sheet NewPlaceSheet(VisualElement screenRoot, System.Action calibrate, System.Action samePlace)
+        {
+            var sheet = new FriendParts.Sheet(screenRoot);
+            sheet.Dim.name = "new-place-sheet";
+            sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceTitle, "fr-sheet-title"));
+            sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceBody, "fr-sheet-body"));
+            var chips = Part("fr-sheet-chips");
+            var ladder = CalibrationLadder.SpeedsKmh;
+            chips.Add(UiExtensions.Text(CalibrationCopy.IntroRange(ladder[0], ladder[ladder.Length - 1]), "fr-sheet-chip"));
+            chips.Add(UiExtensions.Text(CalibrationCopy.IntroStages(ladder.Length), "fr-sheet-chip"));
+            chips.Add(UiExtensions.Text(CalibrationCopy.IntroTimes(CalibrationLadder.StageSec), "fr-sheet-chip"));
+            sheet.Body.Add(chips);
+            sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceNote, "fr-sheet-note"));
+            sheet.Button(CourseText.NewPlaceCalibrate, "btn-primary", calibrate, "new-place-calibrate");
+            sheet.Button(CourseText.NewPlaceSame, "btn-ghost", samePlace, "new-place-same");
+            return sheet;
+        }
+
         // 코스 카드 친구 줄: 얼굴 둘(28, 겹침) + "지민 · 하준 달리는 중"(계획 0091 PR 3)
         public static VisualElement FriendsRunning(System.Collections.Generic.IReadOnlyList<RunningFriend> list)
         {
