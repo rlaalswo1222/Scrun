@@ -453,7 +453,7 @@
     color: var(--color-text);
     padding: 6px var(--space-3);
     border-radius: 16px;
-    background-color: rgba(255, 255, 255, 0.9);
+    background-color: var(--color-glass-dark); /* 글자가 밝은 --color-text라 흰 바탕이면 안 읽힘(계획 0117) */
     -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
 }
 
