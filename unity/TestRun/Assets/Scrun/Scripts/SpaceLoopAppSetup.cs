@@ -47,6 +47,8 @@ namespace Scrun
             setup.Ghost = ghostRc.GetComponent<RunnerTag>();
             setup.Ghost.transform.SetParent(null, false);   // 고스트는 상자 밖에서 켜짐(SyncGhost가 SetActive(true))
             SceneManager.MoveGameObjectToScene(setup.Ghost.gameObject, scene);
+            // 고스트 모양(12/03 상준 확정, docs/unity/ghost_look_1202.md): 몸은 RunnerGhost.mat(Scrun/GhostGlass 우윳빛 유리), 밑창 발자국은 GhostLook [팀 확인: 고스트 담당]
+            GhostLook.Attach(setup.Ghost.gameObject, Resources.Load<Material>("SL_GhostPrint"));
 
             var tag = runner.gameObject.AddComponent<RunnerTag>();
             tag.kind = RunnerTag.Kind.Player;
