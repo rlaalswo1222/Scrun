@@ -1,4 +1,4 @@
-"""DB 테이블 21개. 설계 문서 docs/api/data_model.md(데이터 모델 v1)와 같게 유지한다.
+"""DB 테이블 23개. 설계 문서 docs/api/data_model.md(데이터 모델 v1)와 같게 유지한다.
 
 - 사용자에 딸린 행은 모두 users 삭제 때 같이 지워진다(ON DELETE CASCADE)
 - 시각은 timestamptz(UTC), ID는 ULID 문자열(app/db/ids.py)
@@ -13,6 +13,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Double,
     ForeignKey,
     Index,
     Integer,
@@ -111,12 +112,27 @@ class Calibration(_Created, Base):
     id: Mapped[str] = mapped_column(Text, primary_key=True)
     user_id: Mapped[str] = user_fk()
     points: Mapped[Any] = mapped_column(JSONB)
-    model: Mapped[Any] = mapped_column(JSONB)  # 폰 SpeedEstimator 계수. OCR 값 칸 없음(독립성 원칙)
+    # 폰 SpeedEstimator 계수. OCR 값 칸 없음(독립성 원칙). 계기판 값으로 배우는 건 뒤에 곱하는 거리 배율(distance_trims)뿐(계획 0116)
+    model: Mapped[Any] = mapped_column(JSONB)
     device: Mapped[str] = mapped_column(Text)
     # 폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 어디인지 모름. null = 장소 없이 올린 보정(옛 빌드·위치 모름)
     place_id: Mapped[Optional[str]] = mapped_column(Text)
 
     __table_args__ = (Index("ix_calibrations_user_id_place_id_created_at", "user_id", "place_id", "created_at"),)
+
+
+class DistanceTrim(Base):
+    """거리 배율(계획 0116, core/distance_trim): 보정 한 건마다 하나. 계기판 인증으로 ±10% 안에서 조금씩 배움.
+    다시 보정하면 새 보정이라 줄이 없음 = 배율 1."""
+    __tablename__ = "distance_trims"
+    calibration_id: Mapped[str] = mapped_column(Text, ForeignKey("calibrations.id", ondelete=CASCADE), primary_key=True)
+    user_id: Mapped[str] = user_fk()
+    log_trim: Mapped[float] = mapped_column(Double)     # 배율 = e^log_trim
+    var: Mapped[float] = mapped_column(Double)          # 확신 정도(칼만 P)
+    n: Mapped[int] = mapped_column(Integer)             # 배율을 고친 횟수
+    recent: Mapped[list[float]] = mapped_column(JSONB)  # 거르기를 통과한 최근 어긋남 r(최대 7개, 옛 것부터)
+    recalibrate: Mapped[bool] = mapped_column(Boolean)  # 다시 보정 권함(다음 맵 입장 때 한 번 묻고 지움)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
 
 class WeeklyGoal(_Created, Base):
@@ -156,6 +172,9 @@ class CourseEntry(Base):
     user_id: Mapped[str] = mapped_column(Text, ForeignKey("users.id", ondelete=CASCADE), primary_key=True)
     course_id: Mapped[str] = mapped_column(Text, ForeignKey("courses.id"))
     entered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # 입장 때 앱에 준 거리 배율과 그 보정(계획 0116). 러닝 시작이 기록에 옮겨 적음. 보정이 지워지면 null
+    calibration_id: Mapped[Optional[str]] = mapped_column(Text, ForeignKey("calibrations.id", ondelete="SET NULL"))
+    distance_trim: Mapped[Optional[float]] = mapped_column(Double)
 
     # 인원 세기(core/occupancy): 코스별 최근 입장
     __table_args__ = (Index("ix_course_entries_course_id_entered_at", "course_id", "entered_at"),)
@@ -184,6 +203,11 @@ class Run(_Created, Base):
     unverified_reason: Mapped[Optional[str]] = mapped_column(Text)
     verification_deadline: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True))
     shared: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    # 거리 배율(계획 0116): 입장 때 서버가 준 값(앱은 속도에 곱해 sensor_distance_m을 보냄 → 원본 = sensor ÷ 배율).
+    # null = 배율 없이 달림(옛 앱·보정 모름 = 1). trim_learned = 이 기록으로 배율을 한 번 고침(두 번 배우지 않게)
+    calibration_id: Mapped[Optional[str]] = mapped_column(Text, ForeignKey("calibrations.id", ondelete="SET NULL"))
+    distance_trim: Mapped[Optional[float]] = mapped_column(Double)
+    trim_learned: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
     __table_args__ = (
