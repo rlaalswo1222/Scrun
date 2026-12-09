@@ -17,7 +17,7 @@
 - 그림자를 드리우지 않는다.
 
 **빛 발자국** (상준 "발자국은 괜찮다" → "진해서 다듬으면 좋겠어, 캐릭터에 맞게" → 반짝임과 비교한 뒤 "지금(발자국)이 나은 거 같다, 이걸로 올리자")
-- 컴포넌트는 `Experiments/GhostLook/GhostLook.cs`, 셰이더는 `Shaders/ScrunGhostPrint.shader`(`Scrun/GhostPrint`)다.
+- 컴포넌트는 `Scripts/GhostLook.cs`, 셰이더는 `Shaders/ScrunGhostPrint.shader`(`Scrun/GhostPrint`)다.
 - 발이 땅에 닿을 때마다 그 자리에 운동화 밑창 모양 빛을 남기고, 1.6초 동안 사라진다.
 - 모양: 앞꿈치와 큰 뒤꿈치를 부드럽게 이은 둥근 밑창이다. 가운데 안쪽만 살짝 들어가고, 왼발·오른발은 거울(`_Side`)이다.
 - 크기: 장면 러너 기본 자세에서 잰 밑창(0.197 x 0.282m)이다.
@@ -28,13 +28,14 @@
 - 처음 안(진한 하늘색 타원 0.3 x 0.48m)은 너무 진하고 실제 발보다 1.5배 넘게 길었다.
   - 비교: `art/review_1202/ghost_print/compare_prints.png`
 - 발은 휴머노이드 발 뼈 높이로 판단한다. 12개를 돌려 쓴다.
+- 몸이 카메라 가까이에서 사라지는 거리(몸 재질 `_NearStart` 5m·`_NearEnd` 3m)에서는 발자국도 같이 옅어진다(12/10 민재 리뷰). 몸 없이 발자국만 찍히지 않게.
 
 **반짝임** (시험했다가 뺐다, 기능만 남김)
 - 셰이더는 `Scrun/GhostSparkle`다.
 - 손·발·가슴 둘레에서 빛 알갱이가 생겨 발 뒤로 자취를 남긴다(파티클 시스템, 세계 기준).
 - 상준 "발자국은 빼고 다른 효과, 내가 보낸 사진처럼"으로 만들었다.
 - 발자국과 비교한 영상(`art/review_1202/ghost_sparkle/ghost_sparkle_1202.mp4`)을 보고 발자국으로 되돌렸다.
-- GhostLook에 재질을 넘기면 다시 쓴다.
+- 앱에 넣을 때 코드는 뺐다(12/10). 상준 첫 커밋 `13c4df3`의 `Experiments/GhostLook/GhostLook.cs`에 있다.
 
 **색**: 앱의 "어제의 나" 이름표 밑줄(#66F2FF)과 같은 하늘색 계열이다.
 
@@ -45,7 +46,7 @@
 - **빛나는 테두리·오르는 빛 띠·발끝 흐림**(`Scrun/Ghost`): "더 강하게, 고스트 러너로 알아볼 수 있게".
 - **홀로그램 리플레이**: 주사선·지직임·빛 번짐 껍질(`Scrun/GhostAura`)·투사 원판을 넣은 안이다. "너무 번져서 별로", "바닥에 따라다니는 원은 과하다".
 - **잔상**: 조금 전 자세를 남기는 안이다. 달리기 화면은 뒤에서 보므로 잔상이 몸에 겹쳐 두 겹으로 흔들려 보였다.
-  - 코드는 GhostLook에 남겼고 기본은 꺼져 있다.
+  - 코드는 앱에 넣을 때 뺐다(12/10, 첫 커밋 `13c4df3`에 있음).
 - **서리 굴절**(`_GHOST_REFRACT`): 몸 뒤 배경이 흐릿하게 비친다.
   - 폰 URP 에셋의 Opaque Texture를 켜야 해서, 매 프레임 화면 복사 비용이 든다.
   - 우리 맵은 몸 뒤가 대부분 어두운 길이라 차이가 작았다.
@@ -123,3 +124,9 @@
   - 앱도 고스트·다른 사람 몸을 껐다 켜면 같은 일이 날 수 있어, 브랜치에 같이 옮겨야 한다.
 
 - (12/10) 위 "앱에 넣는 법" 1–3을 브랜치 `feat/ghost-look`에 반영함: 셰이더 2개·GhostLook·재질 2개, `RunnerGhost.mat`은 `SL_RunnerGhost.mat`과 같은 값(이름·GUID 그대로), `SpaceLoopAppSetup.Prepare`에 `GhostLook.Attach` 한 줄. Unity 배치 컴파일 오류 0, 재생·아이폰 확인은 안 함
+- (12/10 민재 리뷰 반영, PR #241)
+  - `GhostLook`은 발자국만 남겨 `Scripts/GhostLook.cs`로, 발자국 재질은 `App/Resources/SL_GhostPrint.mat`으로 옮겼다(GUID 그대로). 빛 번짐·발밑 원·잔상·반짝임 코드와 쓰지 않는 `SL_RunnerGhost.mat`(Resources라 빌드에 들어감)은 뺐다.
+  - 발자국: 몸 재질의 가까우면 사라지기 값을 읽어 같은 거리에서 옅어진다.
+  - 이름표: 몸 가운데(머리 높이의 반)가 반쯤 사라지는 거리(약 4m)부터 "어제의 나" 이름표도 숨긴다(`AppRunBridge`, 계산은 `App/Run/GhostRun.cs`의 `GhostFade`, EditMode 테스트 있음).
+  - `AvatarGaitDriver.OnEnable`: 위 "앱에 넣는 법" 1의 한 줄(껐다 켜면 서 있기부터)을 넣었다. 원래 PR에는 빠져 있었다.
+  - 고스트 옆 줄 `GhostLane`은 1.2 그대로 두었다(바꾸려면 굽은 곳에서 다시 보고 정함). 섬 코스 고스트는 빌드에서 빠져 그대로.

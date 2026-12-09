@@ -117,6 +117,7 @@ namespace Scrun
                 if (template == null) template = provided.Body;
                 if (ghostTag == null) ghostTag = provided.Ghost;
             }
+            if (ghostTag != null) ghostLook = ghostTag.GetComponent<GhostLook>(); // 우주 루프 고스트 모양(발자국·가까우면 사라지기)
             if (template == null) Debug.LogWarning("[같이 뛰기] 복제할 봇 몸이 없음 → 다른 사람이 안 보임");
         }
 
@@ -158,8 +159,12 @@ namespace Scrun
             }
             if (ghostTag != null && ghostTag.gameObject.activeInHierarchy)
             {
-                var sp = cam.WorldToScreenPoint(ghostTag.runner.transform.position + Vector3.up * HeadHeight(ghostTag.runner));
-                if (sp.z > 0f && sp.z <= LabelMaxM) RunLink.Heads[RunLink.GhostKey] = new Vector2(sp.x, sp.y);
+                var root = ghostTag.runner.transform.position;
+                float head = HeadHeight(ghostTag.runner);
+                var sp = cam.WorldToScreenPoint(root + Vector3.up * head);
+                // 몸이 카메라 가까이에서 사라지면(셰이더 _NearStart·_NearEnd) 이름표도 같이 숨김: 몸 가운데가 반쯤 사라진 거리부터
+                bool bodyShown = ghostLook == null || ghostLook.KeepAt(root + Vector3.up * (head * 0.5f), cam) >= GhostFade.LabelMinKeep;
+                if (sp.z > 0f && sp.z <= LabelMaxM && bodyShown) RunLink.Heads[RunLink.GhostKey] = new Vector2(sp.x, sp.y);
             }
         }
 
@@ -213,6 +218,7 @@ namespace Scrun
         }
 
         RunnerTag ghostTag;   // 섬의 고스트 몸(꺼 둠)
+        GhostLook ghostLook;  // 고스트 모양(없으면 이름표는 늘 보임)
         FixedSpeed ghostSpeed; // 앱 고스트용으로 바꿨으면 그 속도 칸
 
         // 앱 고스트(계획 0050): 자리·걸음은 앱이 정함(내 달린 시간에 맞춘 지난 기록). 없으면 숨김

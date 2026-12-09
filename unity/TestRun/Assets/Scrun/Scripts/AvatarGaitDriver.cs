@@ -66,6 +66,14 @@ namespace Scrun
             head = an.GetBoneTransform(HumanBodyBones.Head);
         }
 
+        // 껐다 켜면 Animator는 처음 상태(서 있기)로 돌아가는데 state가 그대로면 전환이 안 일어나 선 채로 미끄러졌음
+        // (12/02 상준 고스트 측정에서 발자국 0개). 서 있기부터 다시
+        void OnEnable()
+        {
+            state = 0;
+            runW = 0f;
+        }
+
         void Update()
         {
             t += Time.deltaTime;
