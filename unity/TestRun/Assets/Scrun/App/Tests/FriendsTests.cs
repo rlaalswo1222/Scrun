@@ -324,6 +324,8 @@ namespace Scrun.App.Tests
             Assert.AreEqual("POST", http.Sent[0].Method);
             StringAssert.EndsWith("/v1/friends/u2/run-together", http.Sent[0].Url);
             Assert.That(http.Sent[0].Body, Does.Contain("\"courseId\":\"crs_space_loop\""));
+            Assert.That(http.Sent[0].Body, Does.Not.Contain("placeId"), "장소를 모르면 칸을 안 보냄(가장 최근 보정)");
+            Assert.That(http.Sent[0].Body, Does.Contain("\"trimMode\":\"ask\""), "거리 배율을 곱하는 앱(계획 0116)");
             Assert.AreEqual(982.1f, e.EntryPositionM, 0.01f);
             Assert.AreEqual("u2", e.NearFriend.UserId);
             Assert.AreEqual(17.9f, e.NearFriend.BehindM, 0.01f);

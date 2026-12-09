@@ -51,12 +51,7 @@ namespace Scrun.App
             sheet.Dim.name = "calib-sheet";
             sheet.Body.Add(UiExtensions.Text(CourseText.CalibTitle, "fr-sheet-title"));
             sheet.Body.Add(UiExtensions.Text(CalibrationCopy.IntroLead + "\n" + CourseText.CalibOnce, "fr-sheet-body"));
-            var chips = Part("fr-sheet-chips");
-            var ladder = CalibrationLadder.SpeedsKmh;
-            chips.Add(UiExtensions.Text(CalibrationCopy.IntroRange(ladder[0], ladder[ladder.Length - 1]), "fr-sheet-chip"));
-            chips.Add(UiExtensions.Text(CalibrationCopy.IntroStages(ladder.Length), "fr-sheet-chip"));
-            chips.Add(UiExtensions.Text(CalibrationCopy.IntroTimes(CalibrationLadder.StageSec), "fr-sheet-chip"));
-            sheet.Body.Add(chips);
+            sheet.Body.Add(LadderChips());
             sheet.Body.Add(UiExtensions.Text(CourseText.CalibMount, "fr-sheet-note"));
             sheet.Button(CalibrationCopy.IntroStart, "btn-primary", start, "calib-start");
             sheet.Button(CourseText.Close, "btn-ghost", sheet.Close, "calib-close");
@@ -70,16 +65,36 @@ namespace Scrun.App
             sheet.Dim.name = "new-place-sheet";
             sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceTitle, "fr-sheet-title"));
             sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceBody, "fr-sheet-body"));
+            sheet.Body.Add(LadderChips());
+            sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceNote, "fr-sheet-note"));
+            sheet.Button(CourseText.NewPlaceCalibrate, "btn-primary", calibrate, "new-place-calibrate");
+            sheet.Button(CourseText.NewPlaceSame, "btn-ghost", samePlace, "new-place-same");
+            return sheet;
+        }
+
+        // "속도를 다시 맞춰 볼까요?" 시트(계획 0116): 계기판과 계속 어긋날 때 한 번. 다시 보정하기 / 이대로 달리기. 바깥을 누르면 닫힘
+        public static FriendParts.Sheet RecalibrateSheet(VisualElement screenRoot, System.Action calibrate, System.Action later)
+        {
+            var sheet = new FriendParts.Sheet(screenRoot);
+            sheet.Dim.name = "recalibrate-sheet";
+            sheet.Body.Add(UiExtensions.Text(CourseText.RecalibrateTitle, "fr-sheet-title"));
+            sheet.Body.Add(UiExtensions.Text(CourseText.RecalibrateBody, "fr-sheet-body"));
+            sheet.Body.Add(LadderChips());
+            sheet.Body.Add(UiExtensions.Text(CourseText.CalibMount, "fr-sheet-note"));
+            sheet.Button(CourseText.RecalibrateGo, "btn-primary", calibrate, "recalibrate-go");
+            sheet.Button(CourseText.RecalibrateLater, "btn-ghost", later, "recalibrate-later");
+            return sheet;
+        }
+
+        // 보정 시트 셋이 같이 쓰는 사다리 칩: 속도 범위 · 단계 수 · 걸리는 시간(앱 보정의 실제 내용)
+        static VisualElement LadderChips()
+        {
             var chips = Part("fr-sheet-chips");
             var ladder = CalibrationLadder.SpeedsKmh;
             chips.Add(UiExtensions.Text(CalibrationCopy.IntroRange(ladder[0], ladder[ladder.Length - 1]), "fr-sheet-chip"));
             chips.Add(UiExtensions.Text(CalibrationCopy.IntroStages(ladder.Length), "fr-sheet-chip"));
             chips.Add(UiExtensions.Text(CalibrationCopy.IntroTimes(CalibrationLadder.StageSec), "fr-sheet-chip"));
-            sheet.Body.Add(chips);
-            sheet.Body.Add(UiExtensions.Text(CourseText.NewPlaceNote, "fr-sheet-note"));
-            sheet.Button(CourseText.NewPlaceCalibrate, "btn-primary", calibrate, "new-place-calibrate");
-            sheet.Button(CourseText.NewPlaceSame, "btn-ghost", samePlace, "new-place-same");
-            return sheet;
+            return chips;
         }
 
         // 코스 카드 친구 줄: 얼굴 둘(28, 겹침) + "지민 · 하준 달리는 중"(계획 0091 PR 3)
