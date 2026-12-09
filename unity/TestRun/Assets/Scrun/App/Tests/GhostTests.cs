@@ -121,5 +121,20 @@ namespace Scrun.App.Tests
             Assert.IsFalse(host.Q("ghost-pick").IsVisible());
             Assert.IsFalse(host.Q("ghost-empty").IsVisible());
         }
+
+        // 몸 셰이더 NearKeep과 같은 값: 5 m 밖은 다 보임, 3 m 안은 사라짐, 가운데 4 m는 반(이름표를 숨기는 문턱)
+        [Test]
+        public void GhostFadeMatchesTheBodyShaderNearFade()
+        {
+            Assert.AreEqual(1f, GhostFade.Keep(6f, 5f, 3f), 1e-5f);
+            Assert.AreEqual(1f, GhostFade.Keep(5f, 5f, 3f), 1e-5f);
+            Assert.AreEqual(0.5f, GhostFade.Keep(4f, 5f, 3f), 1e-5f);
+            Assert.AreEqual(0f, GhostFade.Keep(3f, 5f, 3f), 1e-5f);
+            Assert.AreEqual(0f, GhostFade.Keep(1f, 5f, 3f), 1e-5f);
+            Assert.Less(GhostFade.Keep(3.9f, 5f, 3f), GhostFade.LabelMinKeep);
+            Assert.GreaterOrEqual(GhostFade.Keep(4.1f, 5f, 3f), GhostFade.LabelMinKeep);
+            // 사라지기를 끈 재질(_NearFade 0)이면 늘 보임
+            Assert.AreEqual(1f, GhostFade.Keep(1f, 5f, 3f, 0f), 1e-5f);
+        }
     }
 }

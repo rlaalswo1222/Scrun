@@ -12,7 +12,7 @@ namespace Scrun
     public sealed class SpaceLoopAppSetup : MonoBehaviour
     {
         const float GhostLane = 1.2f;   // 고스트는 내 오른쪽 옆 줄(내 몸과 겹치지 않게)
-        const string GhostMaterial = "RunnerGhost"; // Resources/RunnerGhost.mat(섬 Runner_Ghost와 같은 반투명)
+        const string GhostMaterial = "RunnerGhost"; // Resources/RunnerGhost.mat(우윳빛 유리 Scrun/GhostGlass, 카메라 가까이에서 사라짐)
 
         public GameObject Body { get; private set; }   // 다른 사람 몸 원본(꺼져 있음)
         public RunnerTag Ghost { get; private set; }   // 고스트 몸(꺼져 있음, 앱 고스트가 켬)
@@ -47,6 +47,8 @@ namespace Scrun
             setup.Ghost = ghostRc.GetComponent<RunnerTag>();
             setup.Ghost.transform.SetParent(null, false);   // 고스트는 상자 밖에서 켜짐(SyncGhost가 SetActive(true))
             SceneManager.MoveGameObjectToScene(setup.Ghost.gameObject, scene);
+            // 고스트 모양(12/02 상준 확정, docs/unity/ghost_look_1202.md): 몸은 RunnerGhost.mat(Scrun/GhostGlass 우윳빛 유리), 밑창 빛 발자국은 GhostLook
+            GhostLook.Attach(setup.Ghost.gameObject, Resources.Load<Material>("RunnerGhostPrint"));
 
             var tag = runner.gameObject.AddComponent<RunnerTag>();
             tag.kind = RunnerTag.Kind.Player;
