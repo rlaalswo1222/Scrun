@@ -687,8 +687,33 @@
           "User"
         ],
         "summary": "내 보정값",
-        "description": "화면 A-11, D-07, H-09 · BL-4, BL-10. 가장 최근에 올린 보정. 없으면 data=null → 맵 입장 전에 보정 화면으로",
+        "description": "화면 A-11, D-07, H-09 · BL-4, BL-10. 가장 최근에 올린 보정. 없으면 data=null → 맵 입장 전에 보정 화면으로. placeId를 주면 그 헬스장(폰이 만든 장소 ID, 계획 0115)의 가장 최근 보정만(그 장소 것이 없으면 null). 안 주면 장소와 상관없이 가장 최근 것(옛 빌드·마이 화면)",
         "operationId": "get_calibration_v1_users_me_calibration_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "placeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^pl_[A-Za-z0-9]{8,60}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Placeid"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -719,30 +744,50 @@
                 }
               }
             }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       },
       "put": {
         "tags": [
           "User"
         ],
         "summary": "보정값 올리기",
-        "description": "화면 A-15, H-09 · BL-4. 계산은 폰, 서버는 보관만(model은 해석하지 않음). 이력으로 쌓이고 가장 최근 것이 현재 보정. 올린 뒤부터 맵 입장(CALIBRATION_REQUIRED 해제). OCR 값은 받지 않음(독립성 원칙). 보정 단계(6·8·10 km/h vs 걷기 1 + 달리기 3점)는 PRD 검토 대기",
+        "description": "화면 A-15, H-09 · BL-4. 계산은 폰, 서버는 보관만(model은 해석하지 않음). 이력으로 쌓이고 가장 최근 것이 현재 보정. 올린 뒤부터 맵 입장(CALIBRATION_REQUIRED 해제, 장소와 상관없이 보정이 하나라도 있으면). OCR 값은 받지 않음(독립성 원칙). placeId는 폰이 만든 헬스장 ID(계획 0115, 좌표는 받지 않음), 없으면 장소 없는 보정. 보정 단계(6·8·10 km/h vs 걷기 1 + 달리기 3점)는 PRD 검토 대기",
         "operationId": "put_calibration_v1_users_me_calibration_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/CalibrationUpload"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
@@ -795,12 +840,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
+        }
       }
     },
     "/v1/users/me/weekly-goal": {
@@ -3134,6 +3174,20 @@
             "title": "Device",
             "description": "보정한 폰 기종. 기종이 바뀌면 재보정 안내에 씀"
           },
+          "placeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^pl_[A-Za-z0-9]{8,60}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid",
+            "description": "폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 받지 않음. 없으면(null) 장소 없이 올린 보정(위치를 모름·옛 빌드)"
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -3196,6 +3250,20 @@
             "type": "string",
             "title": "Device",
             "description": "보정한 폰 기종. 기종이 바뀌면 재보정 안내에 씀"
+          },
+          "placeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^pl_[A-Za-z0-9]{8,60}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid",
+            "description": "폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 받지 않음. 없으면(null) 장소 없이 올린 보정(위치를 모름·옛 빌드)"
           }
         },
         "type": "object",

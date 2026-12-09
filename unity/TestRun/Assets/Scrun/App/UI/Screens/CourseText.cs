@@ -55,7 +55,13 @@ namespace Scrun.App
 
         // C-03 보정 필요 시트(프로토 calibSheet 제목, 나머지는 앱 보정 사실대로)
         public const string CalibTitle = "먼저 속도 보정이 필요해요";
-        public const string CalibOnce = "처음 한 번만 하면 돼요.";
+        public const string CalibOnce = "헬스장마다 처음 한 번만 하면 돼요.";
+        // "처음 보는 곳이에요" 시트(계획 0115): 아는 헬스장들과 200 m 넘게 떨어진 곳에서 입장
+        public const string NewPlaceTitle = "처음 보는 곳이에요";
+        public const string NewPlaceBody = "러닝머신이 바뀌면 속도가 틀릴 수 있어요.\n여기서 한 번 보정하면 다음부터는 이곳 값을 써요.";
+        public const string NewPlaceCalibrate = "여기서 보정하기";
+        public const string NewPlaceSame = "전에 보정한 곳이에요";
+        public const string NewPlaceNote = "위치는 헬스장 구분에만 쓰고 이 폰에만 저장해요";
         public const string CalibMount = "폰을 계기판 위에 가로로 올려 둔 채 진행해요";
         public const string Close = "닫기";
 

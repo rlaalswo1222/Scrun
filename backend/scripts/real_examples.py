@@ -126,6 +126,7 @@ def collect() -> dict:
             "model": {"version": 1, "points": [{"v": 4.0, "limp": 0.9, "cad": 112, "amp": 0.31, "running": False},
                                                {"v": 8.0, "limp": 2.4, "cad": 158, "amp": 0.62, "running": True}]},
             "device": "iPhone15,4",
+            "placeId": "pl_3f9c2a71d04e8b65",  # 폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 안 보냄
         }
         rec("PUT", "/v1/users/me/calibration", cal, "Bearer {accessToken}",
             c.put("/v1/users/me/calibration", json=cal, headers=auth))

@@ -71,12 +71,20 @@ class CalibrationPoint(CamelModel):
     duration_s: int = Field(gt=0)
 
 
+PLACE_ID_PATTERN = r"^pl_[A-Za-z0-9]{8,60}$"
+
+
 class CalibrationUpload(CamelModel):
     points: list[CalibrationPoint] = Field(min_length=1, description="보정한 구간들")
     model: dict[str, Any] = Field(
         description="폰 SpeedEstimator가 만든 보정값(계수 등). 서버는 해석하지 않고 보관만. OCR 값은 넣지 않음(독립성 원칙)"
     )
     device: str = Field(description="보정한 폰 기종. 기종이 바뀌면 재보정 안내에 씀")
+    place_id: Optional[str] = Field(
+        default=None, pattern=PLACE_ID_PATTERN, max_length=64,
+        description="폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 받지 않음. "
+        "없으면(null) 장소 없이 올린 보정(위치를 모름·옛 빌드)",
+    )
 
 
 class Calibration(CalibrationUpload):

@@ -210,6 +210,17 @@ namespace Scrun.App.Tests
             Assert.Throws<NativeException>(() => IosNative.ParseStatus("authorized"));
         }
 
+        // 위치(계획 0115): ScrunLocation.swift access()가 주는 이름
+        [Test]
+        public void 위치_권한_이름을_읽는다()
+        {
+            Assert.AreEqual(LocationAccess.NotDetermined, IosNative.ParseAccess("notDetermined"));
+            Assert.AreEqual(LocationAccess.Granted, IosNative.ParseAccess("granted"));
+            Assert.AreEqual(LocationAccess.Approximate, IosNative.ParseAccess("approximate"));
+            Assert.AreEqual(LocationAccess.Denied, IosNative.ParseAccess("denied"));
+            Assert.Throws<NativeException>(() => IosNative.ParseAccess("authorizedWhenInUse"));
+        }
+
         // 주간 목표 리마인더(계획 0079): ScrunNotify.swift가 읽는 모양 = ids(지울 것) + items[{id, title, body, year·month·day·hour·minute}]
         [Test]
         public void 알림_예약은_지울_id와_폰_시계_날짜_시각을_보낸다()

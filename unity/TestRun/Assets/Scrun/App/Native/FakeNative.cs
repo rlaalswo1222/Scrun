@@ -7,7 +7,7 @@ namespace Scrun.App
     // 에디터에서 쓰는 가짜 권한·이어폰(빌드에서는 쓰지 않음, Native.cs).
     // 처음 상태와 "팝업에서 무엇을 누를지"는 메뉴 Scrun → Fake Native 창에서 정하고,
     // Play 중에 그 창에서 상태를 바꾸면 Changed 이벤트가 진짜처럼 온다.
-    public sealed class FakeNative : IPermissions, IHeadphones, IKakaoLogin, IDeviceStatus
+    public sealed class FakeNative : IPermissions, IHeadphones, IKakaoLogin, IDeviceStatus, ILocation
     {
         static int KindCount => FakeNativeConfig.KindCount;
 
@@ -17,6 +17,7 @@ namespace Scrun.App
         public static readonly FakeNative Instance = new FakeNative();
 
         readonly PermissionStatus[] status = new PermissionStatus[KindCount];
+        LocationAccess locationAccess; // 위치 권한(계획 0115). 권한 목록(PermissionKind)과 따로
 
         // 팝업 답을 기다리는 요청들. 같은 권한을 동시에 여러 번 요청하면 모두 같은 답을 받는다.
         readonly List<AwaitableCompletionSource<PermissionStatus>>[] waiters = NewWaiters();
@@ -80,6 +81,7 @@ namespace Scrun.App
             }
             Status = Cfg.headphones;
             DeviceName = Status == HeadphoneStatus.NotConnected ? null : Cfg.headphoneName;
+            locationAccess = Cfg.locationStart;
         }
 
         // Play 중에 설정의 처음 상태로 되돌린다. 바뀐 것마다 이벤트가 간다(화면이 따라 바뀜).
@@ -149,6 +151,36 @@ namespace Scrun.App
         public void OpenSettings() =>
             Debug.Log("[FakeNative] 설정 앱 열기(가짜). Fake Native 창에서 상태를 바꿔 '설정 앱에서 바꾸고 돌아옴'을 흉내 내세요.");
 
+        // ---- ILocation (계획 0115): 창의 위도·경도·오차를 그대로 준다 ----
+
+        public LocationAccess Access => locationAccess;
+
+        // 팝업 누르는 시간만큼 기다렸다가 창의 답. 이미 정해졌으면 바로(같은 권한 동시 요청은 드묾: 각자 기다림)
+        public async Awaitable<LocationAccess> RequestAsync()
+        {
+            if (locationAccess != LocationAccess.NotDetermined) return locationAccess;
+            int gen = generation;
+            float end = Time.realtimeSinceStartup + Cfg.requestDelaySec;
+            while (Time.realtimeSinceStartup < end) await Awaitable.NextFrameAsync();
+            if (gen == generation && locationAccess == LocationAccess.NotDetermined) locationAccess = Cfg.locationAnswer;
+            return locationAccess;
+        }
+
+        // 위치를 찾는 시간 흉내(창의 초, 시간 제한보다 길면 못 얻음). 권한이 없거나 "못 얻음"이면 null
+        public async Awaitable<LocationFix> FixAsync(float timeoutSec)
+        {
+            float wait = Mathf.Min(Cfg.locationDelaySec, timeoutSec);
+            float end = Time.realtimeSinceStartup + wait;
+            while (Time.realtimeSinceStartup < end) await Awaitable.NextFrameAsync();
+            bool allowed = locationAccess == LocationAccess.Granted || locationAccess == LocationAccess.Approximate;
+            if (!allowed || Cfg.locationFails || Cfg.locationDelaySec > timeoutSec) return null;
+            float acc = locationAccess == LocationAccess.Approximate ? Mathf.Max(Cfg.locationAccuracyM, 3000f) : Cfg.locationAccuracyM;
+            return new LocationFix(Cfg.latitude, Cfg.longitude, acc);
+        }
+
+        // 설정 앱에서 위치 권한을 바꾸고 돌아온 것처럼(창)
+        public void SimulateLocationAccess(LocationAccess value) => locationAccess = value;
+
         // ---- 에디터 창에서 부르는 흉내 ----
 
         // 팝업 응답 또는 설정 앱에서 바꾸고 돌아온 것처럼 상태를 바꾼다.
@@ -207,6 +239,15 @@ namespace Scrun.App
         public float detectDelaySec = 2.5f; // 걸음 상태가 바뀌고 Gait가 따라 바뀌기까지(SpeedEstimator holdS, 실제 지연은 아이폰에서 잼)
         public float startKmh;              // 센서를 켤 때 사람의 속도(0 = 벨트 옆에 서 있음)
 
+        // 위치(계획 0115): 헬스장 구분. 기본은 서울시청 근처(가짜 값)
+        public LocationAccess locationStart = LocationAccess.NotDetermined;
+        public LocationAccess locationAnswer = LocationAccess.Granted; // 팝업에서 누를 답
+        public double latitude = 37.5665;
+        public double longitude = 126.9780;
+        public float locationAccuracyM = 30f;
+        public float locationDelaySec = 0.8f; // 위치를 찾는 데 걸리는 시간(시간 제한보다 길면 못 얻음)
+        public bool locationFails;            // 실내라 못 얻은 것처럼
+
         // 폰 상태(I-12, 계획 0039)
         public ThermalLevel thermal = ThermalLevel.Nominal;
         public float batteryLevel = 0.8f;   // 0에서 1
@@ -236,6 +277,11 @@ namespace Scrun.App
             sensorStartSec = Mathf.Max(0f, sensorStartSec);
             detectDelaySec = Mathf.Max(0f, detectDelaySec);
             startKmh = Mathf.Clamp(startKmh, 0f, 20f);
+            if (locationAnswer == LocationAccess.NotDetermined) locationAnswer = LocationAccess.Granted; // 팝업은 정해진 답을 줌
+            latitude = Math.Max(-90, Math.Min(90, latitude));
+            longitude = Math.Max(-180, Math.Min(180, longitude));
+            locationAccuracyM = Mathf.Max(1f, locationAccuracyM);
+            locationDelaySec = Mathf.Max(0f, locationDelaySec);
         }
     }
 }

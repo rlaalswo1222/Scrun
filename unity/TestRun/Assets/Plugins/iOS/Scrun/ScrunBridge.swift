@@ -114,6 +114,13 @@ public func scrun_call(_ reqId: Int32, _ name: UnsafePointer<CChar>, _ json: Uns
             case "camera.shoot":
                 // 계기판 촬영 E-03(ScrunCamera.swift, 계획 0033). 사용자가 찍거나 닫으면 답
                 try ScrunCamera.shoot(a) { result in ScrunBridge.ok(reqId, result) }
+            case "location.request":
+                // 헬스장 구분 위치 권한(계획 0115). 처음 맵에 들어갈 때 C#이 부름
+                ScrunLocation.shared.request { s in ScrunBridge.ok(reqId, s) }
+            case "location.fix":
+                // 지금 위치 한 번(좌표는 C#이 폰에만 저장). 시간 안에 못 얻으면 nil → null
+                let timeout = (a["timeoutSec"] as? NSNumber)?.doubleValue ?? 4
+                ScrunLocation.shared.fix(timeout: timeout) { v in ScrunBridge.ok(reqId, v) }
             case "app.share":
                 // 내 친구 코드 공유(G-05, 계획 0044). 시트가 닫히면 보냈는지(true)·취소(false)
                 try ScrunShare.share(try ScrunBridge.string(a, "text")) { sent in ScrunBridge.ok(reqId, sent) }
@@ -179,6 +186,8 @@ private func scrunQuery(_ name: String, _ a: [String: Any]) throws -> Any? {
         // 주간 목표 리마인더(계획 0079): ids를 지우고 items를 N초 뒤로 예약
         ScrunNotify.replace(a)
         return nil
+    case "location.access":
+        return ScrunLocation.shared.access()
     case "device.thermal":
         // 달리는 중 발열 안내(I-12, 계획 0039). serious부터 시스템이 성능을 줄이기 시작함
         switch ProcessInfo.processInfo.thermalState {

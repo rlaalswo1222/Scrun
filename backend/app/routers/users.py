@@ -19,6 +19,7 @@ from ..core.envelope import Envelope, error_responses, ok
 from ..core.errors import ApiError, ErrorCode
 from ..schemas.user import (
     Calibration,
+    PLACE_ID_PATTERN,
     CalibrationUpload,
     Me,
     MeUpdate,
@@ -124,12 +125,15 @@ def patch_settings(body: SettingsUpdate, request: Request, user: User = Depends(
 @router.get(
     "/users/me/calibration",
     summary="내 보정값",
-    description="화면 A-11, D-07, H-09 · BL-4, BL-10. 가장 최근에 올린 보정. 없으면 data=null → 맵 입장 전에 보정 화면으로",
+    description="화면 A-11, D-07, H-09 · BL-4, BL-10. 가장 최근에 올린 보정. 없으면 data=null → 맵 입장 전에 보정 화면으로. "
+    "placeId를 주면 그 헬스장(폰이 만든 장소 ID, 계획 0115)의 가장 최근 보정만(그 장소 것이 없으면 null). "
+    "안 주면 장소와 상관없이 가장 최근 것(옛 빌드·마이 화면)",
     response_model=Envelope[Optional[Calibration]],
-    responses=error_responses(*AUTH),
+    responses=error_responses(*AUTH, E.VALIDATION_ERROR),
 )
-def get_calibration(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db)):
-    row = _latest_calibration(db, user.id)
+def get_calibration(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
+                    place_id: Optional[str] = Query(default=None, alias="placeId", pattern=PLACE_ID_PATTERN, max_length=64)):
+    row = _latest_calibration(db, user.id, place_id)
     return ok(request, _calibration_out(row) if row else None)
 
 
@@ -137,7 +141,8 @@ def get_calibration(request: Request, user: User = Depends(current_user), db: Se
     "/users/me/calibration",
     summary="보정값 올리기",
     description="화면 A-15, H-09 · BL-4. 계산은 폰, 서버는 보관만(model은 해석하지 않음). 이력으로 쌓이고 가장 최근 것이 현재 보정. "
-    "올린 뒤부터 맵 입장(CALIBRATION_REQUIRED 해제). OCR 값은 받지 않음(독립성 원칙). "
+    "올린 뒤부터 맵 입장(CALIBRATION_REQUIRED 해제, 장소와 상관없이 보정이 하나라도 있으면). OCR 값은 받지 않음(독립성 원칙). "
+    "placeId는 폰이 만든 헬스장 ID(계획 0115, 좌표는 받지 않음), 없으면 장소 없는 보정. "
     "보정 단계(6·8·10 km/h vs 걷기 1 + 달리기 3점)는 PRD 검토 대기",
     response_model=Envelope[Calibration],
     responses=error_responses(*AUTH, E.VALIDATION_ERROR),
@@ -146,17 +151,20 @@ def put_calibration(body: CalibrationUpload, request: Request, user: User = Depe
                     db: Session = Depends(get_db)):
     # 이력으로 쌓는다(가장 최근 것이 현재 보정, docs/api/data_model.md). 덮어쓰지 않음
     up = body.model_dump(by_alias=True, mode="json")
-    row = CalibrationRow(id=new_id(), user_id=user.id, points=up["points"], model=up["model"], device=up["device"])
+    row = CalibrationRow(id=new_id(), user_id=user.id, points=up["points"], model=up["model"], device=up["device"],
+                         place_id=up.get("placeId"))
     db.add(row)
     db.commit()
     db.refresh(row)
     return ok(request, _calibration_out(row))
 
 
-def _latest_calibration(db: Session, user_id: str) -> Optional[CalibrationRow]:
-    # ID가 시간순(ULID)이라 같은 시각에 두 번 올려도 나중 것이 위
-    return db.scalar(select(CalibrationRow).where(CalibrationRow.user_id == user_id)
-                     .order_by(CalibrationRow.created_at.desc(), CalibrationRow.id.desc()).limit(1))
+def _latest_calibration(db: Session, user_id: str, place_id: Optional[str] = None) -> Optional[CalibrationRow]:
+    # ID가 시간순(ULID)이라 같은 시각에 두 번 올려도 나중 것이 위. place_id를 주면 그 장소 것만
+    q = select(CalibrationRow).where(CalibrationRow.user_id == user_id)
+    if place_id is not None:
+        q = q.where(CalibrationRow.place_id == place_id)
+    return db.scalar(q.order_by(CalibrationRow.created_at.desc(), CalibrationRow.id.desc()).limit(1))
 
 
 def _me_out(user: User) -> dict:
@@ -170,7 +178,7 @@ def _settings_out(user: User) -> dict:
 
 
 def _calibration_out(row: CalibrationRow) -> dict:
-    return {"points": row.points, "model": row.model, "device": row.device,
+    return {"points": row.points, "model": row.model, "device": row.device, "placeId": row.place_id,
             "createdAt": row.created_at.astimezone(timezone.utc)}  # API 시각은 UTC(Z), DB 연결 시간대와 상관없이
 
 

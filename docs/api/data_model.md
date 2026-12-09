@@ -82,7 +82,7 @@ erDiagram
 | user_agreements | **user_id**(→ users CASCADE), **agreement_id**(→ agreements), **version**, agreed_at |
 
 ### 보정·목표
-**calibrations** — 보정값 이력. 가장 최근 것이 현재 보정. 계산은 폰, 서버는 보관만. **OCR 값을 넣을 칸이 없음**(독립성 원칙)
+**calibrations** — 보정값 이력. 가장 최근 것이 현재 보정(헬스장마다면 그 장소의 가장 최근 것, 계획 0115). 계산은 폰, 서버는 보관만. **OCR 값을 넣을 칸이 없음**(독립성 원칙)
 | 칸 | 형식 | 설명 |
 |---|---|---|
 | **id** | text | |
@@ -90,6 +90,9 @@ erDiagram
 | points | jsonb | 보정 구간들(속도·걷기/달리기·초) |
 | model | jsonb | 폰 `SpeedEstimator`가 만든 계수. 서버는 해석 안 함 |
 | device | text | 폰 기종. 바뀌면 재보정 안내 |
+| place_id | text, null | 폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 어디인지 모름. null = 장소 없는 보정(옛 빌드·위치 모름). GET에 `placeId`를 주면 그 장소의 가장 최근 것 |
+
+인덱스: `(user_id, place_id, created_at)` — 장소별 가장 최근 보정 찾기(장소 없이 가장 최근 것은 `user_id` 인덱스)
 
 **weekly_goals** — 지금 목표 설정(1인 1줄)
 | 칸 | 형식 | 설명 |

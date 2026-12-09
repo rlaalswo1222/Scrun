@@ -98,8 +98,12 @@ namespace Scrun.App
         // 로그인이 끝남(로그아웃·재로그인 필요·새 가입 시작). 이 계정의 것으로 폰에 남겨 둔 것을 지울 때 듣는다(예: 못 올린 보정)
         public static event Action Cleared;
 
-        // 로그아웃·재로그인 필요. 저장된 토큰도 지운다.
-        internal void Clear()
+        // 사람이 바뀔 수 있는 끝(로그아웃·새 가입 시작·계정 삭제). 토큰 만료로 같은 사람이 다시 로그인해야 할 때는 안 옴.
+        // 그 사람의 기록이 아니라 기기에 남긴 생활 정보(예: 다닌 헬스장 위치, 계획 0115)를 지울 때 듣는다
+        public static event Action SignedOut;
+
+        // 로그아웃·재로그인 필요. 저장된 토큰도 지운다. expired = 토큰 만료(같은 사람이 다시 로그인할 수 있음)
+        internal void Clear(bool expired = false)
         {
             AccessToken = RefreshToken = SignupToken = null;
             AccessReceivedUtc = null;
@@ -108,6 +112,9 @@ namespace Scrun.App
             NotifyLoginChanged();
             try { Cleared?.Invoke(); }
             catch (Exception e) { UnityEngine.Debug.LogException(e); } // 정리 실패가 로그아웃을 막지 않게
+            if (expired) return;
+            try { SignedOut?.Invoke(); }
+            catch (Exception e) { UnityEngine.Debug.LogException(e); }
         }
 
         // 기준은 메모리의 로그인 상태이고, 기기 저장(키체인)은 최선만 다한다. 저장·삭제가 실패해도
@@ -133,7 +140,7 @@ namespace Scrun.App
 
         internal void Expire()
         {
-            Clear();
+            Clear(expired: true);
             if (!LoggingOut) Expired?.Invoke();
         }
 

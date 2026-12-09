@@ -21,6 +21,9 @@ namespace Scrun.App
         StateView state;
         bool loading, skipReload, notFound, gating, fromCalibration;
         FriendParts.Sheet calibSheet; // C-03 "먼저 속도 보정이 필요해요"(계획 0091 PR 3)
+        FriendParts.Sheet newPlaceSheet; // "처음 보는 곳이에요"(계획 0115)
+        string adoptId; // "전에 보정한 곳"에서 서버 보정을 옮겨 올릴 새 장소 ID(다시 시도해도 같은 ID, 계획 0115 리뷰)
+        CalibrationRecord latestForAdopt; // 새 헬스장 판단 때 받은 가장 최근 보정(아는 헬스장이 없을 때 "전에 보정한 곳"이 이 장소로 옮겨 씀)
         MapScreen map; // 띄운 맵(돌아올 때 끝낸 기록 ID를 받음)
         bool enterOnLoad; // 친구 탭 "같이 달리기"(G-03, 계획 0044): 처음 불러오면 바로 "맵 입장"
         RunningFriend together; // 같이 달리기로 왔으면 그 친구(계획 0047): 다음 맵 한 번만 친구 뒤로 입장(X로 나와도 비워짐)
@@ -172,7 +175,8 @@ namespace Scrun.App
             }
         }
 
-        // 모션 권한 뒤 맵으로(프로토 enterMap 순서): 기기에 망이 없으면 I-07 전체 화면, 보정이 없으면 C-03 시트(맵을 불러오기 전에), 아니면 맵
+        // 모션 권한 뒤 맵으로(프로토 enterMap 순서): 기기에 망이 없으면 I-07 전체 화면 → 헬스장 판단(계획 0115, 처음이면 위치 팝업) →
+        // 보정이 없으면 C-03 시트, 새 헬스장인데 다른 곳 보정이 있으면 "처음 보는 곳이에요" 시트(맵을 불러오기 전에), 아니면 맵
         async void GoToMap()
         {
             if (gating || Nav.Current != this) return;
@@ -182,33 +186,113 @@ namespace Scrun.App
                 return;
             }
             gating = true;
-            bool? needs;
-            try { needs = await NeedsCalibrationAsync(); }
+            EntryCalibration? next = null;
+            try
+            {
+                // 위치 팝업은 덮개 없이(시스템 팝업 뒤가 "잠시만요"로 덮이지 않게). 답이 없거나 실패해도 장소 모름으로 계속
+                await PlaceCheck.AskIfNeededAsync(Native.Location);
+                if (Root.panel == null || Nav.Current != this) return;
+                Feedback.ShowLoading(true); // 위치 찾기(최대 4초)·서버 보정 확인
+                try
+                {
+                    var place = await PlaceCheck.ResolveAsync(Native.Location, GymPlaceStore.Load(), askPermission: false, DateTime.UtcNow);
+                    next = await DecideCalibrationAsync(place);
+                }
+                finally { Feedback.ShowLoading(false); }
+            }
             finally { gating = false; }
-            if (needs == null || Root.panel == null || Nav.Current != this) return;
-            if (needs == true) ShowCalibrationSheet();
-            else PushMap();
+            if (next == null || Root.panel == null || Nav.Current != this) return;
+            if (next == EntryCalibration.Go && PlaceCheck.Current.Kind == PlaceKind.Known)
+            {
+                GymPlaceStore.Load().Touch(PlaceCheck.Current.PlaceId, DateTime.UtcNow); // 마이 재보정이 저장할 "마지막 헬스장"
+                GymPlaceStore.Save();
+            }
+            switch (next.Value)
+            {
+                case EntryCalibration.Calibrate: ShowCalibrationSheet(); break;
+                case EntryCalibration.AskNewPlace: ShowNewPlaceSheet(); break;
+                default: PushMap(); break;
+            }
         }
 
-        // 센서에 보정이 있거나 이 폰에 못 올린 보정이 있으면(맵 입장 409 길이 올림) 아님. 아니면 서버 보정(받아 둔 것 → 새로, 받는 동안 공통 덮개).
-        // 서버에 못 물으면(연결 등) 들어가 보고 서버 409가 판단 → false. 로그인 만료·앱 오류는 공통 안내가 떴으니 멈춤 → null
-        static async System.Threading.Tasks.Task<bool?> NeedsCalibrationAsync()
+        // 쓸 보정이 있나: 센서·이 폰에 못 올린 보정(맵 입장 409 길이 올림)을 먼저 보고, 없으면 서버(아는 헬스장이면 그곳 것, 아니면 가장 최근 것).
+        // 서버에 못 물으면(연결 등) 들어가 보고 서버 409·맵의 보정 불러오기가 판단 → Go. 로그인 만료·앱 오류는 공통 안내가 떴으니 멈춤 → null
+        async Task<EntryCalibration?> DecideCalibrationAsync(PlaceResult place)
         {
-            if (CalibrationStore.Pending != null) return false;
-            try { if (Native.Speed.HasCalibration) return false; }
-            catch (Exception) { return false; } // 센서 없는 빌드: 서버가 판단
-            if (HasModel(Api.Users.CachedCalibration())) return false;
+            latestForAdopt = null;
+            string pid = place.QueryPlaceId;
+            // 이 폰에 못 올린 보정이 있으면 먼저 조용히 올림(다른 곳 보정이 서버에 있으면 입장 409가 안 나서 올릴 기회가 없음, 계획 0115 리뷰).
+            // 실패해도 그대로 판단(남긴 보정은 센서·입장 409 길이 씀)
+            if (CalibrationStore.Pending != null) await Feedback.RunQuiet(CalibrationStore.UploadPendingAsync, _ => true);
+            bool hasForPlace, hasAny;
+            try
+            {
+                hasForPlace = CalibrationStore.SensorHasFor(Native.Speed, pid) || CalibrationStore.PendingFor(pid);
+                hasAny = Native.Speed.HasCalibration || CalibrationStore.Pending != null;
+            }
+            catch (Exception) { return EntryCalibration.Go; } // 센서 없는 빌드: 서버가 판단
+            if (place.Kind == PlaceKind.Known && hasForPlace) return EntryCalibration.Go;
+            if (place.Kind == PlaceKind.Unknown && (hasAny || HasModel(Api.Users.CachedCalibration()))) return EntryCalibration.Go;
             CalibrationRecord got = null;
             bool unknown = false;
-            bool ok = await Feedback.Run(async () => got = await Api.Users.GetCalibrationAsync(),
-                                         onError: e => unknown = e.Failure != ApiFailure.NotLoggedIn);
-            if (ok) return !HasModel(got);
-            return unknown ? false : (bool?)null;
+            bool ok = await Feedback.Run(async () => got = await Api.Users.GetCalibrationAsync(pid),
+                                         onError: e => unknown = e.Failure != ApiFailure.NotLoggedIn, overlay: false);
+            if (!ok) return unknown ? EntryCalibration.Go : (EntryCalibration?)null;
+            if (place.Kind == PlaceKind.Known) hasForPlace = HasModel(got);
+            else hasAny |= HasModel(got);
+            if (place.Kind == PlaceKind.New) latestForAdopt = got;
+            return PlaceCheck.DecideEntry(place.Kind, hasForPlace, hasAny);
         }
 
         static bool HasModel(CalibrationRecord r) => r?.Model != null && r.Model.Type != Newtonsoft.Json.Linq.JTokenType.Null;
 
         internal bool CalibrationSheetOpen => calibSheet?.Open == true;
+        internal bool NewPlaceSheetOpen => newPlaceSheet?.Open == true;
+
+        // "처음 보는 곳이에요": 여기서 보정하기 → A-11(끝나면 이 위치로 새 헬스장 저장 후 다시 입장), 전에 보정한 곳이에요 → 이 위치를 그 헬스장에 더하고 다시 입장
+        void ShowNewPlaceSheet()
+        {
+            if (NewPlaceSheetOpen) return;
+            newPlaceSheet = CourseParts.NewPlaceSheet(Root, () =>
+            {
+                newPlaceSheet.Close();
+                if (Nav.Current != this) return;
+                fromCalibration = true;
+                Nav.Push(new CalibrationIntroScreen(onDone: AfterCalibration));
+            }, () =>
+            {
+                newPlaceSheet.Close();
+                AdoptHereThenEnter();
+            });
+        }
+
+        // 아는 헬스장이 있으면 가장 가까운 곳에 이 위치를 더함. 없으면(업데이트 뒤 처음·다시 깖) 서버의 가장 최근 보정을 이 장소 것으로:
+        // 그 보정에 장소 ID가 있으면 그 ID, 없으면 새 ID로 한 번 더 올림(실패하면 안내창 "다시 시도")
+        async void AdoptHereThenEnter()
+        {
+            if (gating || Nav.Current != this || PlaceCheck.Current.Kind != PlaceKind.New) return;
+            var places = GymPlaceStore.Load();
+            string id = null;
+            if (places.IsEmpty)
+            {
+                var rec = latestForAdopt;
+                if (rec?.PlaceId != null) id = rec.PlaceId;
+                else if (HasModel(rec))
+                {
+                    string newId = adoptId ??= GymPlaces.NewId();
+                    gating = true;
+                    bool ok;
+                    try { ok = await Feedback.Run(() => CalibrationStore.CopyToPlaceAsync(rec, newId), AdoptHereThenEnter); }
+                    finally { gating = false; }
+                    if (!ok || Root.panel == null || PlaceCheck.Current.Kind != PlaceKind.New) return;
+                    id = newId;
+                }
+            }
+            PlaceCheck.AdoptHere(places, id, DateTime.UtcNow);
+            GymPlaceStore.Save();
+            adoptId = null;
+            GoToMap(); // 이제 아는 헬스장(방금 얻은 위치를 다시 씀)
+        }
 
         // C-03 시트: 보정 시작 → A-11 보정 안내(끝나면 바로 다시 입장), 닫기 → 이 화면에 머묾
         void ShowCalibrationSheet()
@@ -225,6 +309,11 @@ namespace Scrun.App
 
         protected internal override bool OnBack()
         {
+            if (NewPlaceSheetOpen)
+            {
+                newPlaceSheet.Close();
+                return true;
+            }
             if (!CalibrationSheetOpen) return false;
             calibSheet.Close();
             return true;
