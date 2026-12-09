@@ -117,12 +117,14 @@ namespace Scrun
                 if (template == null) template = provided.Body;
                 if (ghostTag == null) ghostTag = provided.Ghost;
             }
+            if (ghostTag != null) ghostLook = ghostTag.GetComponent<GhostLook>(); // 우주 루프 고스트 모양(발자국·가까우면 사라지기)
             if (template == null) Debug.LogWarning("[같이 뛰기] 복제할 봇 몸이 없음 → 다른 사람이 안 보임");
         }
 
         public const int RouteShapePoints = 256; // 미니맵 코스 모양 점 수(6.7 km면 26m마다)
         const float HeadHeightM = 2.15f;         // 몸 키를 못 잴 때 이름표 높이(섬 RunnerLabels와 같음)
         const float HeadMarginM = 0.12f;         // 머리 끝 위 여백
+        const float MinHeadHeightM = 1.3f, MaxHeadHeightM = 2.4f; // 잰 이름표 높이로 믿는 범위(아바타 1.7–1.8 m + 여백)
         float headHeightM = -1f;                 // 이름표 높이 = 처음 본 몸의 키 + 여백(우주 루프 아바타 약 1.7 m, 섬 Y Bot 약 1.8 m)
         // 이 거리 안의 사람만 머리 위 이름표. 80 m였을 때 앞 50–75 m에 몰린 사람들 이름표가 화면 한 점에 모여 위로 기둥처럼 쌓였음
         // (12/05 민재). 더 먼 사람은 미니맵 이름표·가장자리 줄로(계획 0099)
@@ -158,21 +160,30 @@ namespace Scrun
             }
             if (ghostTag != null && ghostTag.gameObject.activeInHierarchy)
             {
-                var sp = cam.WorldToScreenPoint(ghostTag.runner.transform.position + Vector3.up * HeadHeight(ghostTag.runner));
-                if (sp.z > 0f && sp.z <= LabelMaxM) RunLink.Heads[RunLink.GhostKey] = new Vector2(sp.x, sp.y);
+                var root = ghostTag.runner.transform.position;
+                float head = HeadHeight(ghostTag.runner);
+                var sp = cam.WorldToScreenPoint(root + Vector3.up * head);
+                // 몸이 카메라 가까이에서 사라지면(셰이더 _NearStart·_NearEnd) 이름표도 같이 숨김: 몸 가운데가 반쯤 사라진 거리부터
+                bool bodyShown = ghostLook == null || ghostLook.KeepAt(root + Vector3.up * (head * 0.5f), cam) >= GhostFade.LabelMinKeep;
+                if (sp.z > 0f && sp.z <= LabelMaxM && bodyShown) RunLink.Heads[RunLink.GhostKey] = new Vector2(sp.x, sp.y);
             }
         }
 
         // 이름표 높이: 고정 2.15 m는 섬 Y Bot 기준이라 우주 루프 아바타(머리 끝 약 1.7 m)에선 가까운 사람일수록 떠 보였음(11/27).
-        // 몸(켜진 SkinnedMeshRenderer, 입은 러닝복 한 벌 포함)의 위 끝을 처음 한 번 재서 모두 같이 씀(같은 맵은 같은 아바타)
+        // 몸(켜진 SkinnedMeshRenderer, 입은 러닝복 한 벌 포함)의 위 끝을 처음 한 번 재서 모두 같이 씀(같은 맵은 같은 아바타).
+        // 한 번이라도 그려진 몸만 잼: 막 켜진 몸(달리기 시작과 함께 켜지는 고스트)은 bounds가 옛값이라 1.08 m로 재져
+        // 이름표가 머리를 덮고 그 판 봇 이름표까지 낮아졌음(12/09, 계획 0117). 못 재면 이번 프레임만 기본 높이
         float HeadHeight(RunnerController rc)
         {
             if (headHeightM > 0f) return headHeightM;
             float top = float.MinValue;
             foreach (var r in rc.GetComponentsInChildren<SkinnedMeshRenderer>())
-                if (r.enabled) top = Mathf.Max(top, r.bounds.max.y);
+                if (r.enabled && r.isVisible) top = Mathf.Max(top, r.bounds.max.y);
             if (top == float.MinValue) return HeadHeightM;
-            headHeightM = top - rc.transform.position.y + HeadMarginM;
+            float measured = top - rc.transform.position.y + HeadMarginM;
+            // 순간이동 직후 등 그려졌어도 이상한 값이면 한 판 내내 남지 않게 저장하지 않음(사람 키 범위만, 가설)
+            if (measured < MinHeadHeightM || measured > MaxHeadHeightM) return HeadHeightM;
+            headHeightM = measured;
             Debug.Log($"[같이 뛰기] 이름표 높이 {headHeightM:0.00}m({rc.name})");
             return headHeightM;
         }
@@ -213,6 +224,7 @@ namespace Scrun
         }
 
         RunnerTag ghostTag;   // 섬의 고스트 몸(꺼 둠)
+        GhostLook ghostLook;  // 고스트 모양(없으면 이름표는 늘 보임)
         FixedSpeed ghostSpeed; // 앱 고스트용으로 바꿨으면 그 속도 칸
 
         // 앱 고스트(계획 0050): 자리·걸음은 앱이 정함(내 달린 시간에 맞춘 지난 기록). 없으면 숨김
