@@ -85,7 +85,7 @@ namespace Scrun.App
         {
             RecoveryPrompt.CheckOnShow(this, FlushPendingRuns);
             entered = false;
-            stage.Show(home?.Progress?.OutfitStage ?? CachedOutfitStage);
+            if (NavShown) stage.Show(home?.Progress?.OutfitStage ?? CachedOutfitStage); // 위 묻기가 바로 다른 화면으로 넘겼으면 안 켬
             Load();
         }
 
@@ -134,7 +134,7 @@ namespace Scrun.App
                 Show(got);
                 TabPrefetch.Run(); // 기록·친구 탭 첫 화면을 뒤에서 받아 둠(이번 실행에 한 번, 계획 0074 B)
             }
-            else if (!entered) EnterStage(); // 못 받아도 무대는 움직임(말풍선 없이)
+            else if (!entered && NavShown) EnterStage(); // 못 받아도 무대는 움직임(말풍선 없이)
             if (reloadAfter) Load();
         }
 
@@ -172,6 +172,9 @@ namespace Scrun.App
             plateNext.text = p == null ? "" : HomeText.NextOutfit(p);
             plateFill.style.width = Length.Percent(Math.Max(4f, HomeText.LevelFill(p) * 100f));
 
+            // 3D 무대는 홈이 보이는 동안만(NavShown). 홈 응답이 코스로 넘어간 뒤에 오면 무대가 다시 켜져 분홍 테 조명이
+            // 달리기 맵까지 물들이고 무대 카메라가 계속 그렸음(12/09, 계획 0117). 다시 보일 때 OnShow가 켬
+            if (!NavShown) return;
             stage.Show(p?.OutfitStage ?? 1);
             if (!entered) EnterStage();
         }
