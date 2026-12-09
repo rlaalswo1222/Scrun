@@ -191,5 +191,33 @@ namespace Scrun.App.Tests
             Assert.AreEqual(0, CourseParts.Runners(0).childCount);
             Assert.AreEqual(0, CourseParts.SpaceThumb(0).childCount, "아무도 없으면 LIVE 없음");
         }
+
+        // 계획 0117: 홈 응답이 다른 화면으로 넘어간 뒤에 와도 무대를 켜지 않음(달리는 맵이 분홍빛이 됐음).
+        // 무대 3D는 EditMode에서 안 만들어지니, 같은 길목의 첫 인사(한 번만 하는 말)가 안 쓰이는지로 확인
+        [Test]
+        public void LateHomeResponseWhileHiddenLeavesStageAlone()
+        {
+            const string greeted = "scrun.home.greeted";
+            string saved = UnityEngine.PlayerPrefs.GetString(greeted, null);
+            try
+            {
+                UnityEngine.PlayerPrefs.DeleteKey(greeted);
+                var s = new HomeScreen();
+                s.Create(null);
+                s.NavShown = false; // 코스로 넘어가 숨겨진 홈
+                s.Show(Data(runs: false));
+                Assert.IsFalse(UnityEngine.PlayerPrefs.HasKey(greeted), "숨겨진 동안 온 응답이 첫 인사를 써 버리면 안 됨");
+                Assert.AreEqual("러너123", Text(s, "name"), "글자는 그대로 채움(다시 보일 때 바로 맞게)");
+
+                s.NavShown = true; // 다시 보임
+                s.Show(Data(runs: false));
+                Assert.IsTrue(UnityEngine.PlayerPrefs.HasKey(greeted), "보이는 동안에는 무대가 들어오며 첫 인사");
+            }
+            finally
+            {
+                if (saved == null) UnityEngine.PlayerPrefs.DeleteKey(greeted);
+                else UnityEngine.PlayerPrefs.SetString(greeted, saved);
+            }
+        }
     }
 }
