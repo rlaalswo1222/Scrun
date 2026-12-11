@@ -13,6 +13,7 @@ namespace Scrun.App
     {
         OtherCourse,      // I-11 "다른 코스 보기" → 목록
         NeedsCalibration, // 보정 먼저(상세에서 안내, Figma C-03)
+        SuggestRecalibration, // 계기판과 계속 어긋나 다시 보정 권함(계획 0116, 상세에서 한 번 묻기)
         VerifyConsole,    // D-22 "계기판 촬영하기" → 인증(지환 E-02, MapScreen.FinishedRunId)
         Finished,         // D-22 "촬영 없이 마무리" 등 달리기를 끝내고 나감
     }
@@ -67,6 +68,7 @@ namespace Scrun.App
         Task<CalibrationState> calibrationLoad; // 입장 뒤 서버 보정 불러오기 결과(센서 준비 D-07의 보정값 줄)
         // 이 맵에서 쓸 보정의 헬스장(계획 0115). 코스 상세가 입장 직전에 정한 장소(모르면 null = 가장 최근 보정)
         readonly string placeId = PlaceCheck.Current.QueryPlaceId;
+        readonly bool keepTrim;
         HeadphoneWatch headphones;   // 입장부터 나갈 때까지 에어팟 모션 연결을 지켜보게 함(D-07 이어폰 줄)
         string mapInstanceId;        // 입장 응답(POST /runs)
         CancellationTokenSource runStart; // 맵을 나가면 POST /runs 다시 보내기를 그만둠
@@ -115,12 +117,15 @@ namespace Scrun.App
         // 이번 달리기(3·2·1이 끝나야 생김, 계획 0035)
         public RunSession Session => session;
 
-        public MapScreen(CourseDetail course, Action<MapExit, ApiException> onExit, RunningFriend friend = null, RunSummary ghost = null)
+        // keepTrim = "다시 보정할까요?"에 [이대로 달리기]로 답하고 들어옴(계획 0116, 서버가 권함을 지움)
+        public MapScreen(CourseDetail course, Action<MapExit, ApiException> onExit, RunningFriend friend = null, RunSummary ghost = null,
+                         bool keepTrim = false)
         {
             this.course = course ?? throw new ArgumentNullException(nameof(course));
             this.onExit = onExit;
             this.friend = friend;
             presetGhost = ghost;
+            this.keepTrim = keepTrim;
         }
 
         protected override string Uxml => "UI/Map";
@@ -279,6 +284,13 @@ namespace Scrun.App
                 return;
             }
             if (leaving) return;
+            // 계기판과 계속 어긋남(계획 0116): 서버는 자리를 잡지 않았음. 맵을 불러오기 전에 코스 상세로 돌아가 "다시 보정할까요?"를 물음
+            // (답할 때까지 입장마다 다시 옴: [이대로 달리기]면 keepTrim으로 다시 입장)
+            if (entry.RecalibrateSuggested)
+            {
+                onExit?.Invoke(MapExit.SuggestRecalibration, null);
+                return;
+            }
             mapInstanceId = entry.MapInstanceId;
             nearFriend = entry.NearFriend;
             FriendDirectory.RefreshQuietly(); // 러너 카드 "친구" 배지(계획 0044). 실패해도 배지만 빠짐
@@ -296,6 +308,7 @@ namespace Scrun.App
             string sceneName = MapLaunch.SceneOf(entry.CourseId);
             JoinRoom(entry); // 맵 씬을 불러오는 동안 붙어서, 맵이 열릴 때 다른 러너가 이미 보이게
             LoadMyOutfit();  // JoinRoom(RunLink.Begin이 값을 비움) 뒤에. 맵 씬을 불러오는 동안 받음
+            RunLink.DistanceTrim = entry.DistanceTrim; // 이것도 Begin 뒤에(계획 0116)
 
             sceneLoading = true;
             try
@@ -459,7 +472,7 @@ namespace Scrun.App
             {
                 try
                 {
-                    return await Api.Friends.RunTogetherAsync(friend.UserId, course.CourseId);
+                    return await Api.Friends.RunTogetherAsync(friend.UserId, course.CourseId, placeId, keepTrim);
                 }
                 catch (ApiException e) when (e.Failure == ApiFailure.Server &&
                                              (e.Code == FriendText.FriendNotRunning || e.Code == FriendText.UserNotFound))
@@ -469,7 +482,7 @@ namespace Scrun.App
                     friend = null; // "다시 입장하기"도 일반 입장으로
                 }
             }
-            return await Api.Courses.EnterAsync(course.CourseId);
+            return await Api.Courses.EnterAsync(course.CourseId, placeId, keepTrim);
         }
 
         // 3·2·1 끝, 달리기 시작 직전: 실시간 방의 친구 지금 위치 뒤로 옮김(정할 것 2 가). 친구가 방에 없으면 그 자리에서(정할 것 3 가)
@@ -717,6 +730,7 @@ namespace Scrun.App
             if (thermalOk) s.Thermal = thermal;
             s.Brightness = Screen.brightness;
             s.Frame = Time.frameCount;
+            s.Trim = RunLink.DistanceTrim;
             return s;
         }
 

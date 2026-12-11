@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from ..core import accounts, growth
+from ..core import accounts, calibrations, distance_trim, growth
 from ..core import nickname as nick
 from ..core import timezones as tz
 from ..core.kakao import KakaoClient, get_kakao
@@ -133,7 +133,7 @@ def patch_settings(body: SettingsUpdate, request: Request, user: User = Depends(
 )
 def get_calibration(request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
                     place_id: Optional[str] = Query(default=None, alias="placeId", pattern=PLACE_ID_PATTERN, max_length=64)):
-    row = _latest_calibration(db, user.id, place_id)
+    row = calibrations.latest(db, user.id, place_id)
     return ok(request, _calibration_out(row) if row else None)
 
 
@@ -154,17 +154,11 @@ def put_calibration(body: CalibrationUpload, request: Request, user: User = Depe
     row = CalibrationRow(id=new_id(), user_id=user.id, points=up["points"], model=up["model"], device=up["device"],
                          place_id=up.get("placeId"))
     db.add(row)
+    db.flush()
+    distance_trim.carry_over(db, row)  # 같은 변환표를 다른 헬스장 ID로 다시 올린 것("전에 보정한 곳이에요")이면 배운 배율도 같이
     db.commit()
     db.refresh(row)
     return ok(request, _calibration_out(row))
-
-
-def _latest_calibration(db: Session, user_id: str, place_id: Optional[str] = None) -> Optional[CalibrationRow]:
-    # ID가 시간순(ULID)이라 같은 시각에 두 번 올려도 나중 것이 위. place_id를 주면 그 장소 것만
-    q = select(CalibrationRow).where(CalibrationRow.user_id == user_id)
-    if place_id is not None:
-        q = q.where(CalibrationRow.place_id == place_id)
-    return db.scalar(q.order_by(CalibrationRow.created_at.desc(), CalibrationRow.id.desc()).limit(1))
 
 
 def _me_out(user: User) -> dict:
