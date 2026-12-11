@@ -121,7 +121,7 @@
 - **팀 공유(민재가 직접)**: 노션 개발 계획 공유(워크스페이스 멤버가 민재뿐 → 초대나 공유 링크), 바뀐 역할. 공유되면 CLAUDE.md "역할"과 ADR-0007의 "팀 공유 필요"를 지움
 
 ## 민재가 정할 것
-- **민재 결정 기다림**: 실사 영상 파일 정리(`run3d/` `o0EmQXATQQI.1080.mp4` 3.0 GB·`.local.mp4` 1.8 GB·`data/raw` 340 MB, gitignore, 실사 코스는 뺐음 → 지울지 외장으로 옮길지). 에어팟 고개 상호작용은 나중에(12/03, 후보: 뒤 보기·머리 따라 돌리기·인사)
+- **민재 결정 기다림**: 실사 영상에서 뽑은 `run3d/data/raw` 340 MB(SfM·캐시, gitignore)도 지울지(영상 두 개 `o0EmQXATQQI.1080.mp4`·`.local.mp4` 4.7 GB는 12/11 민재 "실사영상 안 하기로 했으니 지워"로 지움, git에 없던 파일이라 되살리려면 유튜브에서 다시 받기). 에어팟 고개 상호작용은 나중에(12/03, 후보: 뒤 보기·머리 따라 돌리기·인사)
 - BL-32를 어느 스프린트에 둘지, 노션 기능 보드를 작업 표에 맞출지(작업 표·API 명세 표에 제목 빈 줄 하나씩, 안 지움)
 - 원격 옛 브랜치 지우기(PR 화면 버튼): `feat/dev-server`, `feat/airpods-treadmill`, `feat/speed-stride-model`·`feat/space-onboarding`·`feat/space-home-course`(머지함). `docs/` 머지 브랜치 54개는 11/26에 지움
 - 로컬 브랜치: `fix/dev-recalibrate`(PR 안 엶) 올릴지, `feat/home-figma`·계획 0032 홈 초안(0057이 대신함)은 지워도 됨
