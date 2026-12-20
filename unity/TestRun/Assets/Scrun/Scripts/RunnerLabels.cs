@@ -8,6 +8,9 @@ namespace Scrun
     // 이름표(머리 위) + 오른쪽 "근처 러너" 목록. 모바일에서도 가볍게 OnGUI 한 번에 그림
     public class RunnerLabels : MonoBehaviour
     {
+        // 오른쪽 "근처 러너" 목록. 앱에서 들어온 맵(D-10)에서는 끈다(MapLaunchApplier) — 앱 나가기 버튼과 겹치고 Figma에 없음
+        public bool showNearbyList = true;
+
         GUIStyle tag, list;
         Texture2D white;
         Camera cam;
@@ -17,7 +20,7 @@ namespace Scrun
             var me = RunnerTag.Player;
             if (!me || !me.runner) return;
             cam ??= Camera.main;
-            if (!cam) return;
+            if (!cam || !cam.isActiveAndEnabled) return; // 앱 안내(러닝 설정·거치 안내)가 섬 카메라를 끈 동안은 이름표도 숨김
             white ??= Texture2D.whiteTexture;
             float fs = Mathf.Max(13, Screen.height / 52);
             tag ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
@@ -52,6 +55,8 @@ namespace Scrun
                 GUI.color = Color.white;
                 GUI.Label(r, t.displayName, tag);
             }
+
+            if (!showNearbyList) return;
 
             // 근처 러너 목록(앞선 사람이 위)
             rows.Sort((a, b) => b.gap.CompareTo(a.gap));

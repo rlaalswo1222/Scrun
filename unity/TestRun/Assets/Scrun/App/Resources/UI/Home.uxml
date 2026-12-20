@@ -1,0 +1,63 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <!-- 홈 B-01–B-04(계획 0057 → 0091 PR 3, 상준 프로토 12/03 "지구 위 러닝머신"). 위에서부터 이번 주 궤도 카드(목표 있으면 → 기록 탭,
+         없으면 목표 정하기 시트) → 행성 층 → 지구·러닝머신 무대(아바타는 Unity 실시간 3D, HomeStage) → 이름판(→ H-04) → 달리기 시작(→ C-01).
+         지금 달리는 친구는 코스 목록 카드로 옮김(12/01 상준). 글자는 HomeText, 채우기는 HomeScreen(GET /v1/home 한 번).
+         처음 불러오는 동안·실패는 공통 칸 state, 큰 버튼은 그때도 동작. I-04 복구 시트(RecoveryPrompt)도 이 화면 위에 뜬다 -->
+    <!-- 목표 정하기 H-08 시트(WeeklyGoalSheet) 모양 -->
+    <Style src="project://database/Assets/Scrun/App/Resources/UI/WeeklyStatus.uss" />
+    <Style src="project://database/Assets/Scrun/App/Resources/UI/HomeSpace.uss" />
+    <!-- I-04 복구 바텀 시트(RecoveryPrompt, 공용 시트 FriendParts.Sheet) 모양 -->
+    <Style src="project://database/Assets/Scrun/App/Resources/UI/Friends.uss" />
+    <ui:VisualElement class="hs ui-ng">
+        <!-- 공통 상태: 처음 받는 동안 스켈레톤, 실패하면 여기에 -->
+        <ui:VisualElement name="state" class="hs-state" />
+
+        <!-- 이번 주 궤도 카드: 라벨 → 큰 줄(2/3회 또는 목표 정하기) + 궤도 → 안내 한 줄 -->
+        <ui:Button name="week" class="ui-card ui-card--tap hs-week">
+            <ui:VisualElement class="hs-week-head" picking-mode="Ignore">
+                <ui:Label name="week-label" class="hs-week-cap" picking-mode="Ignore" />
+                <ui:Label name="week-left" class="hs-week-cap" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:VisualElement class="hs-week-row" picking-mode="Ignore">
+                <ui:VisualElement name="week-count" class="hs-week-count" picking-mode="Ignore">
+                    <ui:Label name="week-done" class="hs-week-done" picking-mode="Ignore" />
+                    <ui:Label name="week-target" class="hs-week-target" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="week-set" class="hs-week-set" picking-mode="Ignore">
+                    <ui:Label name="week-set-text" class="hs-week-set-text" picking-mode="Ignore" />
+                    <ui:VisualElement class="ui-chev hs-week-chev" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement name="orbit-slot" class="hs-orbit-slot" picking-mode="Ignore" />
+            </ui:VisualElement>
+            <ui:Label name="week-msg" class="hs-week-msg" picking-mode="Ignore" />
+        </ui:Button>
+
+        <!-- 카드 바로 아래 행성 층(높이 0, 무대가 그 앞에 옴) -->
+        <ui:VisualElement class="hs-planets" picking-mode="Ignore">
+            <ui:VisualElement class="hs-planets-img" picking-mode="Ignore" />
+        </ui:VisualElement>
+
+        <!-- 지구·러닝머신 무대: 646 상자를 0.8배로(HomeStage가 그림·아바타·손잡이·누르는 자리·말풍선을 넣음). 남는 높이에 맞춰 줄어듦 -->
+        <ui:VisualElement name="stage" class="hs-stage" picking-mode="Ignore" />
+
+        <!-- 이름판: Lv 동그라미 · 닉네임 · 다음 옷까지 · 막대. 누르면 H-04 -->
+        <ui:Button name="plate" class="hs-plate">
+            <ui:Label name="plate-lv" class="hs-plate-lv" picking-mode="Ignore" />
+            <ui:VisualElement class="hs-plate-text" picking-mode="Ignore">
+                <ui:VisualElement class="hs-plate-row" picking-mode="Ignore">
+                    <ui:Label name="name" class="hs-plate-name" picking-mode="Ignore" />
+                    <ui:Label name="plate-next" class="hs-plate-next" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:VisualElement class="hs-plate-track" picking-mode="Ignore">
+                    <ui:VisualElement name="plate-fill" class="hs-plate-fill" picking-mode="Ignore" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:Button>
+
+        <!-- 달리기 시작: 알약 + 재생 아이콘 + 파란 빛(화면에서 유일하게 채운 색) -->
+        <ui:Button name="start" class="hs-run">
+            <ui:VisualElement class="hs-run-icon" picking-mode="Ignore" />
+            <ui:Label name="start-text" class="hs-run-text" picking-mode="Ignore" />
+        </ui:Button>
+    </ui:VisualElement>
+</ui:UXML>

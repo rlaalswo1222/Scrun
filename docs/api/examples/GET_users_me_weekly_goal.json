@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/users/me/weekly-goal",
+    "auth": "Bearer {accessToken}",
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "targetCount": 3,
+        "cycleStart": "2026-11-06",
+        "cycleEnd": "2026-11-12",
+        "doneCount": 1,
+        "daysLeft": 7,
+        "nextTargetCount": 4,
+        "ranToday": true,
+        "history": []
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/users/me/weekly-goal",
+      "requestId": "req_example"
+    }
+  }
+}

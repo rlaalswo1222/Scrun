@@ -1,0 +1,104 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/home",
+    "auth": "Bearer {accessToken}",
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "nickname": "아침러너",
+        "weeklyGoal": {
+          "targetCount": 3,
+          "cycleStart": "2026-11-06",
+          "cycleEnd": "2026-11-12",
+          "doneCount": 1,
+          "daysLeft": 7,
+          "nextTargetCount": 4,
+          "ranToday": true,
+          "history": []
+        },
+        "progress": {
+          "level": 2,
+          "xpM": 3150,
+          "nextLevelAtM": 10000,
+          "nextLevelRemainingM": 6850,
+          "outfitStage": 2,
+          "verifiedCount": 1,
+          "impacts": [],
+          "selectedImpactId": null,
+          "levelStartsM": [
+            0,
+            3000,
+            10000,
+            25000,
+            50000,
+            100000
+          ],
+          "totals": {
+            "runs": 2,
+            "distanceM": 5550,
+            "durationS": 2040,
+            "firstStartedAt": "2026-11-06T10:00:00Z",
+            "lastStartedAt": "2026-11-06T12:00:00Z"
+          }
+        },
+        "runningFriends": [
+          {
+            "userId": "01JC0Z8H3K6Q2W9EXAMPLE0000",
+            "nickname": "주말러너",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
+            "distanceM": 1800,
+            "paceSPerKm": 379
+          }
+        ],
+        "recentRuns": [
+          {
+            "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
+            "startedAt": "2026-11-06T12:00:00Z",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
+            "distanceM": 2400,
+            "durationS": 900,
+            "avgPaceSPerKm": 375,
+            "verification": "UNVERIFIED",
+            "shared": true,
+            "verificationDeadline": null
+          },
+          {
+            "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
+            "startedAt": "2026-11-06T10:00:00Z",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
+            "distanceM": 3150,
+            "durationS": 1140,
+            "avgPaceSPerKm": 362,
+            "verification": "VERIFIED",
+            "shared": false,
+            "verificationDeadline": null
+          }
+        ],
+        "courses": [
+          {
+            "courseId": "crs_space_loop",
+            "name": "우주 루프",
+            "type": "LOOP_3D",
+            "lengthM": 3000,
+            "runnersNow": 1,
+            "thumbnailUrl": null
+          }
+        ]
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/home",
+      "requestId": "req_example"
+    }
+  }
+}

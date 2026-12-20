@@ -1,0 +1,18 @@
+/* A-01 스플래시: 로그인(A-05, Login.uxml·OnboardingSpace.uss)에서 카카오 버튼·안내 글만 뺀 모양. SplashScreen이 이 USS를 붙인다 */
+
+/* 첫 프레임엔 투명 → SplashScreen이 splash--shown을 붙이면 0.4초에 걸쳐 나타남(SplashScreen.FadeMs) */
+.splash-art {
+    opacity: 0;
+    transition-property: opacity;
+    transition-duration: 0.4s;
+    transition-timing-function: ease-out;
+}
+
+.splash--shown .splash-art {
+    opacity: 1;
+}
+
+/* 로그인 글·버튼: 자리(높이)는 남겨 로고·행성이 로그인과 같은 자리에 오게 */
+.splash-hold {
+    visibility: hidden;
+}

@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/friends",
+    "auth": "Bearer {accessToken}",
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": [
+        {
+          "userId": "01JC0Z8H3K6Q2W9EXAMPLE0000",
+          "nickname": "아침러너",
+          "level": null,
+          "verifiedCount": 0,
+          "runningNow": false,
+          "runningDistanceM": null,
+          "lastRunAt": "2026-11-06T12:15:00Z"
+        }
+      ]
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/friends",
+      "requestId": "req_example"
+    }
+  }
+}

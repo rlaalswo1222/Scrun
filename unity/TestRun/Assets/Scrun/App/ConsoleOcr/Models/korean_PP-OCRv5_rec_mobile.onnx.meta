@@ -1,0 +1,17 @@
+fileFormatVersion: 2
+guid: 4cdd83b7e65bc2e4e96646199c1394e6
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: f22407ba6b4157b4a93d0a670bd3dd57, type: 3}
+  dynamicDimConfigs:
+  - name: DynamicDimension.0
+    size: -1
+  - name: '?'
+    size: -1
+  - name: DynamicDimension.1
+    size: -1

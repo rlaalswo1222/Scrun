@@ -1,0 +1,20 @@
+{
+    "name": "Scrun.App.Editor",
+    "rootNamespace": "Scrun.App.Editor",
+    "references": [
+        "Scrun.App",
+        "Scrun.ConsoleOcr",
+        "Unity.InferenceEngine"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

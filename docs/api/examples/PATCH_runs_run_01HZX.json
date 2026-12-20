@@ -1,0 +1,34 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/v1/runs/01JC0ZA4R7N2X5EXAMPLERUN00",
+    "auth": "Bearer {accessToken}",
+    "body": {
+      "shared": false
+    }
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
+        "startedAt": "2026-11-06T10:00:00Z",
+        "courseId": "crs_space_loop",
+        "courseName": "우주 루프",
+        "distanceM": 3150,
+        "durationS": 1140,
+        "avgPaceSPerKm": 362,
+        "verification": "VERIFIED",
+        "shared": false,
+        "verificationDeadline": null
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/runs/01JC0ZA4R7N2X5EXAMPLERUN00",
+      "requestId": "req_example"
+    }
+  }
+}

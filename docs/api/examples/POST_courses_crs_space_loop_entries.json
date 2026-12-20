@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/v1/courses/crs_space_loop/entries",
+    "auth": "Bearer {accessToken}",
+    "body": null
+  },
+  "status": 201,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "mapInstanceId": "map_crs_space_loop",
+        "courseId": "crs_space_loop",
+        "entryPositionM": 494.8,
+        "realtime": {
+          "url": "ws://testserver/v1/realtime",
+          "token": "eyJhbGciOi...(realtime)"
+        },
+        "nearFriend": null
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/courses/crs_space_loop/entries",
+      "requestId": "req_example"
+    }
+  }
+}

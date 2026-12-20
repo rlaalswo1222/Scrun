@@ -1,0 +1,715 @@
+/* 앱 공통 스타일. 11/23부터 상준 "스크런 우주 디자인"(계획 0068): 아래 토큰은 미리보기 css/tokens.css(= Figma SCRUN Color·Space 모드,
+   SCRUN Layout, SCRUN Motion 변수)를 이름 그대로 옮긴 것. 값을 바꿀 땐 Figma 변수 → 미리보기 → 여기 순서.
+   옛 이름(--color-*)은 화면 USS들이 쓰고 있어서 새 토큰을 가리키게 남겨 둠(화면을 옮길 때마다 새 이름으로 바꾼다).
+   공통 부품(ui-*)은 Space.uss. USS는 그림자·흐림·그라데이션·줄 높이가 없어 그건 테두리·반투명·그림으로 대신한다. */
+:root {
+    /* ---- SCRUN Color (Space 모드) ---- */
+    --bg-app: rgb(10, 16, 32);
+    --bg-surface: rgb(16, 26, 51);
+    --bg-subtle: rgb(22, 33, 63);
+    --bg-muted: rgb(34, 50, 89);
+    --bg-inverse: rgb(244, 246, 251);
+    --bg-overlay: rgba(11, 16, 32, 0.85);          /* Figma .7 (아래 "선형 섞기") */
+    --text-primary: rgb(244, 246, 251);
+    --text-secondary: rgb(205, 213, 234);
+    --text-tertiary: rgb(169, 180, 211);
+    --text-disabled: rgb(86, 102, 143);
+    --text-inverse: rgb(10, 16, 32);
+    --text-on-brand: rgb(255, 255, 255);
+    --text-on-accent: rgb(5, 7, 15);
+    --text-on-status: rgb(5, 7, 15);
+    --text-on-kakao: rgb(38, 34, 0);               /* 검정 85%를 카카오 노랑 위에 미리 섞은 색(선형 섞기면 반투명 검정이 회색으로 뜸) */
+    --text-brand: rgb(125, 184, 255);
+    --text-brand-strong: rgb(164, 210, 255);
+    --text-success: rgb(61, 220, 151);
+    --text-warn: rgb(255, 184, 77);
+    --text-error: rgb(255, 123, 123);
+    --border-default: rgb(34, 50, 89);
+    --border-subtle: rgb(22, 33, 63);
+    --border-strong: rgb(51, 69, 122);
+    --border-focus: rgb(125, 184, 255);
+    --border-error: rgb(255, 123, 123);
+    --icon-default: rgb(169, 180, 211);
+    --icon-muted: rgb(127, 141, 181);
+    --icon-brand: rgb(125, 184, 255);
+    --brand-primary: rgb(47, 111, 228);
+    --brand-primary-pressed: rgb(36, 89, 188);
+    --brand-primary-subtle: rgb(18, 48, 90);
+    --brand-primary-edge: rgb(27, 63, 143);
+    --brand-primary-highlight: rgb(156, 200, 253);
+    --brand-accent: rgb(61, 217, 255);
+    --brand-accent-subtle: rgb(15, 42, 51);
+    --brand-night: rgb(5, 7, 15);
+    --brand-kakao: rgb(254, 229, 0);
+    --brand-action: rgb(255, 132, 77);
+    --brand-action-pressed: rgb(217, 100, 58);
+    --status-success-bg: rgb(15, 46, 38);
+    --status-success-solid: rgb(61, 220, 151);
+    --status-warn-bg: rgb(51, 39, 15);
+    --status-warn-solid: rgb(255, 184, 77);
+    --status-error-bg: rgb(58, 22, 32);
+    --status-error-bg-pressed: rgb(82, 34, 43);
+    --status-error-solid: rgb(255, 123, 123);
+    --status-info-bg: rgb(18, 48, 90);
+    --status-info-solid: rgb(60, 157, 255);
+    --hud-card: rgba(11, 16, 32, 0.87);            /* Figma .7 */
+    --hud-text: rgb(255, 255, 255);
+    --hud-text-secondary: rgba(255, 255, 255, 0.9);
+    --hud-track: rgba(255, 255, 255, 0.35);
+    --hud-progress: rgb(61, 217, 255);
+    --reward-xp: rgb(61, 217, 255);
+    --bg-track: rgb(51, 69, 122);
+    --ng-t1: rgb(246, 243, 255);                   /* 밤 유리 위 글자(프로토 fx.css --ng-t1, 11/30) */
+    --ng-t2: rgb(196, 186, 236);                   /* 밤 유리 위 보조 글자(--ng-t2) */
+    --orb-rest: rgba(196, 186, 236, 0.5);          /* 주간 목표 남은 칸 점(프로토 ui.css .orbs 같은 값, 12/04 에디터 캡처를 프로토와 나란히 보고 그대로 둠) */
+    --prof-glow: rgba(76, 118, 255, 0.1);          /* H-01 캐릭터 뒤 빛(프로토 radial bg-sky-end 70%, 그라데이션이 없어 옅은 원. 캡처로 맞춤) */
+    --tab-plate: rgba(26, 29, 50, 0.92);           /* 탭 바 판: 흰 유리(9% → 3.5%) + 어두운 층 rgb(10,12,36)·.5 + 흐림 16을 별 바탕 위에 미리 섞은 색(12/3 3차) */
+    --rec-heat-1: rgb(36, 62, 112);                /* 기록 히트맵 거리 4단계(프로토 tokens.css #243E70…#0076A0) */
+    --rec-heat-2: rgb(25, 84, 132);
+    --rec-heat-3: rgb(12, 106, 152);
+    --rec-heat-4: rgb(0, 118, 160);
+    --rec-heat-u1: rgb(56, 60, 98);                /* 미인증 날(#383C62…#666C8E) */
+    --rec-heat-u2: rgb(72, 77, 114);
+    --rec-heat-u3: rgb(88, 94, 130);
+    --rec-heat-u4: rgb(102, 108, 142);
+    --surface-soft: rgb(215, 235, 232);
+    --zone-sky: rgb(255, 200, 107);
+    --zone-mars: rgb(255, 122, 77);
+    --zone-forest: rgb(62, 224, 176);
+    --zone-ice: rgb(111, 227, 255);
+    --zone-moon: rgb(201, 209, 224);
+    /* 유리 패널(11/23): 흐림은 USS에 없어 반투명 채움 + 위 가장자리 1px 빛으로.
+       선형 섞기: 이 프로젝트는 Linear 색 공간이라 UI Toolkit이 반투명 색을 선형으로 섞는다 → Figma(sRGB 섞기) 알파를 그대로 쓰면
+       흰 유리는 훨씬 밝은 회색, 어두운 덮개는 약하게 나옴(11/23 측정: 흰 .08 → rgb(81,84,93), Figma는 rgb(35,44,67)).
+       그래서 어두운 남색 바탕 위에서 Figma와 같은 색이 나오는 알파로 바꿔 둠(괄호 안이 Figma 값). PanelSettings.forceGammaRendering은 효과 없었음 */
+    --glass-fill: rgba(255, 255, 255, 0.014);      /* 카드(Figma .09 → .035 그라데이션 가운데 .06) */
+    --glass-edge: rgba(255, 255, 255, 0.065);      /* 위 가장자리 빛(.2) */
+    --glass-stroke: rgba(255, 255, 255, 0.014);    /* 1pt 안쪽 테(.06) */
+    --glass-control: rgba(255, 255, 255, 0.02);    /* 카드 안 버튼·칩·알약(.08) */
+    --glass-control-edge: rgba(255, 255, 255, 0.033); /* (.12) */
+    --glass-pressed: rgba(255, 255, 255, 0.04);    /* (.14) */
+    --glass-well: rgba(5, 7, 15, 0.58);            /* 입력칸 홈(.45) */
+    --glass-divider: rgba(255, 255, 255, 0.02);    /* (.08) */
+    --glass-sheet: rgb(20, 14, 53);                /* 시트·대화상자: 11/30 프로토 밤 보라 rgb(22,14,58) .82 + 흐림 24 → 흐림이 없어 어두운 바탕 위에 미리 섞은 불투명(계획 0091). 선형 섞기라 .96이어도 뒤 흰 글자가 22% 회색으로 비쳤음(계획 0068 I) */
+
+    /* ---- 옛 이름(밝은 와이어프레임 11/10) → 새 토큰. 화면을 옮기면서 하나씩 없앤다 ---- */
+    --color-bg: rgba(0, 0, 0, 0);                  /* 바탕은 app-root 그림(BgBase)이 칠함 */
+    --color-surface: rgba(255, 255, 255, 0.014);   /* 흰 카드 → 유리(= --glass-fill) */
+    --color-surface-2: rgba(255, 255, 255, 0.02);  /* 회색 칩 → 유리 컨트롤(= --glass-control) */
+    --color-on-color: rgb(255, 255, 255);          /* 색 바탕 위 흰 글자(옛 화면이 --color-surface를 글자색으로 쓰던 곳) */
+    --color-text: rgb(244, 246, 251);
+    --color-body: rgb(205, 213, 234);
+    --color-muted: rgb(169, 180, 211);
+    --color-primary: rgb(47, 111, 228);
+    --color-primary-soft: rgb(18, 48, 90);
+    --color-line: rgba(255, 255, 255, 0.02);
+    --color-lime: rgb(61, 217, 255);               /* 지금 달리는 중·진행 = brand/accent */
+    --color-night: rgb(10, 16, 32);
+    --color-night-dim: rgba(11, 16, 32, 0.85);
+    --color-primary-tint: rgba(47, 111, 228, 0.06);
+    --color-glass-dark: rgba(11, 16, 32, 0.87);
+    --color-success: rgb(61, 220, 151);
+    --color-success-soft: rgb(15, 46, 38);
+    --color-warn: rgb(255, 184, 77);
+    --color-friend: rgb(255, 201, 61);             /* 달리기 화면의 친구(미니맵 점·이름표 밑줄, LoopMinimap.Friend와 같은 값) */
+    --color-error: rgb(255, 123, 123);
+
+    --font-size-title: 28px;        /* t-title */
+    --font-size-heading: 22px;      /* t-heading */
+    --font-size-sub: 18px;          /* t-sub */
+    --font-size-body: 16px;         /* t-body */
+    --font-size-body-sm: 14px;      /* t-sm */
+    --font-size-caption: 12px;      /* t-cap */
+    --font-size-tab: 11px;
+
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 20px;
+    --space-6: 24px;
+
+    color: var(--text-primary);
+}
+
+/* 바탕: 기본(bg_base). 화면이 RootClass로 홈·축하·로그인 바탕을 고름. 노치·홈 바까지 칠함 */
+.app-root {
+    flex-grow: 1;
+    background-color: var(--bg-app);
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgBase.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 화면을 넘기는 동안 화면마다 깔리는 같은 바탕(ScreenTransitions.AddBackdrop, 계획 0106). 자리·크기는 코드가 app-root와 같게.
+   그 화면의 아래 app-root--* 클래스를 같이 붙여 바탕을 고름(아래 규칙이 뒤에 있어 덮어씀) */
+.screen-backdrop {
+    position: absolute;
+    background-color: var(--bg-app);
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgBase.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 맵처럼 뒤의 3D가 보여야 하는 화면(AppScreen.ShowsWorld): 앱 배경을 투명하게. 맵 위 카드는 어두운 유리(밝은 맵 위 글자 대비) */
+.app-root--world {
+    background-color: rgba(0, 0, 0, 0);
+    background-image: none;
+    --color-surface: rgba(16, 26, 51, 0.92);
+    --glass-fill: rgba(16, 26, 51, 0.92);
+}
+
+.app-root--celebrate {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgCelebrate.png");
+}
+
+.app-root--login {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgLogin.png");
+}
+
+.app-root--course-detail {
+    background-color: #10164A;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/CourseDetailBg.png");
+}
+
+/* 우주 시안 온보딩(계획 0061) 바탕 → 기본 바탕과 같게(0068) */
+.app-root--space {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/BgBase.png");
+}
+
+.safe-area {
+    flex-grow: 1;
+}
+
+.screen-host {
+    flex-grow: 1;
+    position: relative;
+}
+
+/* 화면 하나(AppScreen.Root)는 screen-host를 꽉 채운다 */
+.screen-container {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.screen {
+    flex-grow: 1;
+    padding: var(--space-6) 20px 0 20px;
+}
+
+.screen-title {
+    font-size: var(--font-size-title);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+    color: var(--text-primary);
+    margin-bottom: var(--space-4);
+}
+
+.screen-body {
+    flex-grow: 1;
+}
+
+.body-text {
+    font-size: var(--font-size-body);
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+    white-space: normal;
+}
+
+/* ---- 아래 탭: 유리 한 장(12/3 상준 "통일감 적용", 프로토 fx.css .tb-glass, 계획 0091) ----
+   판: 좌우 20, 높이 76, 안쪽 8, 모서리 28. 프로토는 흰 유리(위 9% → 아래 3.5%) 밑에 어두운 층(10,12,36 · 50%)과 흐림 16 →
+   USS는 흐림·그라데이션이 없고 선형 섞기라, 별 바탕 위에서 같은 색이 나오게 미리 섞은 거의 불투명한 색 + 위 가장자리 빛.
+   탭: 투명 알약(모서리 20 = 28 − 8), 글자는 다른 탭과 같은 --text-secondary·고르면 --text-primary(12/3 3차 상준 "그렇게 맞춰 줘"). 고른 탭은 흰 → 파랑 유리 + 아래 파란 빛 그림(TabPillOn, 2배, 가로만 늘림).
+   누르면 .96(150ms). 숨을 땐 아래로 160 내려가며 흐려짐(Navigator.SetTabBar) */
+.tab-bar {
+    background-color: rgba(0, 0, 0, 0);
+    transition-property: translate, opacity;
+    transition-duration: 0.25s, 0.15s;
+    transition-timing-function: ease-out, linear;
+}
+
+/* 숨는 중: 자리를 바로 내주고(화면이 덜컥 늘지 않게) 아래로 내려가며 흐려짐 */
+.tab-bar--leaving {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    translate: 0 160px;
+    opacity: 0;
+}
+
+.tab-bar--entering {
+    translate: 0 160px;
+    opacity: 0;
+}
+
+.tab-glass {
+    flex-direction: row;
+    height: 76px;
+    margin: 0 20px 4px 20px;
+    padding: 8px 6px;               /* 탭 사이 4 = 탭마다 좌우 2 */
+    border-radius: 28px;
+    border-width: 1px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    background-color: var(--tab-plate);
+}
+
+.tab {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 2px;
+    padding: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 20px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    overflow: visible;
+    transition-property: scale;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+}
+
+/* :hover는 터치 화면에서 마지막으로 누른 탭에 남으므로 색을 안 바꿈(11/10 아이폰) */
+.tab:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.tab:active {
+    background-color: rgba(0, 0, 0, 0);
+    scale: 0.96 0.96;
+}
+
+.tab--selected {
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabPillOn.png");
+    -unity-background-scale-mode: stretch-to-fill;
+    -unity-slice-left: 40;
+    -unity-slice-right: 40;
+    -unity-slice-scale: 0.5px;
+}
+
+.tab--selected:hover,
+.tab--selected:active {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.tab-icon {
+    width: 30px;
+    height: 30px;
+    margin-top: -3px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.tab-icon--home { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabHomeIdle.png"); }
+.tab-icon--friends { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabFriendsIdle.png"); }
+.tab-icon--records { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabRecordsIdle.png"); }
+.tab-icon--me { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabMyIdle.png"); }
+.tab--selected .tab-icon--home { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabHomeActive.png"); }
+.tab--selected .tab-icon--friends { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabFriendsActive.png"); }
+.tab--selected .tab-icon--records { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabRecordsActive.png"); }
+.tab--selected .tab-icon--me { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/TabMyActive.png"); }
+
+.tab-label {
+    margin: 1px 0 0 0;
+    padding: 0;
+    font-size: 11px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.tab--selected .tab-label {
+    color: var(--text-primary);
+}
+
+/* 친구 탭 LIVE: 지금 달리는 친구 수(시안 알약 18, 탭 바 색 2pt 테). 둘레 고리는 배지 안에 꽉 차게 두고 1.8초마다 퍼짐(UiMotion.Ping)
+   → "99+"처럼 배지가 넓어져도 고리가 같이 넓어짐(프로토 .tb-live::after inset) */
+.tab-live {
+    position: absolute;
+    top: 4px;
+    left: 50%;
+    margin-left: 7px;
+    display: none;
+}
+
+.tab-live-ring {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: var(--brand-accent);
+    opacity: 0;
+}
+
+.tab-live-count {
+    min-width: 18px;
+    height: 18px;
+    margin: 0;
+    padding: 0 5px;
+    border-radius: 9px;
+    border-width: 2px;
+    border-color: var(--tab-plate);
+    background-color: var(--brand-accent);
+    color: var(--text-on-accent);
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+/* ---- 버튼(미리보기 ui.css .btn): 높이 54, 모서리 20, 18 Bold. 주 버튼은 아래 단단한 두께 6(누르면 4 내려감) ---- */
+.btn {
+    height: 54px;
+    margin: var(--space-4) 0 var(--space-4) 0;
+    padding: 0 16px;
+    border-width: 0;
+    border-radius: 20px;
+    font-size: 18px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+    transition-property: translate, scale, background-color, border-bottom-width;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+}
+
+.btn-primary {
+    height: 60px;                 /* 54 + 아래 두께 6 */
+    border-color: var(--brand-primary-edge); /* 둥근 아래 모서리에서 옆 테 색(기본 검정)이 비치지 않게 */
+    border-bottom-width: 6px;
+    border-bottom-color: var(--brand-primary-edge);
+    background-color: var(--brand-primary);
+    color: var(--text-on-brand);
+}
+
+.btn-primary:hover {
+    background-color: var(--brand-primary);
+}
+
+.btn-primary:active {
+    background-color: var(--brand-primary-pressed);
+    border-bottom-width: 2px;
+    translate: 0 4px;
+}
+
+.btn-secondary {
+    border-top-width: 1px;
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--glass-control);
+    color: var(--text-primary);
+}
+
+.btn-secondary:hover {
+    background-color: var(--glass-control);
+}
+
+.btn-secondary:active {
+    background-color: var(--glass-pressed);
+    scale: 0.96 0.96;
+}
+
+/* 고스트: 바탕 없이 글자만, 누르면 유리 */
+.btn-ghost {
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--text-secondary);
+}
+
+.btn-ghost:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.btn-ghost:active {
+    background-color: var(--glass-pressed);
+    scale: 0.96 0.96;
+}
+
+.btn-danger {
+    background-color: var(--status-error-bg);
+    color: var(--text-error);
+}
+
+.btn-danger:hover {
+    background-color: var(--status-error-bg);
+}
+
+.btn-danger:active {
+    background-color: var(--status-error-bg-pressed);
+    scale: 0.96 0.96;
+}
+
+/* 카카오 로그인 버튼: 카카오 디자인 가이드(배경 #FEE500, 글자 검정 85%, 높이 56, 모서리 12) */
+.btn-kakao {
+    height: 56px;
+    border-radius: 12px;
+    background-color: var(--brand-kakao);
+    color: var(--text-on-kakao);
+    font-size: 17px;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.btn-kakao:hover {
+    background-color: var(--brand-kakao);
+}
+
+.btn-kakao:active {
+    background-color: var(--brand-kakao);
+    scale: 0.96 0.96;
+}
+
+/* 비활성: 유리 바탕 + 흐린 글자, 두께 없음(주 버튼은 두께 자리를 투명하게 남겨 높이가 안 바뀜) */
+.btn:disabled {
+    background-color: var(--glass-control);
+    color: var(--text-disabled);
+    opacity: 1;
+    translate: 0 0;
+    scale: 1 1;
+}
+
+.btn-primary:disabled {
+    border-color: rgba(0, 0, 0, 0);       /* 둥근 아래 모서리에 두께 색이 비치지 않게 테 전부 */
+    border-bottom-color: rgba(0, 0, 0, 0);
+}
+
+.btn-ghost:disabled {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* 내비 바(미리보기 .nav): 높이 48, 뒤로 44 */
+.top-bar {
+    flex-direction: row;
+    align-items: center;
+    height: 48px;
+    margin-top: -16px;
+    margin-left: -8px;
+}
+
+.back-button {
+    width: 44px;
+    height: 44px;
+    font-size: 28px;
+    border-width: 0;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--text-primary);
+    -unity-background-image-tint-color: var(--text-primary);
+}
+
+.back-button:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.back-button:active {
+    background-color: var(--glass-pressed);
+}
+
+.field-label {
+    font-size: 14px;
+    color: var(--text-secondary);
+    margin-top: var(--space-4);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.hint-text {
+    font-size: 13px;
+    color: var(--text-tertiary);
+    white-space: normal;
+    margin-top: 2px;
+}
+
+.status-text {
+    font-size: 13px;
+    color: var(--text-brand);
+    white-space: normal;
+    min-height: 18px;
+    margin-top: 4px;
+}
+
+.error-text {
+    color: var(--text-error);
+}
+
+.notice-text {
+    font-size: 14px;
+    color: var(--text-error);
+    -unity-text-align: middle-center;
+    white-space: normal;
+}
+
+/* 입력칸(미리보기 .inp): 높이 56, 모서리 16, 어두운 홈 + 옅은 테, 고르면 파란 테 */
+.input {
+    margin: var(--space-2) 0 0 0;
+}
+
+.input > .unity-text-field__input {
+    height: 56px;
+    font-size: 16px;
+    padding: 0 16px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: var(--glass-control);
+    background-color: var(--glass-well);
+    color: var(--text-primary);
+    --unity-cursor-color: var(--brand-accent);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.input:focus > .unity-text-field__input,
+.input > .unity-text-field__input:focus {
+    border-width: 1.5px;
+    border-color: var(--border-focus);
+}
+
+.field-row {
+    flex-direction: row;
+}
+
+.field-col {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: var(--space-2);
+}
+
+.field-col--last {
+    margin-right: 0;
+}
+
+/* 로그인 */
+.login {
+    justify-content: flex-end;
+    padding-bottom: var(--space-6);
+}
+
+.login-hero {
+    flex-grow: 1;
+    justify-content: center;
+    align-items: center;
+}
+
+.login-logo {
+    font-size: 44px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.login-lead {
+    font-size: 16px;
+    color: var(--text-secondary);
+    margin-top: var(--space-2);
+}
+
+/* 약관 */
+.terms-all {
+    padding: var(--space-4) 0;
+    border-bottom-width: 1px;
+    border-bottom-color: var(--glass-divider);
+    font-size: 17px;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.terms-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 48px;
+}
+
+.terms-toggle {
+    flex-grow: 1;
+    font-size: 15px;
+}
+
+.link-button {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    color: var(--text-tertiary);
+    font-size: 14px;
+}
+
+.link-button:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.empty-state {
+    align-items: center;
+    padding: var(--space-6) 0;
+}
+
+/* 로딩·오류 덮개(미리보기 .scrim·.dlg, I 예외 계획 0068): 어두운 덮개 + 가운데 유리 대화상자(최대 420, 모서리 28, 안쪽 24).
+   제목 22·설명 16 가운데, 버튼은 고스트 + 주 버튼 한 줄(미리보기 .row-btns) */
+.overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--bg-overlay);
+    justify-content: center;
+    align-items: center;
+    display: none;
+}
+
+.overlay-loading {
+    background-color: rgba(11, 16, 32, 0.58);
+}
+
+.loading-text {
+    font-size: 16px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+    padding: 12px 20px;
+    border-radius: 22px;
+    border-top-width: 1px;
+    border-top-color: var(--glass-edge);
+    background-color: var(--glass-sheet);
+}
+
+.dialog {
+    width: 86%;
+    max-width: 420px;
+    padding: var(--space-6);
+    border-radius: 28px;
+    border-width: 1px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    background-color: var(--glass-sheet);
+}
+
+.dialog-title {
+    font-size: 22px;
+    color: var(--text-primary);
+    -unity-text-align: upper-center;
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.dialog-body {
+    font-size: 16px;
+    color: var(--text-secondary);
+    -unity-text-align: upper-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+    white-space: normal;
+    margin-top: 14px;
+}
+
+.dialog-id {
+    font-size: 11px;
+    color: var(--text-tertiary);
+    -unity-text-align: upper-center;
+    margin-top: var(--space-2);
+}
+
+.dialog-buttons {
+    flex-direction: row;
+    align-items: flex-start;
+    margin-top: 16px;
+}
+
+.dialog-buttons > .btn {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 12px 0 0;
+}
+
+.dialog-buttons > .btn-primary {
+    margin-right: 0;
+}

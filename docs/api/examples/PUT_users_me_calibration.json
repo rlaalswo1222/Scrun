@@ -1,0 +1,90 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/v1/users/me/calibration",
+    "auth": "Bearer {accessToken}",
+    "body": {
+      "points": [
+        {
+          "speedKmh": 4.0,
+          "gait": "WALK",
+          "durationS": 20
+        },
+        {
+          "speedKmh": 8.0,
+          "gait": "RUN",
+          "durationS": 20
+        }
+      ],
+      "model": {
+        "version": 1,
+        "points": [
+          {
+            "v": 4.0,
+            "limp": 0.9,
+            "cad": 112,
+            "amp": 0.31,
+            "running": false
+          },
+          {
+            "v": 8.0,
+            "limp": 2.4,
+            "cad": 158,
+            "amp": 0.62,
+            "running": true
+          }
+        ]
+      },
+      "device": "iPhone15,4",
+      "placeId": "pl_3f9c2a71d04e8b65"
+    }
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "points": [
+          {
+            "speedKmh": 4.0,
+            "gait": "WALK",
+            "durationS": 20
+          },
+          {
+            "speedKmh": 8.0,
+            "gait": "RUN",
+            "durationS": 20
+          }
+        ],
+        "model": {
+          "points": [
+            {
+              "v": 4.0,
+              "amp": 0.31,
+              "cad": 112,
+              "limp": 0.9,
+              "running": false
+            },
+            {
+              "v": 8.0,
+              "amp": 0.62,
+              "cad": 158,
+              "limp": 2.4,
+              "running": true
+            }
+          ],
+          "version": 1
+        },
+        "device": "iPhone15,4",
+        "placeId": "pl_3f9c2a71d04e8b65",
+        "createdAt": "2026-11-06T00:00:00Z"
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/users/me/calibration",
+      "requestId": "req_example"
+    }
+  }
+}

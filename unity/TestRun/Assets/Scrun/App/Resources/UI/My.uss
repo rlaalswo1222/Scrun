@@ -1,0 +1,705 @@
+/* 마이 탭(H-01·H-04·H-09·H-10·H-11, 계획 0049). 우주 디자인(계획 0068): 상준 미리보기 js/views/my.js(my·levels·recal·settings)와
+   onboarding.js profile(편집 모드)을 옮김. 공통 부품(ui-nav·ui-card·ui-stats·글자 단계·btn)은 Space.uss·App.uss, 시트·칩·머리는 Friends.uss(.fr …).
+   여기는 메뉴·설정 줄(MyParts), 토글, 프로필 카드·레벨 카드의 러닝복 그림, 입력칸. 색은 App.uss 토큰만.
+   러닝복 그림(SetLv1–6 전신)·레벨 얼굴(FaceLv1–6)은 Figma 원본 렌더 set_lv1–6·Set face Lv.1–6 */
+
+.my .unity-label {
+    margin: 0;
+    padding: 0;
+}
+
+.my .ui-scroll .unity-scroll-view__content-container {
+    padding: 0 20px 24px 20px;
+}
+
+.my .fr-nav-space {
+    width: 44px;
+    height: 44px;
+}
+
+/* 글자 여백 없앰(.my .unity-label)이 덮은 통계 값 위 4를 다시 */
+.my .ui-stat-value {
+    margin-top: 4px;
+}
+
+.my .ui-foot > .btn {
+    margin: 0;
+}
+
+/* ---- 러닝복 그림(단계별)은 Space.uss .ui-outfit--N(D-08과 같이 씀) ---- */
+
+/* ---- H-01(계획 0091 PR 5, 프로토 12/03 myMix fx.css .mm-*) ---- */
+.my-header {
+    margin-bottom: 0;
+}
+
+/* 오른쪽 위 설정 톱니(프로토 circ-btn, 바탕 없음) 44 */
+.my-gear {
+    width: 44px;
+    height: 44px;
+    margin: 0 -10px 0 0;
+    padding: 0;
+    border-width: 0;
+    border-radius: 22px;
+    background-color: rgba(0, 0, 0, 0);
+    align-items: center;
+    justify-content: center;
+    transition-property: scale;
+    transition-duration: 0.15s;
+}
+
+.my-gear:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.my-gear:active {
+    scale: 0.96 0.96;
+}
+
+.my-gear-icon {
+    width: 24px;
+    height: 24px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/settings-line.svg");
+    -unity-background-image-tint-color: var(--text-primary);
+}
+
+/* 프로필 카드(최소 168, 안쪽 18, 사이 10): 오른쪽 위 캐릭터, 이름·Lv 알약, 아래 구분선 위 누적 · 다음 레벨까지 + 막대 */
+.my .my-prof {
+    flex-direction: column;
+    align-items: stretch;
+    min-height: 168px;
+    margin: 12px 0 0 0;
+    padding: 18px;
+    overflow: hidden;
+    -unity-text-align: upper-left;
+}
+
+/* 캐릭터 칸 128×124(오른쪽 6, 위 0): 프로토는 236 정사각 렌더(여백 포함)를 왼쪽 −54·위 −24에 둠 → 그 안 캐릭터 자리
+   (위 12, 키 171, 가운데 64.6)에 앱 그림(캐릭터만 자른 SetLvN)을 맞춰 두고 칸이 자름(머리–허리).
+   프로토는 칸 68% 아래부터 흐려지는 마스크(124에서 다 사라짐) → USS에 없어 칸을 구분선 위(104)에서 자름(아래 줄 글자를 안 가리게) */
+.my-prof-art {
+    position: absolute;
+    right: 6px;
+    top: 0;
+    width: 128px;
+    height: 104px;
+    overflow: hidden;
+}
+
+/* 캐릭터 뒤 푸른 빛(프로토 radial bg-sky-end 70%): 그라데이션이 없어 옅은 원 */
+.my-prof-glow {
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    width: 100px;
+    height: 100px;
+    border-radius: 50px;
+    background-color: var(--prof-glow);
+}
+
+.my-prof-set {
+    position: absolute;
+    left: 23.6px;
+    top: 12px;
+    width: 82px;
+    height: 171px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+.my-prof-who {
+    padding-right: 116px;
+}
+
+.my-prof-lv-row {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 6px;
+}
+
+/* Lv 알약 22(하늘색 경험치 색, 글자 12 Bold) */
+.my .my-lv {
+    height: 22px;
+    margin-right: 6px;
+    padding: 0 8px;
+    border-radius: 11px;
+    background-color: var(--reward-xp);
+    font-size: 12px;
+    color: var(--text-on-accent);
+    -unity-text-align: middle-center;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.my .my-set-name {
+    flex-shrink: 1;
+    color: var(--text-secondary);
+}
+
+.my-xp {
+    margin-top: 22px;
+    padding-top: 12px;
+    border-top-width: 1px;
+    border-top-color: var(--glass-divider);
+}
+
+.my .my-xp-next {
+    color: var(--text-primary);
+}
+
+/* 막대 6(트랙 bg-track, 채움 경험치 색) */
+.my-bar {
+    height: 6px;
+    margin-top: 8px;
+    overflow: hidden;
+    border-radius: 3px;
+    background-color: var(--bg-track);
+}
+
+.my-bar-fill {
+    height: 100%;
+    width: 3%;
+    border-radius: 3px;
+    background-color: var(--reward-xp);
+}
+
+/* 묶음 이름(프로토 .my-sec t-body-s): 16 SemiBold, 위 24, 아래 카드와 8 */
+.my .my-sec {
+    margin: 24px 0 0 0;
+    font-size: 16px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.my .my-sec-next {
+    margin-top: 8px;
+}
+
+/* 칸 둘(사이 12, 높이 최소 132, 안쪽 14 16, 사이 8) */
+.my-tiles {
+    flex-direction: row;
+}
+
+.my .my-tile {
+    flex-grow: 1;
+    flex-basis: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    min-height: 132px;
+    margin: 0;
+    padding: 14px 16px;
+    -unity-text-align: upper-left;
+}
+
+.my .my-tile--right {
+    margin-left: 12px;
+}
+
+.my .my-tile > * {
+    margin-top: 8px;
+}
+
+.my .my-tile > .my-tile-cap {
+    margin-top: 0;
+}
+
+.my-tile-has {
+    align-self: stretch;
+}
+
+.my-num-row {
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+/* 큰 숫자 28 ExtraBold + 단위 14 Bold secondary(바닥 맞춤) */
+.my .my-num {
+    font-size: 28px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
+}
+
+.my .my-num-unit {
+    margin: 0 0 5px 2px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.my .my-num-sm {
+    font-size: 18px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+/* 인증 마크 별 36(숫자 옆, 프로토 status_star) */
+.my-star {
+    width: 36px;
+    height: 36px;
+    margin: 0 2px -2px -6px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/StatusStar.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 이번 주 구슬 14(사이 7, 프로토 fx.css .mm-orbs). 모양은 Space.uss .ui-orb*. 주 7회면 7칸이 타일 안쪽(138)에 딱 맞아
+   마지막 칸 오른쪽 여백만 넘침 → 줄바꿈 없이 한 줄(프로토 inline-flex와 같음) */
+.my-orbs {
+    flex-wrap: nowrap;
+    margin-top: 6px;
+}
+
+.my-orbs > .ui-orb {
+    width: 14px;
+    height: 14px;
+    margin-right: 7px;
+}
+
+.my .my-tile > .my-tile-bar {
+    align-self: stretch;
+    margin-top: 12px;
+}
+
+/* 아래 줄은 칸 맨 아래에(프로토 .t-cap:last-child margin-top auto) */
+.my .my-tile > .my-tile-foot {
+    margin-top: auto;
+    padding-top: 8px;
+}
+
+.my .my-tile-foot--brand {
+    color: var(--text-brand);
+}
+
+/* 아이콘 줄(프로토 .my-ic 36, 둥근 12, 유리 조작 바탕, 아이콘 하늘색 20). 러닝복은 그림 썸네일 */
+.my-ic {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    margin-right: 12px;
+    border-radius: 12px;
+    background-color: var(--glass-control);
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.my-ic-glyph {
+    width: 20px;
+    height: 20px;
+    -unity-background-image-tint-color: var(--icon-brand);
+}
+
+.my-ic--user .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/user-line.svg"); }
+.my-ic--gauge .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/gauge-line.svg"); }
+.my-ic--headphones .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/headphones-line.svg"); }
+.my-ic--bell .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/bell-line.svg"); }
+.my-ic--sparkles .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/sparkles-line.svg"); }
+.my-ic--activity .my-ic-glyph { background-image: url("project://database/Assets/Scrun/App/UI/Icons/activity-line.svg"); }
+
+/* 러닝복 썸네일: 프로토는 정사각 렌더를 220%로 키워 50% 14% → 캐릭터 자리(위 6, 키 57, 가운데 18)에 앱 그림을 맞춤(얼굴·어깨만 보임) */
+.my-ic-thumb {
+    position: absolute;
+    left: 2.5px;
+    top: 6px;
+    width: 31px;
+    height: 57px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* ---- 메뉴·설정 카드(미리보기 card list, 안쪽 위아래 4): 줄 60(제목 16 SemiBold + 설명 12), 사이 구분선, 오른쪽 꺾쇠·값·토글 ---- */
+.my-group {
+    margin-top: 12px;
+    padding: 4px 0;
+    overflow: hidden;
+    border-width: 1px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    border-radius: 20px;
+    background-color: var(--glass-fill);
+}
+
+.my-row {
+    flex-direction: row;
+    align-items: center;
+    min-height: 60px;
+    margin: 0 16px;
+    padding: 8px 0;
+    border-width: 0 0 1px 0;
+    border-color: var(--glass-divider);
+    border-radius: 0;
+    background-color: rgba(0, 0, 0, 0);
+    -unity-text-align: upper-left;
+}
+
+.my-row:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* 누르면 줄 전체(카드 끝까지) 유리 */
+.my-row:active {
+    margin: 0;
+    padding: 8px 16px;
+    background-color: var(--glass-pressed);
+}
+
+.my-row--last {
+    border-bottom-width: 0;
+}
+
+.my-row-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+}
+
+.my .my-row-title {
+    font-size: 16px;
+    color: var(--text-primary);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.my .my-row-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my .my-row-value {
+    flex-shrink: 1;
+    max-width: 55%;
+    margin-left: 12px;
+    font-size: 14px;
+    color: var(--text-tertiary);
+    white-space: normal;
+    -unity-text-align: middle-right;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my .my-row-chevron {
+    margin-left: 8px;
+}
+
+/* 묶음 이름(미리보기 .sec-label): 14 tertiary, 카드와 사이 8, 앞 카드와 사이 16 */
+.my .my-section {
+    margin: 16px 0 -4px 0;
+    font-size: 14px;
+    color: var(--text-tertiary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+/* 토글(미리보기 .tg 51×31, RunResult.uss와 같은 모양). 준비 중이면 흐리게 */
+.my-switch {
+    width: 51px;
+    height: 31px;
+    flex-shrink: 0;
+    margin-left: 12px;
+    border-radius: 16px;
+    background-color: var(--bg-track);
+    transition-property: background-color;
+    transition-duration: 0.15s;
+}
+
+.my-knob {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 27px;
+    height: 27px;
+    border-radius: 14px;
+    background-color: var(--bg-inverse);
+    transition-property: translate;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+}
+
+.my-switch--on {
+    background-color: var(--brand-primary);
+}
+
+.my-switch--on > .my-knob {
+    translate: 20px 0;
+}
+
+.my-switch--locked {
+    opacity: 0.45;
+}
+
+/* ---- H-04 레벨 카드(높이 186): Lv 칩 · 세트 이름 22 · 누적·다음 레벨까지, 오른쪽에 러닝복 캐릭터 ---- */
+.my-hero {
+    height: 186px;
+    margin-top: 4px;
+    padding: 24px;
+    overflow: hidden;
+    border-width: 1px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-edge);
+    border-radius: 20px;
+    background-color: var(--glass-fill);
+}
+
+.my-hero > .fr-chip {
+    align-self: flex-start;
+}
+
+.my-hero-set {
+    position: absolute;
+    right: 28px;
+    top: 14px;
+    width: 76px;
+    height: 175px;
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* H-05 Lv.6 완성 카드 240: 가운데 큰 캐릭터(프로토 160×230 칸 안 렌더의 캐릭터 자리: 위 35, 키 197), 왼쪽 위 "완성" 칩 */
+.my-hero--complete {
+    height: 240px;
+    padding: 16px;
+}
+
+.my-hero-set--complete {
+    left: 50%;
+    right: auto;
+    top: 35px;
+    width: 100px;
+    height: 197px;
+    translate: -50% 0;
+}
+
+.my .my-complete-title {
+    margin-top: 16px;
+}
+
+.my .my-complete-body {
+    margin-top: 4px;
+}
+
+.my .my-hero-name {
+    margin-top: 12px;
+    padding-right: 110px;
+}
+
+.my .my-hero-lead {
+    margin-top: 8px;
+    padding-right: 110px;
+}
+
+/* 레벨 줄: 얼굴 40(지난 단계는 초록 체크, 지금 단계는 하늘색 테) + 이름 · "현재 단계"(하늘색). 아직인 단계는 흐리게 */
+.my-level-face {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    margin-right: 12px;
+    border-radius: 20px;
+    background-color: var(--bg-subtle);
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv1.png");
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+/* 단계별 얼굴(Figma Set face Lv.N) */
+.my-level-face--1 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv1.png"); }
+.my-level-face--2 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv2.png"); }
+.my-level-face--3 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv3.png"); }
+.my-level-face--4 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv4.png"); }
+.my-level-face--5 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv5.png"); }
+.my-level-face--6 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/FaceLv6.png"); }
+
+.my-level-ring {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    right: -4px;
+    bottom: -4px;
+    border-width: 2px;
+    border-color: var(--brand-accent);
+    border-radius: 24px;
+}
+
+.my-group--levels > .my-row {
+    border-bottom-width: 0;
+}
+
+.my-row--current .my-row-sub {
+    color: var(--brand-accent);
+}
+
+/* 아직 못 입은 단계(프로토 levels: 얼굴 opacity .45, 글자 c2) */
+.my-row--locked .my-level-face {
+    opacity: 0.45;
+}
+
+.my .my-row--locked .my-row-title {
+    color: var(--text-secondary);
+}
+
+/* ---- H-09 값 표(미리보기 li 48): 이름 14 secondary, 값 14 SemiBold ---- */
+.my-group--kv {
+    margin-top: 20px;
+}
+
+.my-group--kv .my-row {
+    min-height: 48px;
+}
+
+.my-group--kv .my-row-title {
+    font-size: 14px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my-group--kv .my-row-value,
+.my-group--kv .my-row-sub {
+    font-size: 14px;
+    color: var(--text-primary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.my-group--kv .my-row-sub {
+    margin-top: 2px;
+}
+
+.my-recal-ill {
+    height: 160px;
+    margin-top: 12px;
+}
+
+.my-recal-art {
+    width: 144px;
+    height: 150px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/GuideTreadmill.png");
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* ---- 글 묶음(미리보기 .head): 위 12, 사이 8 ---- */
+.my .my-head-title {
+    margin-top: 12px;
+}
+
+.my .my-lead {
+    margin-top: 8px;
+}
+
+/* ---- H-11 입력칸(미리보기 .fld·.inp): 이름 14 secondary, 칸 56 어두운 홈 + 옅은 테, 고르면 파란 테, 단위 16 tertiary ---- */
+.my .fig-label {
+    margin-top: 16px;
+    font-size: 14px;
+    color: var(--text-secondary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my .my-field-first {
+    margin-top: 24px;
+}
+
+.my .fig-field {
+    flex-direction: row;
+    align-items: center;
+    height: 56px;
+    margin-top: 8px;
+    padding: 0 16px 0 4px;
+    border-width: 1px;
+    border-color: var(--glass-control);
+    border-radius: 16px;
+    background-color: var(--glass-well);
+}
+
+.my .fig-field--focus {
+    border-width: 1.5px;
+    border-color: var(--border-focus);
+}
+
+.my .fig-field > .unity-text-field {
+    flex-grow: 1;
+    margin: 0;
+}
+
+.my .fig-field .unity-text-field__input {
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    font-size: 16px;
+    color: var(--text-primary);
+    --unity-cursor-color: var(--brand-accent);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my .fig-field .unity-base-text-field__input--placeholder {
+    color: var(--text-tertiary);
+}
+
+.my .fig-unit {
+    margin-left: 8px;
+    font-size: 16px;
+    color: var(--text-tertiary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my .fig-status {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--text-brand);
+    white-space: normal;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my .fig-status.error-text {
+    color: var(--text-error);
+}
+
+/* 재보정 안내 카드(미리보기 data-recal card) */
+.my .my-notice {
+    margin-top: 16px;
+}
+
+.my .my-notice-body {
+    margin-top: 4px;
+}
+
+.my-link {
+    align-self: flex-start;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+    font-size: 14px;
+    color: var(--text-brand);
+    -unity-text-align: middle-left;
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.my-link:hover,
+.my-link:active {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* ---- H-10 아래 로그아웃 · 계정 삭제(미리보기: 가운데, 14 Medium tertiary, 사이 점) ---- */
+.my-foot {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    margin: 16px 0 0 0;
+}
+
+.my-foot-btn {
+    height: 44px;
+    margin: 0;
+    padding: 0 12px;
+    border-width: 0;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0);
+    font-size: 14px;
+    color: var(--text-tertiary);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Medium.asset");
+}
+
+.my-foot-btn:hover {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.my-foot-btn:active {
+    background-color: var(--glass-pressed);
+}
+
+.my .my-foot-dot {
+    margin: 0 4px;
+    font-size: 14px;
+    color: var(--text-tertiary);
+}

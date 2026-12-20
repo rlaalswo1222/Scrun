@@ -1,0 +1,518 @@
+/* 맵 위 러닝 준비 단계의 같은 틀(D-01 러닝 설정·D-05 거치 안내·D-06 달리는 매뉴얼, RunReady.uss의 D-07도 씀).
+   프로토 12/03판(계획 0091 PR 2, run.js stepHead·stepCta): 왼쪽 위 동그란 뒤로·닫기(64·18) + 단계 제목(120·25),
+   왼쪽 판(64·92, 380×236), 오른쪽 안내(460·92, 폭 328), 주 버튼은 늘 오른쪽 아래(460·274, 328×54).
+   아이폰 15 가로(852, 안전 영역 좌우 59)에서 안전 영역 안 5 + 폭 724면 프로토 자리와 같다. 안전 영역이 없는 폰은 16(RunSetupView가 step-frame--edge).
+   카드는 두꺼운 밤 유리(Space.uss .ui-ng-thick). 배경 흐림은 MapBackdrop(C#). USS에 없는 것: 그림자·그라데이션·흐림 */
+
+.run-setup {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.setup-step {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    align-items: center;
+    padding: 0 5px;
+}
+
+.step-frame--edge .setup-step {
+    padding: 0 16px;
+}
+
+.step-box {
+    flex-grow: 1;
+    width: 100%;
+    max-width: 724px;
+}
+
+/* ---- 윗줄: 동그란 버튼 + 제목 ---- */
+.step-head {
+    position: absolute;
+    left: 0;
+    top: 18px;
+    flex-direction: row;
+    align-items: flex-start;
+}
+
+.step-head-text {
+    margin-left: 12px;
+    margin-top: -2px;
+}
+
+.run-setup .step-title,
+.run-ready .step-title {
+    margin-left: 12px;
+    margin-top: 7px;
+    font-size: 22px;
+    color: var(--hud-text);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-Bold.asset");
+}
+
+.run-setup .step-head-text > .step-title {
+    margin-left: 0;
+    margin-top: 0;
+}
+
+.step-course {
+    margin-top: 4px;
+}
+
+/* Label 칩: Course.uss .course .unity-label(여백 0)보다 앞서게 */
+.run-setup Label.ui-chip,
+.run-ready Label.ui-chip {
+    padding: 0 12px;
+}
+
+.run-setup Label.ui-chip--small {
+    padding: 0 8px;
+}
+
+/* 카드 밖 보조 글자: 밤 유리 글자색(--ng-t2)이 아니라 흐린 맵 위 기본 보조색(프로토 .c2가 .ng 밖) */
+.run-setup .step-c2,
+.run-ready .step-c2 {
+    color: var(--text-secondary);
+}
+
+.run-setup .step-course-text {
+    margin-left: 8px;
+}
+
+/* 흐린 맵 위 동그란 버튼(프로토 .circ-btn): 44, --hud-card, 위 가장자리 빛, 흰 선 아이콘 24 */
+.step-circ {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    margin: 0;
+    padding: 0;
+    border-width: 1px;
+    border-radius: 22px;
+    border-color: var(--glass-stroke);
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--hud-card);
+    -unity-background-image-tint-color: var(--hud-text);
+    -unity-background-scale-mode: scale-to-fit;
+    background-size: 24px 24px;
+    transition-property: scale;
+    transition-duration: 0.15s;
+    transition-timing-function: ease-out;
+}
+
+.step-circ:hover {
+    background-color: var(--hud-card);
+}
+
+.step-circ:active {
+    scale: 0.96 0.96;
+}
+
+.step-circ:disabled {
+    opacity: 0.35;
+}
+
+/* 아이콘 SVG는 24 viewBox를 그대로 둠(preserveViewport) → 미리보기처럼 선 둘레에 여백. 꺾쇠는 44 viewBox라 44로 */
+.step-circ--x { background-image: url("project://database/Assets/Scrun/App/UI/Icons/x-line.svg"); }
+.step-circ--back { background-image: url("project://database/Assets/Scrun/App/UI/Icons/chevron-left-line.svg"); background-size: 44px 44px; }
+
+/* 카드 안 −/+: 판 없이 둘레만(프로토 background:none) */
+.step-circ--line,
+.step-circ--line:hover {
+    border-color: var(--glass-control-edge);
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.step-circ--minus { background-image: url("project://database/Assets/Scrun/App/UI/Icons/minus-line.svg"); }
+.step-circ--plus { background-image: url("project://database/Assets/Scrun/App/UI/Icons/plus-vp-line.svg"); }
+
+/* ---- 왼쪽 판·오른쪽 안내·주 버튼 ---- */
+.step-panel {
+    position: absolute;
+    left: 0;
+    top: 92px;
+    width: 52.5%;   /* 380 / 724 */
+    height: 236px;
+}
+
+.step-side {
+    position: absolute;
+    right: 0;
+    top: 92px;
+    width: 45.3%;   /* 328 / 724 */
+    height: 236px;
+}
+
+/* 눌렸을 때 App.uss .btn-primary:active가 아래로 내리는 것을 막음(판 아래 끝에 고정) */
+.step-cta,
+.step-cta:active {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -6px;   /* 54 + 아래 두께 6(App.uss .btn-primary): 버튼 몸 아래 끝이 판 아래 끝(328)과 같게 */
+    margin: 0;
+}
+
+.run-setup .step-note {
+    margin-top: 16px;
+}
+
+/* ---- D-01 목표 카드 ---- */
+.goal-card {
+    padding: 20px;
+}
+
+.run-setup .goal-card .ui-pill {
+    margin: 0;
+}
+
+.run-setup .goal-card .goal-kind-last {
+    margin-left: 8px;
+}
+
+.stepper {
+    margin-top: 20px;
+}
+
+/* 큰 숫자는 누르면 직접 입력(프로토 .goal-val) */
+.goal-value-row,
+.goal-value-row:hover {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: center;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 8px;
+    border-width: 0;
+    border-radius: 12px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.goal-value-row:active {
+    background-color: var(--glass-pressed);
+}
+
+.run-setup .goal-value {
+    font-size: 52px;
+    letter-spacing: -1px;
+    color: var(--ng-t1);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-ExtraBold.asset");
+}
+
+.run-setup .goal-unit {
+    margin: 0 0 6px 6px;
+    color: var(--ng-t2);
+}
+
+.quick-row {
+    margin-top: 24px;
+}
+
+.run-setup .quick-row > .ui-pill {
+    margin: 0 8px 8px 0;
+}
+
+/* ---- D-01 고스트러너 카드(계획 0050) ---- */
+.ghost-card {
+    padding: 16px;
+}
+
+.ghost-head,
+.ghost-head:hover,
+.ghost-head:active {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 0;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.ghost-icon {
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Icons/ghost-line.svg");
+    -unity-background-image-tint-color: var(--ng-t1);
+    -unity-background-scale-mode: scale-to-fit;
+}
+
+/* 프로토 .tg: 51×31, 손잡이 27 흰색 */
+.ghost-switch {
+    width: 51px;
+    height: 31px;
+    padding: 2px;
+    border-radius: 15.5px;
+    background-color: var(--border-strong);
+    flex-direction: row;
+    justify-content: flex-start;
+}
+
+.ghost-switch--on {
+    background-color: var(--brand-primary);
+    justify-content: flex-end;
+}
+
+.ghost-knob {
+    width: 27px;
+    height: 27px;
+    border-radius: 13.5px;
+    background-color: var(--bg-inverse);
+}
+
+.run-setup .ghost-lead {
+    margin-top: 4px;
+}
+
+.ghost-picked {
+    margin-top: 10px;
+}
+
+.ghost-change,
+.ghost-change:hover {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+    padding: 12px 10px 12px 14px;
+    border-width: 0;
+    border-top-width: 1px;
+    border-top-color: var(--glass-control-edge);
+    border-radius: 16px;
+    background-color: var(--glass-control);
+}
+
+.ghost-change:active {
+    background-color: var(--glass-pressed);
+}
+
+.ghost-chev {
+    width: 18px;
+    height: 18px;
+    margin-left: 2px;
+    -unity-background-image-tint-color: var(--text-brand);
+}
+
+.run-setup .ghost-note {
+    margin-top: 8px;
+}
+
+/* ---- D-05 거치 안내 ---- */
+.mount-art {
+    width: 100%;
+    height: 224px;
+    background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/GuideMount.png");
+}
+
+.run-setup .mount-lead {
+    margin-top: 8px;
+}
+
+.run-setup .mount-chip {
+    margin-top: 12px;
+}
+
+/* ---- D-06 달리는 매뉴얼: 카드 4장 172×170, 사이 12 ---- */
+.manual-cards {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 92px;
+    flex-direction: row;
+}
+
+.manual-card {
+    flex-grow: 1;
+    flex-basis: 0;
+    height: 170px;
+    margin-right: 12px;
+    padding: 10px;
+    align-items: center;
+}
+
+.manual-card--last {
+    margin-right: 0;
+}
+
+.manual-ill {
+    align-self: stretch;
+    height: 72px;
+    margin-top: 6px;
+    border-radius: 16px;
+    border-top-width: 1px;
+    border-top-color: var(--glass-control-edge);
+    background-color: var(--glass-control);
+    align-items: center;
+    justify-content: center;
+}
+
+.manual-art {
+    width: 100%;
+    height: 68px;
+}
+
+.manual-art--1 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/RunStep1.png"); }
+.manual-art--2 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/RunStep2.png"); }
+.manual-art--3 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/RunStep3.png"); }
+.manual-art--4 { background-image: url("project://database/Assets/Scrun/App/UI/Images/Space/RunStep4.png"); }
+
+.run-setup .manual-text {
+    margin-top: 6px;
+    color: var(--ng-t1);
+    -unity-text-align: upper-center;
+}
+
+/* "다시 보지 않기"(프로토 .chk 네모 상자 24, 흰 테 2) */
+.skip-toggle {
+    position: absolute;
+    left: 0;
+    top: 279px;
+    min-height: 44px;
+    margin: 0;
+    align-items: center;
+}
+
+.skip-toggle .unity-toggle__checkmark {
+    width: 24px;
+    height: 24px;
+    border-width: 2px;
+    border-radius: 6px;
+    border-color: var(--hud-text);
+    background-color: rgba(0, 0, 0, 0);
+    -unity-background-image-tint-color: rgba(0, 0, 0, 0);
+}
+
+.skip-toggle:checked .unity-toggle__checkmark {
+    border-color: var(--brand-primary);
+    background-color: var(--brand-primary);
+    -unity-background-image-tint-color: var(--text-on-brand);
+}
+
+.course .skip-toggle .unity-toggle__text {
+    margin-left: 12px;
+    font-size: 14px;
+    color: var(--hud-text);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+/* 매뉴얼은 오른쪽에 버튼만: 카드 아래(274)부터 */
+.step-side--cta-only {
+    top: 274px;
+    height: 54px;
+}
+
+/* ---- 목표 직접 입력 ---- */
+.goal-input {
+    justify-content: flex-start;
+    padding-top: var(--space-3);
+}
+
+.input-card {
+    width: 360px;
+    padding: var(--space-5);
+    background-color: var(--color-surface); /* 뒤의 목표 카드가 비치지 않게(I-11 카드는 반투명) */
+}
+
+.input-row {
+    flex-direction: row;
+    align-items: center;
+    align-self: stretch;
+    margin-top: var(--space-3);
+}
+
+.input-field {
+    flex-grow: 1;
+    margin: 0;
+}
+
+.course .input-unit {
+    margin-left: var(--space-2);
+    font-size: var(--font-size-sub);
+    color: var(--color-body);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.course .input-error {
+    min-height: 18px;
+    margin-top: 6px;
+    font-size: var(--font-size-caption);
+    white-space: normal;
+    -unity-text-align: middle-center;
+}
+
+
+/* ---- D-03 고스트 기록 고르기(시트) ---- */
+.ghost-pick-card {
+    width: 520px;
+    max-height: 90%;
+    align-items: stretch;
+}
+
+.ghost-list {
+    flex-shrink: 1;
+    margin: var(--space-3) 0;
+}
+
+.ghost-row {
+    flex-direction: row;
+    align-items: center;
+    margin: 0 0 var(--space-2) 0;
+    padding: 10px 14px;
+    border-width: 1px;
+    border-color: var(--color-line);
+    border-radius: 14px;
+    background-color: var(--color-surface);
+    -unity-text-align: upper-left;
+}
+
+.ghost-row:hover,
+.ghost-row:active {
+    background-color: var(--color-surface);
+}
+
+.ghost-row--selected {
+    border-width: 2px;
+    border-color: var(--color-primary);
+    background-color: var(--color-primary-tint);
+}
+
+.ghost-row-text {
+    flex-grow: 1;
+}
+
+.course .ghost-row-top {
+    font-size: var(--font-size-caption);
+    color: var(--color-body);
+}
+
+.course .ghost-row-km {
+    margin-top: 2px;
+    font-size: var(--font-size-body);
+    color: var(--color-text);
+    -unity-font-definition: url("project://database/Assets/Scrun/App/UI/Fonts/Pretendard-SemiBold.asset");
+}
+
+.course .ghost-row-sub {
+    margin-top: 2px;
+    font-size: var(--font-size-caption);
+    color: var(--color-muted);
+}
+
+.course .ghost-row-chip {
+    margin-left: var(--space-2);
+    padding: 3px 8px;
+    border-radius: 10px;
+    font-size: var(--font-size-caption);
+    background-color: var(--color-line);
+    color: var(--color-body);
+}
+
+.course .ghost-row-chip--ok {
+    background-color: var(--color-success-soft);
+    color: var(--color-success);
+}

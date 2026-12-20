@@ -1,0 +1,49 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/runs?month=2026-11",
+    "auth": "Bearer {accessToken}",
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "items": [
+          {
+            "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
+            "startedAt": "2026-11-06T12:00:00Z",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
+            "distanceM": 2400,
+            "durationS": 900,
+            "avgPaceSPerKm": 375,
+            "verification": "UNVERIFIED",
+            "shared": false,
+            "verificationDeadline": null
+          },
+          {
+            "runId": "01JC0ZA4R7N2X5EXAMPLERUN00",
+            "startedAt": "2026-11-06T10:00:00Z",
+            "courseId": "crs_space_loop",
+            "courseName": "우주 루프",
+            "distanceM": 3150,
+            "durationS": 1140,
+            "avgPaceSPerKm": 362,
+            "verification": "VERIFIED",
+            "shared": false,
+            "verificationDeadline": null
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/runs",
+      "requestId": "req_example"
+    }
+  }
+}

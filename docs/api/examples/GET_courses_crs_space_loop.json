@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/v1/courses/crs_space_loop",
+    "auth": "Bearer {accessToken}",
+    "body": null
+  },
+  "status": 200,
+  "response": {
+    "resultType": "SUCCESS",
+    "success": {
+      "data": {
+        "courseId": "crs_space_loop",
+        "name": "우주 루프",
+        "type": "LOOP_3D",
+        "lengthM": 3000,
+        "runnersNow": 0,
+        "thumbnailUrl": null,
+        "description": "구름 위 기지에서 출발해 화성 협곡, 밤 숲 호수, 얼음 위성, 달 기지를 지나 돌아오는 3km 코스.",
+        "mood": "다섯 행성을 잇는 길",
+        "maxRunnersPerMap": 20
+      }
+    },
+    "error": null,
+    "meta": {
+      "timestamp": "2026-11-06T00:00:00Z",
+      "path": "/v1/courses/crs_space_loop",
+      "requestId": "req_example"
+    }
+  }
+}
