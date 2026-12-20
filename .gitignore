@@ -69,3 +69,8 @@ unity/TestRun/ScrunLocal.json
 # 맥·개인 편집기
 .DS_Store
 unity/TestRun/.vscode/
+
+# 팀 내부 메모(개인 인수인계·작업 기록·미팅 자료)는 각자 컴퓨터에만 둔다
+/handoff/
+/docs/log/
+/docs/meeting/

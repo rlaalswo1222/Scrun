@@ -125,7 +125,7 @@ flowchart LR
 | `run3d/`, `maptest/`, `ios/`, `coursegen/`, `tools/` | 옛 프로토타입과 실험 도구(참고용) |
 
 **개발 시작하기**: [docs/setup.md](docs/setup.md) (큰 파일 받기, Unity 열기, 에디터에서 앱 돌려 보기)<br/>
-**작업 규칙과 문서 지도**: [CLAUDE.md](CLAUDE.md) · **각자 하던 일**: [handoff/](handoff/)
+**작업 규칙과 문서 지도**: [CLAUDE.md](CLAUDE.md)
 
 <br/>
 
