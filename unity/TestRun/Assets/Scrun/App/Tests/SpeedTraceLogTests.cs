@@ -161,7 +161,8 @@ namespace Scrun.App.Tests
             s.Frame = 100;
             log.Tick(s);
             var rows = Rows(log);
-            StringAssert.EndsWith(",avatar_kmh,battery,charging,thermal,fps,brightness", rows[0], "옛 분석 스크립트가 안 깨지게 맨 끝에");
+            StringAssert.EndsWith(",avatar_kmh,battery,charging,thermal,fps,brightness,trim", rows[0], "옛 분석 스크립트가 안 깨지게 맨 끝에");
+            Assert.AreEqual("", Cell(rows[1], "trim"), "배율을 안 넣으면 빈 칸");
             Assert.AreEqual("0.73", Cell(rows[1], "battery"));
             Assert.AreEqual("0", Cell(rows[1], "charging"));
             Assert.AreEqual("2", Cell(rows[1], "thermal"), "iOS thermalState와 같은 0–3");
@@ -178,6 +179,14 @@ namespace Scrun.App.Tests
             var fromNull = SpeedTraceSample.From(null, 0, 0, false, 0f);
             Assert.IsNull(fromNull.Battery);
             Assert.IsNull(fromNull.Thermal);
+        }
+
+        [Test]
+        public void 거리_배율을_맨_끝_칸에_쓴다()
+        {
+            var s = At(0);
+            s.Trim = 0.97f;
+            Assert.AreEqual("0.9700", Cell(SpeedTraceLog.Line(s, 0), "trim"), "avatar_kmh = 센서 × 배율(계획 0116)");
         }
 
         [Test]

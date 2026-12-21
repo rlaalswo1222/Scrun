@@ -8,11 +8,12 @@
 import random
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from ..core import distance_trim
 from ..core.envelope import Envelope, error_responses, ok
 from ..core.errors import ApiError, ErrorCode
 from ..core.occupancy import count_present
@@ -23,9 +24,15 @@ from ..db.models import Course as CourseRow
 from ..db.session import get_db
 from ..realtime import link
 from ..realtime.router import map_id_of
-from ..schemas.course import Course, CourseDetail, MapEntry
+from ..schemas.course import TRIM_MODE_PATTERN, Course, CourseDetail, MapEntry
+from ..schemas.user import PLACE_ID_PATTERN
 
 router = APIRouter(prefix="/v1", tags=["Course"])
+PLACE_NOTE = ("이번 맵에서 쓸 보정의 헬스장 ID(계획 0115 placeId). 그 헬스장의 가장 최근 보정, 없으면(null) 가장 최근 보정의 "
+              "거리 배율을 distanceTrim으로 줌(계획 0116)")
+TRIM_MODE_NOTE = ("거리 배율(계획 0116). 배율을 속도에 곱하는 앱만 보냄(안 보내면 distanceTrim 1, 그 기록은 배율을 안 배움). "
+                  "ask: 다시 보정 권함이면 자리를 잡지 않고 recalibrateSuggested=true(앱이 묻고 다시 입장). "
+                  "keep: 물음에 [이대로 달리기] → 권함을 지우고 입장(새로 3번 어긋날 때까지 안 물음)")
 E = ErrorCode
 AUTH = (E.UNAUTHORIZED, E.TOKEN_EXPIRED, E.SIGNUP_REQUIRED)   # 코드 묶음, 문서는 error_responses 한 번에(dict 합치기는 같은 상태 코드를 덮어씀)
 
@@ -94,22 +101,32 @@ def get_course(courseId: str, request: Request, user: User = Depends(current_use
     responses=error_responses(*AUTH, E.COURSE_NOT_FOUND, E.COURSE_FULL, E.CALIBRATION_REQUIRED),
 )
 def enter_map(courseId: str, request: Request, user: User = Depends(current_user), db: Session = Depends(get_db),
-              rng: random.Random = Depends(get_rng)):
-    return ok(request, enter_course(db, request, user, courseId, rng))
+              rng: random.Random = Depends(get_rng),
+              place_id: Optional[str] = Query(default=None, alias="placeId", pattern=PLACE_ID_PATTERN, max_length=64,
+                                              description=PLACE_NOTE),
+              trim_mode: Optional[str] = Query(default=None, alias="trimMode", pattern=TRIM_MODE_PATTERN,
+                                               description=TRIM_MODE_NOTE)):
+    return ok(request, enter_course(db, request, user, courseId, rng, place_id=place_id, trim_mode=trim_mode))
 
 
 def enter_course(db: Session, request: Request, user: User, course_id: str, rng: random.Random,
-                 near_friend: Optional[tuple[str, float]] = None) -> dict:
+                 near_friend: Optional[tuple[str, float]] = None, place_id: Optional[str] = None,
+                 trim_mode: Optional[str] = None) -> dict:
     """맵 입장 한 번(일반 입장·같이 달리기가 같이 씀). near_friend = (친구 ID, 친구의 지금 위치 m)이면 FRIEND_BEHIND_M 뒤에
-    세우고 응답에 nearFriend(앱은 3·2·1이 끝날 때 같은 거리로 다시 맞춤). 판정·자리 잡기·실시간 토큰은 같다."""
+    세우고 응답에 nearFriend(앱은 3·2·1이 끝날 때 같은 거리로 다시 맞춤). 판정·자리 잡기·실시간 토큰은 같다.
+    place_id = 앱이 이번 맵에서 쓸 보정의 헬스장(계획 0115) → 그 보정의 거리 배율을 주고 자리에 남김(계획 0116, trim_mode가 있을 때).
+    다시 보정 권함이면 자리를 잡지 않음(앱이 묻는 동안 정원을 차지하지 않게, 응답이 사라져도 다음 입장에서 다시 물음)."""
     course = _active_course(db, course_id, lock=True)  # 같은 코스 입장은 여기서 한 줄로 선다(커밋까지)
     if not db.scalar(select(exists().where(Calibration.user_id == user.id))):
         raise ApiError(E.CALIBRATION_REQUIRED)
     if count_present(db, [course.id], exclude_user_id=user.id, strict=True)[course.id] >= course.max_runners_per_map:
         raise ApiError(E.COURSE_FULL)
-    db.execute(insert(CourseEntry).values(user_id=user.id, course_id=course.id)
-               .on_conflict_do_update(index_elements=[CourseEntry.user_id],
-                                      set_={"course_id": course.id, "entered_at": func.now()}))
+    trim = distance_trim.take_for_entry(db, user.id, place_id, trim_mode)
+    if not trim.ask_recalibrate:
+        seat = {"course_id": course.id, "calibration_id": trim.calibration_id,
+                "distance_trim": trim.factor if trim.calibration_id else None}
+        db.execute(insert(CourseEntry).values(user_id=user.id, **seat)
+                   .on_conflict_do_update(index_elements=[CourseEntry.user_id], set_={**seat, "entered_at": func.now()}))
     db.commit()
     map_id = map_id_of(course.id)
     if near_friend is None:
@@ -120,7 +137,7 @@ def enter_course(db: Session, request: Request, user: User, course_id: str, rng:
         position, near = _on_lap(friend_d - behind, course.length_m), {"userId": friend_id, "behindM": behind}
     return {"mapInstanceId": map_id, "courseId": course.id, "entryPositionM": position,
             "realtime": {"url": _realtime_url(request), "token": tokens.issue_realtime(user.id, map_id)},
-            "nearFriend": near}
+            "nearFriend": near, "distanceTrim": trim.factor, "recalibrateSuggested": trim.ask_recalibrate}
 
 
 def _entry_position(course: CourseRow, user_id: str, rng: random.Random) -> float:

@@ -191,7 +191,8 @@ def start_run(body: RunStartRequest, request: Request, user: User = Depends(curr
     if existing is not None:
         return ok(request, _started(existing))
 
-    entry = db.execute(select(CourseEntry.course_id, CourseEntry.entered_at)
+    entry = db.execute(select(CourseEntry.course_id, CourseEntry.entered_at, CourseEntry.calibration_id,
+                              CourseEntry.distance_trim)
                        .where(CourseEntry.user_id == user.id)).first()
     if entry is None or map_id_of(entry.course_id) != body.map_instance_id:
         raise _invalid("mapInstanceId", "마지막으로 입장한 맵이 아닙니다")
@@ -213,7 +214,9 @@ def start_run(body: RunStartRequest, request: Request, user: User = Depends(curr
         insert(Run).values(id=run_id, user_id=user.id, client_run_id=body.client_run_id, course_id=entered,
                            map_instance_id=body.map_instance_id, goal_type=body.goal.type.value,
                            goal_value=body.goal.value,  # NONE이면 None(Goal 검사)
-                           status=ACTIVE, started_at=body.started_at, shared=user.feed_share_default)
+                           status=ACTIVE, started_at=body.started_at, shared=user.feed_share_default,
+                           # 입장 때 앱에 준 거리 배율(계획 0116). 앱이 보낸 값이 아니라 서버가 준 값을 남김
+                           calibration_id=entry.calibration_id, distance_trim=entry.distance_trim)
         .on_conflict_do_nothing(index_elements=[Run.user_id, Run.client_run_id])
         .returning(Run.id)).scalar()
     if inserted is not None and body.ghost_run_id is not None:

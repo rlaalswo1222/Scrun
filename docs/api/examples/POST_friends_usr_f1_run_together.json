@@ -22,7 +22,9 @@
         "nearFriend": {
           "userId": "01JC0Z8H3K6Q2W9EXAMPLE0000",
           "behindM": 11.6
-        }
+        },
+        "distanceTrim": 1.0,
+        "recalibrateSuggested": false
       }
     },
     "error": null,

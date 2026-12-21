@@ -24,7 +24,7 @@ namespace Scrun
             {
                 Tick();
                 if (sensor == null) return 0f;
-                return BatteryTestRun.On ? BatteryTestRun.Kmh : avatar.SpeedKmh; // 배터리 측정(계획 0111): 센서는 위에서 그대로 따라감
+                return RunLink.ShownSpeedKmh(avatar.SpeedKmh); // 거리 배율(계획 0116, 입장 때 정해져 맵에 있는 동안 그대로)
             }
         }
 

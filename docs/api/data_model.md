@@ -19,6 +19,7 @@ erDiagram
     users ||--o{ user_agreements : ""
     agreements ||--o{ user_agreements : ""
     users ||--o{ calibrations : "이력"
+    calibrations ||--o| distance_trims : "거리 배율"
     users ||--o| weekly_goals : ""
     users ||--o{ weekly_goal_cycles : "주기별 목표"
     users ||--o{ runs : ""
@@ -82,7 +83,7 @@ erDiagram
 | user_agreements | **user_id**(→ users CASCADE), **agreement_id**(→ agreements), **version**, agreed_at |
 
 ### 보정·목표
-**calibrations** — 보정값 이력. 가장 최근 것이 현재 보정(헬스장마다면 그 장소의 가장 최근 것, 계획 0115). 계산은 폰, 서버는 보관만. **OCR 값을 넣을 칸이 없음**(독립성 원칙)
+**calibrations** — 보정값 이력. 가장 최근 것이 현재 보정(헬스장마다면 그 장소의 가장 최근 것, 계획 0115). 계산은 폰, 서버는 보관만. **OCR 값을 넣을 칸이 없음**(독립성 원칙). 계기판 값으로 배우는 건 그 뒤에 곱하는 거리 배율(`distance_trims`)뿐(계획 0116)
 | 칸 | 형식 | 설명 |
 |---|---|---|
 | **id** | text | |
@@ -93,6 +94,18 @@ erDiagram
 | place_id | text, null | 폰이 만든 무작위 헬스장 ID(계획 0115). 좌표는 폰에만 있고 서버는 어디인지 모름. null = 장소 없는 보정(옛 빌드·위치 모름). GET에 `placeId`를 주면 그 장소의 가장 최근 것 |
 
 인덱스: `(user_id, place_id, created_at)` — 장소별 가장 최근 보정 찾기(장소 없이 가장 최근 것은 `user_id` 인덱스)
+
+**distance_trims** — 거리 배율(계획 0116, `core/distance_trim`). **보정 한 건마다 하나**: 다시 보정하면 새 보정이라 줄이 없음 = 배율 1. 서버 검증이 계기판 값을 확인한(MATCH) 인증 완료 기록만 배움: 원본 센서 거리(= `runs.sensor_distance_m` ÷ `runs.distance_trim`)와 계기판의 어긋남 `ln(계기판 ÷ 원본)`을 1차원 칼만으로 한 번 최대 1%, 전체 ±10%(독립성 원칙을 "작게만 허용"으로, ADR-0005 12/09). 거르기: 1 km 이상, 계기판·센서 시간 차 30초 안, 50% 안(넘으면 오독). 배율은 최근 7개 중앙값에서 10% 안(3개 미만이면 25% 안)일 때만 고침. 같은 방향으로 3번 연속 8% 넘게 어긋나거나 한도에 처음 닿으면 다시 보정 권함(입장 `trimMode=ask`면 자리를 안 잡고 알림, [이대로 달리기] `keep`이면 지우고 최근 목록을 비움). 같은 변환표(model)를 다른 헬스장 ID로 다시 올리면(0115 "전에 보정한 곳이에요") 배율을 이어받음. 숫자는 가설
+| 칸 | 형식 | 설명 |
+|---|---|---|
+| **calibration_id** | → calibrations (CASCADE) | |
+| user_id | → users (CASCADE) | |
+| log_trim | double | 배율 = e^log_trim, ±ln 1.1 안 |
+| var | double | 확신 정도(칼만 P). 시간이 지나도 안 커짐(쉰 기간은 안 봄) |
+| n | int | 배율을 고친 횟수 |
+| recent | jsonb | 거르기를 통과한 최근 어긋남 7개(옛 것부터) |
+| recalibrate | bool | 다시 보정 권함. 다음 맵 입장 응답에 한 번 주고 지움 |
+| updated_at | timestamptz | |
 
 **weekly_goals** — 지금 목표 설정(1인 1줄)
 | 칸 | 형식 | 설명 |
@@ -131,6 +144,7 @@ erDiagram
 | **user_id** | → users | 사람당 한 줄 |
 | course_id | → courses | |
 | entered_at | timestamptz | 마지막 입장 시각. 최근 10분(임시) 안이면 인원에 셈 |
+| calibration_id, distance_trim | → calibrations (SET NULL), double | 입장 때 앱에 준 거리 배율과 그 보정(계획 0116, `placeId`로 고른 보정). 러닝 시작이 기록에 옮겨 적음. `trimMode`를 안 보낸 옛 앱은 둘 다 null |
 
 ### 러닝·인증
 **runs** — 러닝 1번 = 1줄. **② 공식 값과 미인증 사유를 따로 저장**
@@ -152,6 +166,8 @@ erDiagram
 | verification_deadline | timestamptz | 인증 마감 = **서버가 종료를 받은 때** + 설정(10분). 앱이 꺼졌다 복구해 늦게 끝내도 그 직후엔 찍을 수 있게. 마감은 요청이 도착한 때로 판단. 지나면 `VERIFICATION_CLOSED`, 기록은 `UNVERIFIED`·`TIMEOUT`으로 닫힘: 인증 요청 때, 그리고 기록 목록·상세는 읽기 전에 `run_access.close_expired`로(계획 0038) |
 | shared | bool | 친구 피드 공유(기본값은 `users.feed_share_default`) |
 | updated_at | timestamptz | 세션 복구 24시간은 `status = ACTIVE`와 `updated_at`으로 판단 |
+| calibration_id, distance_trim | → calibrations (SET NULL), double | 입장 때 서버가 준 거리 배율(계획 0116, 앱이 보낸 값 안 믿음). 앱은 속도에 곱해 `sensor_distance_m`을 보냄 → 원본 = `sensor_distance_m ÷ distance_trim`. null = 배율 없이 달림(`trimMode`를 안 보낸 옛 앱) → 안 배움 |
+| trim_learned | bool | 이 기록으로 배율을 봄(한 기록은 한 번만) |
 
 **run_samples** — 속도 시계열. 나눠 올린 묶음마다 1줄. 고스트 재생·인증 대조 근거. 30분 달리기 0.5초 간격이면 약 3,600개(작음). 커지면 Object Storage로(ADR-0008)
 | 칸 | 형식 | 설명 |
@@ -262,13 +278,13 @@ R = 읽기, W = 쓰기. (노션 API 명세 42개)
 | PATCH /v1/users/me | W users |
 | DELETE /v1/users/me | W users(삭제 → 전부 CASCADE) |
 | GET·PATCH /v1/users/me/settings | R·W users.feed_share_default |
-| GET·PUT /v1/users/me/calibration | R·W calibrations |
+| GET·PUT /v1/users/me/calibration | R·W calibrations · PUT은 같은 변환표면 distance_trims 이어받기(계획 0116) |
 | GET /v1/users/me/weekly-goal | R weekly_goals, weekly_goal_cycles, runs |
 | PUT /v1/users/me/weekly-goal | W weekly_goals, weekly_goal_cycles |
 | GET /v1/home | R weekly_goals, weekly_goal_cycles, user_progress, impacts, user_impacts, friendships, runs, courses |
 | GET /v1/courses, /v1/courses/{courseId} | R courses, course_entries, runs (+ 실시간 러너 수) |
-| POST /v1/courses/{courseId}/entries | R courses(잠금), calibrations, runs · W course_entries (+ 실시간 서버) |
-| POST /v1/runs | W runs, run_ghosts |
+| POST /v1/courses/{courseId}/entries | R courses(잠금), calibrations, runs · W course_entries(다시 보정 권함이면 안 씀), distance_trims(`keep`이면 권함 지우기) (+ 실시간 서버) |
+| POST /v1/runs | R course_entries(거리 배율) · W runs, run_ghosts |
 | PUT /v1/runs/{runId}/samples | W run_samples |
 | POST /v1/runs/{runId}/finish | W runs, run_companions |
 | GET /v1/runs/active | R runs |
@@ -277,7 +293,7 @@ R = 읽기, W = 쓰기. (노션 API 명세 42개)
 | GET /v1/runs/{runId} | R runs, run_samples, run_companions, run_ghosts |
 | PATCH /v1/runs/{runId} | W runs.shared |
 | GET /v1/runs/{runId}/ghost | R runs, run_samples |
-| POST /v1/runs/{runId}/verification/device·skip (device는 뒤 검증도 같은 표를 씀) | W verifications, runs · run_rewards, user_progress(잠금), user_impacts, R weekly_goals (성장 반영, 계획 0048. 마감으로 닫는 목록 조회도 같음) |
+| POST /v1/runs/{runId}/verification/device·skip (device는 뒤 검증도 같은 표를 씀, 뒤 검증 MATCH면 distance_trims) | W verifications, runs · run_rewards, user_progress(잠금), user_impacts, R weekly_goals (성장 반영, 계획 0048. 마감으로 닫는 목록 조회도 같음) |
 | GET /v1/runs/{runId}/rewards | R run_rewards, impacts |
 | GET /v1/users/me/progress | R user_progress, impacts, user_impacts, runs (totals: 끝난 기록 누적 집계, 계획 0091) |
 | PUT /v1/users/me/impact | W user_progress · R user_impacts, runs (응답이 progress와 같은 모양) |

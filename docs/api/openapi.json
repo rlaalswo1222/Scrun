@@ -1159,6 +1159,45 @@
               "type": "string",
               "title": "Courseid"
             }
+          },
+          {
+            "name": "placeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "pattern": "^pl_[A-Za-z0-9]{8,60}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "이번 맵에서 쓸 보정의 헬스장 ID(계획 0115 placeId). 그 헬스장의 가장 최근 보정, 없으면(null) 가장 최근 보정의 거리 배율을 distanceTrim으로 줌(계획 0116)",
+              "title": "Placeid"
+            },
+            "description": "이번 맵에서 쓸 보정의 헬스장 ID(계획 0115 placeId). 그 헬스장의 가장 최근 보정, 없으면(null) 가장 최근 보정의 거리 배율을 distanceTrim으로 줌(계획 0116)"
+          },
+          {
+            "name": "trimMode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(ask|keep)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "거리 배율(계획 0116). 배율을 속도에 곱하는 앱만 보냄(안 보내면 distanceTrim 1, 그 기록은 배율을 안 배움). ask: 다시 보정 권함이면 자리를 잡지 않고 recalibrateSuggested=true(앱이 묻고 다시 입장). keep: 물음에 [이대로 달리기] → 권함을 지우고 입장(새로 3번 어긋날 때까지 안 물음)",
+              "title": "Trimmode"
+            },
+            "description": "거리 배율(계획 0116). 배율을 속도에 곱하는 앱만 보냄(안 보내면 distanceTrim 1, 그 기록은 배율을 안 배움). ask: 다시 보정 권함이면 자리를 잡지 않고 recalibrateSuggested=true(앱이 묻고 다시 입장). keep: 물음에 [이대로 달리기] → 권함을 지우고 입장(새로 3번 어긋날 때까지 안 물음)"
           }
         ],
         "responses": {
@@ -5021,6 +5060,18 @@
               }
             ],
             "description": "같이 달리기(POST /friends/{userId}/run-together)로 들어왔을 때만. 일반 입장은 null"
+          },
+          "distanceTrim": {
+            "type": "number",
+            "title": "Distancetrim",
+            "description": "거리 배율(계획 0116). 앱은 이 맵에 있는 동안 센서 속도에 곱함(달리는 중엔 안 바꿈). 계기판 인증으로 0.9–1.1 안에서 조금씩 배움, 배운 게 없으면 1",
+            "default": 1.0
+          },
+          "recalibrateSuggested": {
+            "type": "boolean",
+            "title": "Recalibratesuggested",
+            "description": "계기판과 계속 같은 방향으로 어긋나 다시 보정을 권함(trimMode=ask일 때만). true면 자리를 잡지 않았음 → 앱은 \"다시 보정할까요?\"를 묻고 [다시 보정하기]면 보정 뒤, [이대로 달리기]면 trimMode=keep으로 다시 입장",
+            "default": false
           }
         },
         "type": "object",
@@ -5736,6 +5787,33 @@
             "minLength": 1,
             "title": "Courseid",
             "description": "G-03 시트에 보인 친구의 코스(GET /friends/running의 courseId). 친구가 그새 다른 코스로 옮겼으면 FRIEND_NOT_RUNNING"
+          },
+          "placeId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64,
+                "pattern": "^pl_[A-Za-z0-9]{8,60}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Placeid",
+            "description": "이번 맵에서 쓸 보정의 헬스장 ID(맵 입장 placeId와 같음, 계획 0116 거리 배율)"
+          },
+          "trimMode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(ask|keep)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trimmode",
+            "description": "맵 입장 trimMode와 같음(계획 0116): ask·keep, 배율을 곱하는 앱만 보냄"
           }
         },
         "type": "object",

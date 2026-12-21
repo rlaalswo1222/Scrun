@@ -33,6 +33,10 @@ class RealtimeAccess(CamelModel):
     token: str = Field(description="이 맵에만 붙는 토큰(6시간). 만료되면 다시 입장")
 
 
+# 맵 입장·같이 달리기의 trimMode(계획 0116, core/distance_trim.TRIM_ASK·TRIM_KEEP)
+TRIM_MODE_PATTERN = "^(ask|keep)$"
+
+
 class NearFriend(CamelModel):
     user_id: str = Field(description="같이 달리는 친구")
     behind_m: float = Field(description="친구 뒤 이만큼에 선다(m). 앱은 3·2·1이 끝날 때 친구의 그때 위치로 다시 맞춤(계획 0047)")
@@ -44,3 +48,8 @@ class MapEntry(CamelModel):
     entry_position_m: float = Field(description="입장 위치(코스 시작점부터 m, [0, 코스 길이)). 일반 입장은 그 맵에 달리는 사람이 있으면 한 명의 20–40m 뒤, 없으면 랜덤. 같이 달리기는 친구 뒤 nearFriend.behindM")
     realtime: Optional[RealtimeAccess] = Field(None, description="실시간 방 접속 정보. 진짜 서버는 늘 줌(스텁 예시에도 있음)")
     near_friend: Optional[NearFriend] = Field(None, description="같이 달리기(POST /friends/{userId}/run-together)로 들어왔을 때만. 일반 입장은 null")
+    distance_trim: float = Field(1.0, description="거리 배율(계획 0116). 앱은 이 맵에 있는 동안 센서 속도에 곱함(달리는 중엔 안 바꿈). "
+                                 "계기판 인증으로 0.9–1.1 안에서 조금씩 배움, 배운 게 없으면 1")
+    recalibrate_suggested: bool = Field(False, description="계기판과 계속 같은 방향으로 어긋나 다시 보정을 권함(trimMode=ask일 때만). "
+                                        "true면 자리를 잡지 않았음 → 앱은 \"다시 보정할까요?\"를 묻고 [다시 보정하기]면 보정 뒤, "
+                                        "[이대로 달리기]면 trimMode=keep으로 다시 입장")

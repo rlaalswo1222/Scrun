@@ -11,7 +11,7 @@ cd backend
 cp .env.example .env                                            # 접속 정보·키. .env는 git에 안 올림
 ../.venv/Scripts/python -c "import secrets; print(secrets.token_urlsafe(48))"   # 나온 값을 .env의 JWT_SECRET=에
 docker compose up -d                                            # PostgreSQL(개발 DB scrun + 테스트 DB scrun_test)
-../.venv/Scripts/python -m alembic upgrade head                 # 테이블 22개 + 약관 목록 + 코스
+../.venv/Scripts/python -m alembic upgrade head                 # 테이블 23개 + 약관 목록 + 코스
 ```
 `.env`에 `JWT_SECRET`이 없거나 32자 미만이면 서버가 시작하지 않는다(`ConfigError`). `KAKAO_MODE`를 안 적으면 `real`이고 `KAKAO_APP_ID`가 필요하다. 로컬 개발은 `.env.example`대로 `KAKAO_MODE=fake`. 테스트·예시 내보내기는 `.env` 없이도 돈다(임시 키 + 가짜 카카오, `app/testenv.py`).
 Docker Desktop이 켜져 있어야 한다. DB를 지우고 처음부터: `docker compose down -v` → 위 두 줄 다시.
@@ -63,7 +63,7 @@ app/
                      metrics(Prometheus 지표: API별 요청·응답 시간·기다림·OCR·실시간, uvicorn 프로세스 여럿은 PROMETHEUS_MULTIPROC_DIR, 계획 0087 2단계),
                      attempts(틀린 친구 코드 횟수, DB), model(camelCase·시각 칸 UtcDatetime),
                      admission(동시 처리 번호표·빠른 503, 계획 0071, ADMISSION_LIMIT=0이면 끔)
-  db/                models(테이블 22개), session(DB 연결), ids(ULID), testing(테스트 DB로 바꿔 끼우기)
+  db/                models(테이블 23개), session(DB 연결), ids(ULID), testing(테스트 DB로 바꿔 끼우기)
   realtime/          hub(방 상태, 메모리·한 프로세스), router(WebSocket /v1/realtime), link(일반 API가 허브를 부르는 곳: 같은 프로세스 또는
                      REALTIME_URL로 HTTP, 서킷 브레이커), internal(허브 내부 API /internal/hub/*, 계획 0073)
   schemas/           요청·응답 모델(도메인별). Swagger의 Schemas

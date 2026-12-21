@@ -4,6 +4,8 @@ from pydantic import Field
 
 from ..core.model import CamelModel, UtcDatetime
 from .common import Verification
+from .course import TRIM_MODE_PATTERN
+from .user import PLACE_ID_PATTERN
 
 
 class FriendAddRequest(CamelModel):
@@ -59,3 +61,7 @@ class RunningFriend(CamelModel):
 class RunTogetherRequest(CamelModel):
     course_id: str = Field(min_length=1, max_length=64,
                            description="G-03 시트에 보인 친구의 코스(GET /friends/running의 courseId). 친구가 그새 다른 코스로 옮겼으면 FRIEND_NOT_RUNNING")
+    place_id: Optional[str] = Field(default=None, pattern=PLACE_ID_PATTERN, max_length=64,
+                                    description="이번 맵에서 쓸 보정의 헬스장 ID(맵 입장 placeId와 같음, 계획 0116 거리 배율)")
+    trim_mode: Optional[str] = Field(default=None, pattern=TRIM_MODE_PATTERN,
+                                     description="맵 입장 trimMode와 같음(계획 0116): ask·keep, 배율을 곱하는 앱만 보냄")

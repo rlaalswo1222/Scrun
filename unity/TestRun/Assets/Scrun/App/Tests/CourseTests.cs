@@ -87,10 +87,69 @@ namespace Scrun.App.Tests
             };
             var e = Run(courses.EnterAsync("crs_space_loop"));
             Assert.AreEqual("POST", http.Sent[0].Method);
-            StringAssert.EndsWith("/v1/courses/crs_space_loop/entries", http.Sent[0].Url);
+            StringAssert.EndsWith("/v1/courses/crs_space_loop/entries?trimMode=ask", http.Sent[0].Url);
             Assert.AreEqual("map_crs_space_loop", e.MapInstanceId);
             Assert.AreEqual(1574.3f, e.EntryPositionM, 0.01f);
             Assert.IsNull(e.Realtime);
+            Assert.AreEqual(1f, e.DistanceTrim, "옛 서버(칸 없음)면 배율 1(계획 0116)");
+            Assert.IsFalse(e.RecalibrateSuggested);
+        }
+
+        [Test]
+        public void EnterSendsPlaceAndReadsTrim()
+        {
+            http.Handler = _ => new HttpResponse
+            {
+                Status = 201,
+                Body = "{\"resultType\":\"SUCCESS\",\"success\":{\"data\":{\"mapInstanceId\":\"map_crs_space_loop\"," +
+                       "\"courseId\":\"crs_space_loop\",\"entryPositionM\":10,\"realtime\":null," +
+                       "\"distanceTrim\":0.9703,\"recalibrateSuggested\":true}},\"error\":null,\"meta\":{}}"
+            };
+            var e = Run(courses.EnterAsync("crs_space_loop", "pl_abc12345"));
+            StringAssert.EndsWith("/v1/courses/crs_space_loop/entries?trimMode=ask&placeId=pl_abc12345", http.Sent[0].Url);
+            Run(courses.EnterAsync("crs_space_loop", keepTrim: true));
+            StringAssert.EndsWith("/v1/courses/crs_space_loop/entries?trimMode=keep", http.Sent[1].Url, "[이대로 달리기]로 답하고 다시 입장");
+            Assert.AreEqual(0.9703f, e.DistanceTrim, 1e-5f);
+            Assert.IsTrue(e.RecalibrateSuggested);
+        }
+
+        // 거리 배율(계획 0116): 서버 한도 ±10% 밖·NaN이면 앱도 1로(속도를 크게 틀지 않게)
+        [TestCase(0.97f, 0.97f)]
+        [TestCase(1.1f, 1.1f)]
+        [TestCase(0.9f, 0.9f)]
+        [TestCase(1.2f, 1f)]
+        [TestCase(0.5f, 1f)]
+        [TestCase(0f, 1f)]
+        [TestCase(float.NaN, 1f)]
+        public void TrimOutsideLimitIsOne(float given, float used)
+        {
+            try
+            {
+                RunLink.DistanceTrim = given;
+                Assert.AreEqual(used, RunLink.DistanceTrim, 1e-6f);
+            }
+            finally { RunLink.End(); }
+            Assert.AreEqual(1f, RunLink.DistanceTrim, "맵을 나가면 1");
+        }
+
+        [Test]
+        public void TrimMultipliesShownSpeedAlsoInBatteryRun()
+        {
+            try
+            {
+                RunLink.DistanceTrim = 0.95f;
+                Assert.AreEqual(9.5f, RunLink.ShownSpeedKmh(10f), 1e-5f);
+                BatteryTestRun.DebugBuildOverride = true;
+                BatteryTestRun.Set(true);
+                Assert.AreEqual(BatteryTestRun.Kmh * 0.95f, RunLink.ShownSpeedKmh(3f), 1e-5f, "서버가 거리 ÷ 배율로 원본을 구하므로 같이 곱함");
+            }
+            finally
+            {
+                BatteryTestRun.Set(false);
+                BatteryTestRun.DebugBuildOverride = null;
+                RunLink.End();
+            }
+            Assert.AreEqual(10f, RunLink.ShownSpeedKmh(10f), 1e-5f, "맵을 나가면 배율 1");
         }
 
         [TestCase(409, "COURSE_FULL")]

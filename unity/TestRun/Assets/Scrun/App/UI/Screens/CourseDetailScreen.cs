@@ -22,6 +22,7 @@ namespace Scrun.App
         bool loading, skipReload, notFound, gating, fromCalibration;
         FriendParts.Sheet calibSheet; // C-03 "먼저 속도 보정이 필요해요"(계획 0091 PR 3)
         FriendParts.Sheet newPlaceSheet; // "처음 보는 곳이에요"(계획 0115)
+        FriendParts.Sheet recalibrateSheet; // "속도를 다시 맞춰 볼까요?"(계획 0116)
         string adoptId; // "전에 보정한 곳"에서 서버 보정을 옮겨 올릴 새 장소 ID(다시 시도해도 같은 ID, 계획 0115 리뷰)
         CalibrationRecord latestForAdopt; // 새 헬스장 판단 때 받은 가장 최근 보정(아는 헬스장이 없을 때 "전에 보정한 곳"이 이 장소로 옮겨 씀)
         MapScreen map; // 띄운 맵(돌아올 때 끝낸 기록 ID를 받음)
@@ -248,6 +249,25 @@ namespace Scrun.App
 
         internal bool CalibrationSheetOpen => calibSheet?.Open == true;
         internal bool NewPlaceSheetOpen => newPlaceSheet?.Open == true;
+        internal bool RecalibrateSheetOpen => recalibrateSheet?.Open == true;
+
+        // 계기판과 계속 어긋남(계획 0116, 맵 입장 응답이 알려 줌): 다시 보정하기 → A-11(끝나면 바로 다시 입장, 새 보정은 배율 1),
+        // 이대로 달리기 → keepTrim으로 다시 입장(서버가 권함을 지움). 바깥을 눌러 닫거나 보정을 그만두면 다음 입장에서 다시 물음
+        void ShowRecalibrateSheet()
+        {
+            if (RecalibrateSheetOpen) return;
+            recalibrateSheet = CourseParts.RecalibrateSheet(Root, () =>
+            {
+                recalibrateSheet.Close();
+                if (Nav.Current != this) return;
+                fromCalibration = true;
+                Nav.Push(new CalibrationIntroScreen(onDone: AfterCalibration));
+            }, () =>
+            {
+                recalibrateSheet.Close();
+                PushMap(keepTrim: true);
+            });
+        }
 
         // "처음 보는 곳이에요": 여기서 보정하기 → A-11(끝나면 이 위치로 새 헬스장 저장 후 다시 입장), 전에 보정한 곳이에요 → 이 위치를 그 헬스장에 더하고 다시 입장
         void ShowNewPlaceSheet()
@@ -314,6 +334,11 @@ namespace Scrun.App
                 newPlaceSheet.Close();
                 return true;
             }
+            if (RecalibrateSheetOpen)
+            {
+                recalibrateSheet.Close();
+                return true;
+            }
             if (!CalibrationSheetOpen) return false;
             calibSheet.Close();
             return true;
@@ -338,7 +363,7 @@ namespace Scrun.App
         void ShowOffline() => Nav.Push(new OfflineScreen(onRetry: () => { PopQuietly(); GoToMap(); }, onBack: PopQuietly));
 
         // GoToMap이 망을 봤지만 보정을 묻는 사이 끊겼을 수 있어 한 번 더
-        void PushMap()
+        void PushMap(bool keepTrim = false)
         {
             if (Nav.Current != this) return;
             if (!StateView.HasNetwork())
@@ -346,7 +371,7 @@ namespace Scrun.App
                 ShowOffline();
                 return;
             }
-            map = new MapScreen(course, ReturnFromMap, together, ghost);
+            map = new MapScreen(course, ReturnFromMap, together, ghost, keepTrim);
             together = null; // 이번 맵이 가져감. 나중에 "맵 입장"을 직접 누르면 일반 입장
             Nav.Push(map);
         }
@@ -363,7 +388,7 @@ namespace Scrun.App
             RunSession finishedSession = map?.Session;
             Task skip = map?.SkipTask;
             map = null;
-            if (exit == MapExit.NeedsCalibration) together = friendBack;
+            if (exit == MapExit.NeedsCalibration || exit == MapExit.SuggestRecalibration) together = friendBack;
             // 끝낸 기록을 서버에 못 올렸지만 이 폰에 남겼으면 간이 결과(정할 것 1 가). 저장도 못 했으면(Failed) 결과 없이 D-22 안내로 끝
             bool keptLocal = finishedRunId == null && clientRunId != null && PendingRunStore.Default.Has(clientRunId);
             bool toResult = exit == MapExit.Finished && (finishedRunId != null || keptLocal);
@@ -387,6 +412,9 @@ namespace Scrun.App
                     }
                     // 보정 없음(409, 입장 전 확인이 연결 실패로 못 봤을 때) → C-03 시트 → A-11 보정 안내(계획 0023). 끝나면 바로 다시 입장
                     ShowCalibrationSheet();
+                    break;
+                case MapExit.SuggestRecalibration:
+                    ShowRecalibrateSheet();
                     break;
                 case MapExit.Finished:
                     // D-22 "촬영 없이 마무리" → E-14 결과(계획 0051). 서버에 못 올렸으면 이 폰의 값으로(정할 것 1 가)
