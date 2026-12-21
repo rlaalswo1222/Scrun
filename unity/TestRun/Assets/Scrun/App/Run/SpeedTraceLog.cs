@@ -23,6 +23,7 @@ namespace Scrun.App
         public ThermalLevel? Thermal;
         public float? Brightness;       // 화면 밝기 0에서 1(측정 중 밝기가 바뀌었는지 확인용)
         public int Frame;               // Time.frameCount. 앞 반초 줄과의 차로 fps(0 이하면 fps 빈 칸)
+        public float Trim;              // 거리 배율(계획 0116). avatar_kmh = 센서 × 배율. 0이면 빈 칸(옛 기록과 같게)
 
         // 센서에서 한 줄 재료를 모음. 센서를 못 읽으면 그 칸만 비우고 warn에 한 번 알림(부른 쪽이 한 번만 찍음)
         public static SpeedTraceSample From(ISpeedSensor sensor, double wallSec, double runSec, bool paused, float avatarKmh,
@@ -66,7 +67,8 @@ namespace Scrun.App
             "wall_sec,run_sec,paused,mark,shown_kmh,gait,cadence_spm,steps,airpods_used," +
             "base_kmh,blend_kmh,fix_kmh,phone_kmh,stride_kmh,impact,airpods_amp,lowg_ms,flight_ms,bias,method," +
             "phone_hz,airpods_hz,phone_flow,airpods_flow,avatar_kmh," +
-            "battery,charging,thermal,fps,brightness";   // 계획 0111(분석 speedlab/exp/device_trace.py)
+            "battery,charging,thermal,fps,brightness," +  // 계획 0111(분석 speedlab/exp/device_trace.py)
+            "trim";                                        // 계획 0116 거리 배율
 
         public string FilePath { get; }
         public int Marks { get; private set; }
@@ -183,6 +185,7 @@ namespace Scrun.App
                 s.Battery.HasValue ? F(s.Battery.Value, "0.00") : "", s.Battery.HasValue ? (s.Charging ? "1" : "0") : "",
                 s.Thermal.HasValue ? ((int)s.Thermal.Value).ToString(CultureInfo.InvariantCulture) : "",
                 F(fps, "0.0"), s.Brightness.HasValue ? F(s.Brightness.Value, "0.00") : "",
+                s.Trim > 0 ? F(s.Trim, "0.0000") : "",
             };
             return string.Join(",", c);
         }

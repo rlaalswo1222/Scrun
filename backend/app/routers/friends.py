@@ -229,7 +229,8 @@ def run_together(userId: str, body: RunTogetherRequest, request: Request, user: 
     where = link.hub_link.in_map(userId)   # 잠깐 멈춘 친구도(물 마시기), 맵에 있으면 같이
     if where is None or where[0] != body.course_id:
         raise ApiError(E.FRIEND_NOT_RUNNING)
-    return ok(request, enter_course(db, request, user, body.course_id, rng, near_friend=(userId, where[1])))
+    return ok(request, enter_course(db, request, user, body.course_id, rng, near_friend=(userId, where[1]),
+                                    place_id=body.place_id, trim_mode=body.trim_mode))
 
 
 @router.get("/feed", summary="친구 러닝 피드",

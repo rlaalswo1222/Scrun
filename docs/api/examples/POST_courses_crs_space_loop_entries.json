@@ -17,7 +17,9 @@
           "url": "ws://testserver/v1/realtime",
           "token": "eyJhbGciOi...(realtime)"
         },
-        "nearFriend": null
+        "nearFriend": null,
+        "distanceTrim": 1.0,
+        "recalibrateSuggested": false
       }
     },
     "error": null,

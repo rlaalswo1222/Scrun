@@ -62,6 +62,11 @@ namespace Scrun.App
         public const string NewPlaceCalibrate = "여기서 보정하기";
         public const string NewPlaceSame = "전에 보정한 곳이에요";
         public const string NewPlaceNote = "위치는 헬스장 구분에만 쓰고 이 폰에만 저장해요";
+        // 계기판과 계속 어긋날 때 한 번(계획 0116). 조금씩 맞추는 건 묻지 않고(몰래), 크게 어긋날 때만 보정을 권함
+        public const string RecalibrateTitle = "속도를 다시 맞춰 볼까요?";
+        public const string RecalibrateBody = "최근 달리기에서 앱 거리와 러닝머신 계기판 거리가 계속 차이 났어요.\n다시 보정하면 더 정확해져요.";
+        public const string RecalibrateGo = "다시 보정하기";
+        public const string RecalibrateLater = "이대로 달리기";
         public const string CalibMount = "폰을 계기판 위에 가로로 올려 둔 채 진행해요";
         public const string Close = "닫기";
 

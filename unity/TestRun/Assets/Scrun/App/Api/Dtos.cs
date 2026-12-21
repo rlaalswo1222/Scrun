@@ -177,6 +177,8 @@ namespace Scrun.App
         public float EntryPositionM { get; set; }  // 코스 시작점부터 m
         public RealtimeAccess Realtime { get; set; } // 실시간 서버(BL-25) 전에는 null
         public NearFriend NearFriend { get; set; }   // 같이 달리기로 들어왔을 때만(계획 0047), 일반 입장은 null
+        public float DistanceTrim { get; set; } = 1f; // 거리 배율(계획 0116): 이 맵에 있는 동안 센서 속도에 곱함. 옛 서버는 없음 → 1
+        public bool RecalibrateSuggested { get; set; } // 계기판과 계속 같은 방향으로 어긋남 → "다시 보정할까요?" 한 번(서버가 한 번만 줌)
     }
 
     // 같이 달리기 입장 응답의 친구. 3·2·1이 끝날 때 친구의 그때 위치 BehindM 뒤로 다시 맞춤

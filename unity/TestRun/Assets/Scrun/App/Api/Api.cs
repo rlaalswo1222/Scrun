@@ -203,13 +203,19 @@ namespace Scrun.App
         public Task<CourseDetail> GetAsync(string courseId) =>
             c.GetAsync<CourseDetail>("/v1/courses/" + Uri.EscapeDataString(courseId), AuthMode.User);
 
-        // 자리 잡기. 실패: 409 CALIBRATION_REQUIRED(보정 먼저) / 409 COURSE_FULL(다른 코스) / 404 COURSE_NOT_FOUND
-        public async Task<MapEntry> EnterAsync(string courseId)
+        // 자리 잡기. 실패: 409 CALIBRATION_REQUIRED(보정 먼저) / 409 COURSE_FULL(다른 코스) / 404 COURSE_NOT_FOUND.
+        // placeId = 이 맵에서 쓸 보정의 헬스장(계획 0115) → 그 보정의 거리 배율(계획 0116). 모르면 null(가장 최근 보정)
+        // trimMode(계획 0116): 이 앱은 거리 배율을 곱하므로 늘 보냄. keepTrim = "다시 보정할까요?"에 [이대로 달리기]로 답함
+        public async Task<MapEntry> EnterAsync(string courseId, string placeId = null, bool keepTrim = false)
         {
-            var e = await c.PostAsync<MapEntry>("/v1/courses/" + Uri.EscapeDataString(courseId) + "/entries", null, AuthMode.User);
+            string path = "/v1/courses/" + Uri.EscapeDataString(courseId) + "/entries?trimMode=" + TrimMode(keepTrim) +
+                          (placeId != null ? "&placeId=" + Uri.EscapeDataString(placeId) : "");
+            var e = await c.PostAsync<MapEntry>(path, null, AuthMode.User);
             if (e == null) throw new ApiException(ApiFailure.BadResponse, "입장 응답이 비었습니다.");
             return e;
         }
+
+        internal static string TrimMode(bool keepTrim) => keepTrim ? "keep" : "ask";
     }
 
     public sealed class RunsApi
@@ -325,9 +331,10 @@ namespace Scrun.App
 
         // 같이 달리기(G-03, 계획 0047): 친구가 courseId에서 달리는 중이면 그 맵에 입장(응답은 맵 입장과 같음 + NearFriend).
         // 실패: 409 FRIEND_NOT_RUNNING(그새 끝냄·코스를 옮김)·404 USER_NOT_FOUND(친구 아님) → 앱은 그 코스로 일반 입장. 그 밖은 맵 입장과 같음
-        public async Task<MapEntry> RunTogetherAsync(string userId, string courseId)
+        public async Task<MapEntry> RunTogetherAsync(string userId, string courseId, string placeId = null, bool keepTrim = false)
         {
-            var e = await c.PostAsync<MapEntry>("/v1/friends/" + Uri.EscapeDataString(userId) + "/run-together", new { courseId }, AuthMode.User);
+            var body = new { courseId, placeId, trimMode = CoursesApi.TrimMode(keepTrim) }; // 맵 입장과 같은 trimMode(계획 0116)
+            var e = await c.PostAsync<MapEntry>("/v1/friends/" + Uri.EscapeDataString(userId) + "/run-together", body, AuthMode.User);
             return e ?? throw new ApiException(ApiFailure.BadResponse, "입장 응답이 비었습니다.");
         }
 

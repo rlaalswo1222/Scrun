@@ -7,7 +7,7 @@
   바꾸고 성장을 되돌림 / 서버가 못 읽음·말이 안 되는 값 → UNREADABLE(서버도 실사진 일부를 못 읽으니 조작의 증거가 아님, 그대로 둠) /
   엔진 없음·고장·밀림·시간 초과 → UNCHECKED. 사용자에게 따로 알리지 않음(기록이 미인증으로 보일 뿐)
 - 서버가 읽은 값은 판정과 상관없이 남김(말이 안 되는 값도: 폰·서버 비교에 그 경우가 필요, 멘토링 11/26 세 값 기록)
-- 센서 값은 안 씀(독립성, 계획 0038): 서버 값은 폰 값과만 비교
+- 센서 값은 안 씀(독립성, 계획 0038): 서버 값은 폰 값과만 비교. MATCH인 인증 완료 기록만 거리 배율을 배움(계획 0116, 판정엔 안 씀)
 - 지표 scrun_device_check_*(옛 사진 API OCR 지표 scrun_ocr_*는 그 API와 함께 지움, 계획 0089 3단계)
 """
 import logging
@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from ..db.models import Run, Verification
 from ..schemas.verification import UnverifiedReason
-from . import metrics
+from . import distance_trim, metrics
 from .growth import revoke
 from .ocr import BadPhoto, ConsoleRead, OcrEngine, Photo, ReadStatus
 from .run_access import VERIFIED, unverify
@@ -72,6 +72,8 @@ def apply(db: Session, attempt_id: str, read: Optional[ConsoleRead]) -> Optional
     else:
         result = ServerCheck.DIFF
     attempt.server_check = result.value
+    if result == ServerCheck.MATCH and run.status == VERIFIED and attempt.status == VERIFIED:
+        distance_trim.learn(db, run)   # 두 엔진이 같은 계기판 값 → 거리 배율을 조금 고침(계획 0116)
     if result == ServerCheck.DIFF and run.status == VERIFIED and attempt.status == VERIFIED:
         unverify(run, UnverifiedReason.SERVER_MISMATCH.value)
         # 기록의 계기판 값도 서버가 읽은 값으로(폰이 보낸 값은 조작됐을 수 있음, 시도 줄 read_*엔 남음)

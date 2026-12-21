@@ -15,6 +15,24 @@ namespace Scrun.App
         // 내 러닝복 단계 1–6(서버 /users/me/progress outfitStage, 마이 화면과 같은 값, 계획 0067). 맵 입장마다 새로 받음,
         // 받기 전·실패면 null → 섬이 Lv.1 러닝복. 섬은 달리기 전에 처음 알게 된 값으로 한 번만 입힘(러닝 중엔 안 바꿈, BL-34 ④)
         public static int? MyOutfitStage { get; set; }
+        // 거리 배율(계획 0116): 맵 입장 때 서버가 준 값. 이 맵에 있는 동안 센서 속도에 곱함(NativeSpeedSource) → 아바타·HUD·거리·
+        // 실시간·시계열이 모두 같은 값. 달리는 중엔 안 바꿈(다시 입장할 때만). 사용자에게 보이지 않음(12/09 민재 "몰래 고쳐")
+        public static float DistanceTrim
+        {
+            get => distanceTrim;
+            set => distanceTrim = TrimOrOne(value);
+        }
+        static float distanceTrim = 1f;
+        public const float TrimMin = 0.9f, TrimMax = 1.1f; // 서버 한도 ±10%(core/distance_trim.LIMIT)
+
+        // 서버 값이 이상하면(없음·NaN·한도 밖) 1: 배율이 속도를 크게 틀지 않게 앱에서도 한 번 더 막음
+        public static float TrimOrOne(float v) =>
+            float.IsNaN(v) || float.IsInfinity(v) || v < TrimMin - 1e-4f || v > TrimMax + 1e-4f ? 1f : v;
+
+        // 아바타·HUD·거리·같이 달리기가 쓰는 속도(NativeSpeedSource가 부름). 배율은 배터리 측정(계획 0111, 정한 속도로 달림)에도 곱함:
+        // 서버가 기록 거리 ÷ 배율로 원본을 구하므로 늘 같이 곱해야 맞음. 보정 화면(C-03)은 센서 값을 바로 써서 안 거침
+        public static float ShownSpeedKmh(float avatarKmh) =>
+            (BatteryTestRun.On ? BatteryTestRun.Kmh : avatarKmh) * DistanceTrim;
 
         // ---- 섬 → 앱 (섬이 매 프레임 씀) ----
         public static bool IslandReady { get; private set; }
@@ -60,6 +78,7 @@ namespace Scrun.App
             Moving = false;
             Together = null;
             MyOutfitStage = null;
+            distanceTrim = 1f;
             IslandReady = false;
             PlayerDistanceM = 0f;
             PlayerSpeedKmh = 0f;
