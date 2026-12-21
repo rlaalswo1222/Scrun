@@ -27,7 +27,9 @@
 - 👥 같은 코스에 들어온 사람들, 친구, 페이스 봇과 **실시간으로 함께** 달린다
 - 📸 다 달리면 **계기판을 찍어 인증**한다. 인증한 거리만 레벨과 인증 마크에 반영된다
 
-속도 추정 방법과 실측 결과는 [docs/speed/README.md](docs/speed/README.md)에 있다.
+속도 추정 방법은 [docs/speed/README.md](docs/speed/README.md)에 있다.
+
+> **실측 수치는 프로젝트 결과보고서가 기준이다.** 저장소의 `docs/`·`data/`에 있는 실측 기록은 개발하는 동안 팀원끼리 인수인계와 중간 점검을 위해 남긴 일부다. 마지막 측정(사람·러닝머신 교차 검증, 속도 연속 측정, 헬스장 계기판 인증, 사용성 테스트)의 원본은 올리지 않았으므로, 같은 실험이라도 저장소의 값이 보고서와 다를 수 있다.
 
 <br/>
 
@@ -121,7 +123,7 @@ flowchart LR
 | [`backend/`](backend) | 서버 ([README](backend/README.md)) |
 | [`speedlab/`](speedlab) | 속도 분석 Python 코드 ([README](speedlab/README.md)) |
 | [`docs/`](docs) | 계획(`plans/`), 기술 결정(`adr/`), 속도 실험(`speed/`), Unity 구조(`unity/`), API(`api/`) |
-| [`data/`](data) | 실험 원본 기록 |
+| [`data/`](data) | 개발 중 실험 기록(일부) |
 | `run3d/`, `maptest/`, `ios/`, `coursegen/`, `tools/` | 옛 프로토타입과 실험 도구(참고용) |
 
 **개발 시작하기**: [docs/setup.md](docs/setup.md) (큰 파일 받기, Unity 열기, 에디터에서 앱 돌려 보기)<br/>
